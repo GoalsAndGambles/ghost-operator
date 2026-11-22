@@ -1,0 +1,139 @@
+# Design: Ghost Operator (first draft)
+
+Draft written outside Kiro on Nov 22, 2026. Ask Kiro to revise it after requirements are approved.
+
+## Overview
+A carrier forwards unanswered calls to a Twilio number. A Node server handles the webhooks, gathers signals, asks a pure decision engine for a recommendation, holds the caller, and alerts the owner. The owner decides from a phone web page. A browser simulator drives the same engine for judges.
+
+## Call flow
+
+```
+Caller dials owner's real number
+  -> owner's phone stays silent (unknown caller) -> carrier no-answer forward (*61)
+  -> Twilio number -> POST /voice/incoming
+       1. verify signature, record From / ForwardedFrom / StirVerstat / CallToken
+       2. allow list?  -> connect now (Dial owner with whisper)
+          block list?  -> polite goodbye
+       3. announce screening: "May I have your name, or your access code?" (Gather dtmf + speech)
+          valid code -> connect now (log code name, never its value)
+          no code / wrong code (max 3) -> screening interview
+       4. interview from the question bank (max 6 questions, 90 s), while in parallel:
+          Twilio Lookup, FTC complaints, area table, Scam Watch feed
+       5. engine.decide(signals incl. pressure / evasive) -> recommendation + reasons
+       6. Enqueue caller (hold music, press 1 voicemail, press 2 callback)
+       7. alert owner (web push or email) with review link
+  Owner taps:  Connect   -> REST: call owner, whisper, bridge
+               Voicemail -> REST redirect to Record
+               Callback  -> REST redirect to callback confirm
+               Block     -> REST redirect to goodbye
+  45 s timeout -> apply recommendation (connect becomes voicemail)
+```
+
+## Decoy and report flow
+
+```
+engine.decide(...) -> high-confidence scam?  (code rules only)
+  decoy off -> block (polite goodbye) -> report draft
+  decoy on  -> start recording, decoy loop:
+                 caller speech (Gather) -> pick stall line by code
+                 (owner clip if mimic on and consented, else plain voice)
+                 generated lines, if any, must pass decoyCheck()
+               stop at 10 min or daily cap -> polite end
+            -> save recording + transcript -> report draft
+Owner page: "Report ready, tap to file" -> copy draft + open reportfraud.ftc.gov or donotcall.gov
+            -> owner marks filed (never automatic)
+```
+
+### Decoy pieces
+- `config/stall-bank.json`: line ids, text, matching owner clip id, intent (stall, mishear, ask back, wander off).
+- `decoyCheck(line): ok | reason` (pure): rejects realistic numbers (card, account, SSN, phone, ZIP), birth dates, street addresses, agreement or payment confirmations, more than 25 words, em dashes.
+- `data/voice/<owner>/consent.json` + clips; created only through live recording in the owner page; one delete action removes all.
+
+### Report pieces
+- `buildReport(call): ReportDraft` (pure): number, local date and time with zone, caller ID rating, asked-for items, summary of at most 100 words from transcript text only.
+- Deep links only. No form automation.
+
+## Text flow (screening number only)
+
+```
+Text to the Ghost Operator screening number -> POST /sms/incoming
+  1. verify signature; store sender, body, time
+  2. extract numbers and link DOMAINS from the body as plain text (never fetch a URL)
+  3. allow list or access code in the text? -> trusted, notify owner
+  4. lookups on the sender, red-flag rules on the body -> dashboard card
+  5. reply ONLY IF SMS_REPLIES_ENABLED and plan allows and carrier verification approved:
+     one screening question per sender per day; honor STOP forever
+     otherwise: no SMS, card shows "replies pending carrier approval"
+```
+Texts to the owner's carrier number are never seen; the owner can paste one into the dashboard.
+
+## Components and interfaces
+
+### Access codes
+`codes.json`: `{ id, name, hash, expiresAt?, revokedAt? }`. `checkCode(input, now)` compares hashes in constant time. Attempt counters per call and per number (24 h).
+
+### Question bank
+`config/questions.json`: ids, spoken text, which slot each fills (name, target, reason, source, callback), follow-ups. The engine picks the next unanswered slot; an optional model may only pick among bank ids and summarize, validated by code.
+
+### Signals (engine input)
+```ts
+interface Signals {
+  from: string;                       // E.164
+  stir: 'A' | 'B' | 'C' | 'failed' | 'not_available';
+  lineType?: 'mobile' | 'landline' | 'voip' | 'other';
+  carrier?: string;
+  callerName?: string;
+  issuedIn?: string;                  // "Dallas, TX"
+  ftc?: { count: number; subjects: string[]; first: string; last: string };
+  watchList?: { reason: string; source: 'scam-watch' };
+  listMatch?: 'allow' | 'block';
+  stated?: { text: string; pressure: string[] };
+}
+```
+
+### Engine (pure)
+- `decide(signals, rules): { action: 'connect' | 'voicemail' | 'callback' | 'block' | 'hold_for_owner'; risk: 'low' | 'medium' | 'high'; reasons: string[] }`
+- `detectPressure(text): string[]`
+- `checkReview(text, signals): ok | reason` (no facts beyond signals, no "calling from", no em dash)
+
+### Lookup layer
+Each source returns within 3 s or is marked missing. Caches: Twilio 7 days, FTC 24 hours, Scam Watch feed refreshed hourly.
+
+### Telephony layer
+TwiML builders for say, gather, enqueue with waitUrl, leave, record, dial with whisper. A REST client for redirecting queued calls. Spike first: confirm Gather inside waitUrl and caller ID through AT&T forwarding.
+
+### Owner layer
+Signed, expiring review links (15 minutes). Web push (VAPID) with email fallback. Decision API: `POST /api/calls/:id/decision`.
+
+### Storage
+JSON files: `data/calls/<id>.json`, `data/lists.json`, `data/cache/`, seeds in `data/seed/`.
+
+## Error handling
+- Lookup failure: continue and mark the signal missing.
+- Owner alert failure: the 45 s rule still applies.
+- Twilio REST failure on Connect: send the caller to voicemail and tell the owner on the card.
+- Caps reached: rules-only, no model calls, voicemail default.
+
+## Testing strategy
+- Unit: engine rules, pressure phrases, review checker, area table, TwiML builders.
+- Property-based (generated through Kiro from the EARS requirements):
+  - allow-listed numbers always connect, whatever the other signals
+  - failed verification plus 3 or more complaints never yields connect
+  - any pressure phrase never yields connect
+  - a watch-list match alone never yields block
+  - review text never contains a fact absent from the signals
+  - a valid, unexpired, unrevoked code always connects unless the number is block-listed; any other input never counts as a valid code
+  - after 3 wrong codes on a call, no input is accepted as a code on that call
+  - no code value ever appears in transcripts, logs or the review card
+  - with SMS_REPLIES_ENABLED false, no code path sends an SMS
+  - no URL from a text or caller is ever passed to an HTTP client
+  - decoy never starts unless the rules mark high-confidence scam; a model flag alone never starts it
+  - no line spoken in decoy mode contains a realistic card, account, SSN, phone or ZIP number, birth date, address or agreement phrase
+  - decoy calls never exceed 10 minutes
+  - mimic clips are never played without a stored consent record
+  - report drafts contain only facts from the transcript and lookups, and no code path submits a report
+- Eval: 40 scripted callers in `evals/callers/` (half scam patterns from FTC subjects, half real reasons such as pharmacy, school, delivery, new customer). Measure false blocks and missed scams for rules-only first.
+- End to end: Playwright through the simulator; one real call on Tony's AT&T phone for the video.
+
+## Deployment
+One Render web service, pre-deploy runs `npm run gate`. Env: Twilio SID and token, Twilio number, owner number, data.gov key, VAPID keys, caps. Owner approves every deploy.

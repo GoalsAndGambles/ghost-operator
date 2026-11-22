@@ -1,0 +1,156 @@
+# Requirements: Ghost Operator (first draft)
+
+Draft written outside Kiro on Nov 22, 2026. In Kiro: open this spec, run "Analyze Requirements", fix what it finds, approve, then let Kiro regenerate design.md and tasks.md (Sync Files).
+
+## Introduction
+Ghost Operator screens unknown calls for a person's real phone number, keeps high-confidence scammers busy with a decoy (optionally in the owner's own consented voice), and prepares FTC reports the owner files with one tap. The carrier forwards unanswered calls to a Ghost Operator number. The system looks up the caller, asks why they are calling, holds them, and lets the owner decide from a review link. Contacts ring the owner's phone directly and never reach Ghost Operator. Texts are not intercepted.
+
+## Glossary
+- **Owner**: the person whose phone is protected.
+- **Signals**: caller ID verification rating (StirVerstat), line type, carrier, caller name, issued area, FTC complaint count, Scam Watch watch-list match, allow and block list match, caller's stated reason.
+- **Decision**: connect, voicemail, callback request or block, with reasons.
+- **Review card**: the owner's page for one call.
+
+## Requirement 1: Accept forwarded calls
+**User story:** As an owner, I want unanswered calls on my real number to reach Ghost Operator, so that unknown callers are screened before they reach me.
+
+Acceptance criteria
+1. WHEN a call arrives at the Ghost Operator number THE SYSTEM SHALL verify the Twilio request signature and reject unsigned requests.
+2. WHEN a call arrives THE SYSTEM SHALL record From, To, ForwardedFrom (if present), StirVerstat (if present) and the time.
+3. WHEN StirVerstat is missing THE SYSTEM SHALL record the rating as "not available" and SHALL NOT treat that alone as a failure.
+4. WHEN a call arrives THE SYSTEM SHALL say "This call is screened by an automated assistant and may be recorded" to every caller before asking any question, so callers from two-party-consent states are notified.
+
+## Requirement 2: Look up the number
+**User story:** As an owner, I want facts about the number, so that I can judge a caller I do not know.
+
+Acceptance criteria
+1. WHEN a call arrives THE SYSTEM SHALL fetch line type, carrier and caller name for the number, using a cached result if one is less than 7 days old.
+2. WHEN a call arrives THE SYSTEM SHALL fetch the FTC complaint count, subjects and date range for the number, using a cache less than 24 hours old.
+3. WHEN a lookup fails or times out after 3 seconds THE SYSTEM SHALL continue with the signals it has and mark the missing ones.
+4. THE SYSTEM SHALL describe area only as "number issued in <city, state>" from the area code and exchange.
+5. WHEN caller ID verification failed THE SYSTEM SHALL show a warning that the number may be faked and its lookups may describe someone else.
+
+## Requirement 3: Access code fast lane
+**User story:** As an owner, I want people I trust to skip screening with a code, so that family and clients reach me instantly.
+
+Acceptance criteria
+1. WHEN a call is answered THE SYSTEM SHALL say "Thanks for calling. May I have your name, or your access code?" and accept a code by keypad or speech.
+2. WHEN the caller gives a valid, unexpired, unrevoked code THE SYSTEM SHALL connect the call without further screening and log which code was used.
+3. WHEN the caller gives a wrong code 3 times on one call THE SYSTEM SHALL stop accepting codes for that call and continue with the screening interview.
+4. WHEN one number gives wrong codes on 3 separate calls within 24 hours THE SYSTEM SHALL stop accepting codes from that number for 24 hours.
+5. THE SYSTEM SHALL store codes hashed and SHALL NOT speak, display or log a code's value.
+6. WHEN the owner creates a code THE SYSTEM SHALL let them name it, set an optional expiry and revoke it later.
+
+## Requirement 4: Screening interview
+**User story:** As a caller without a code, I want to explain who I am, so that I can still get through.
+
+Acceptance criteria
+1. WHEN no valid code is given THE SYSTEM SHALL ask questions from the approved question bank: name, who they want to reach, what the call is about, how they got the number, and a callback number.
+2. WHEN an answer is vague or missing THE SYSTEM SHALL ask at most 2 follow-up questions from the bank, and SHALL end the interview after 6 questions or 90 seconds.
+3. WHEN the caller says nothing for 6 seconds THE SYSTEM SHALL ask once more and then move on.
+4. WHEN the caller's words include a payment demand, gift cards, wire transfer, crypto, a request for a one-time code, or a government or bank threat THE SYSTEM SHALL add a "pressure tactic" signal with the matched phrase.
+5. WHEN the caller avoids saying who they are or why after the follow-ups THE SYSTEM SHALL add an "evasive" signal.
+6. THE SYSTEM SHALL NOT ask for passwords, card or bank numbers, SSNs or one-time codes, and SHALL NOT make promises on the owner's behalf.
+7. THE SYSTEM SHALL record every question and answer in the transcript.
+
+## Requirement 5: Decide with code rules
+**User story:** As an owner, I want clear rules, so that real callers get through and scammers do not.
+
+Acceptance criteria
+1. WHEN the number is on the allow list THE SYSTEM SHALL connect the call without holding.
+2. WHEN the number is on the block list THE SYSTEM SHALL end the call politely and log it.
+3. WHEN caller ID verification failed AND the number has 3 or more FTC complaints THE SYSTEM SHALL recommend block.
+4. WHEN a pressure tactic signal is present THE SYSTEM SHALL recommend block or voicemail and SHALL NOT recommend connect.
+5. WHEN an evasive signal is present and caller ID verification is not A THE SYSTEM SHALL recommend voicemail.
+6. WHEN the number matches the Scam Watch watch list THE SYSTEM SHALL add that as a reason and raise the risk level, and SHALL NOT block on that signal alone.
+7. THE SYSTEM SHALL attach a plain-language reason to every recommendation.
+8. WHEN a model summary or classification is used THE SYSTEM SHALL NOT let it override rules 5.1 to 5.5.
+9. WHEN a valid access code was given THE SYSTEM SHALL connect, as in Requirement 3.2, and no other rule SHALL block it except the block list.
+
+## Requirement 6: Hold and owner review
+**User story:** As an owner, I want to see the facts while the caller waits, so that I decide in seconds.
+
+Acceptance criteria
+1. WHEN the recommendation is not an immediate connect or block THE SYSTEM SHALL place the caller on hold with music and send the owner a review link by web push or email.
+2. WHEN the owner opens the link THE SYSTEM SHALL show the review card with every signal, the transcript, the recommendation with reasons, and Connect, Voicemail, Callback and Block buttons.
+3. WHEN the owner taps Connect THE SYSTEM SHALL call the owner from the Ghost Operator number, play a one-sentence whisper summary, and bridge the caller when the owner presses 1.
+4. WHEN the owner taps Voicemail, Callback or Block THE SYSTEM SHALL move the caller to that path within 2 seconds.
+5. WHEN the owner has not decided after 45 seconds THE SYSTEM SHALL apply the recommendation, except that connect becomes voicemail.
+6. WHILE on hold THE SYSTEM SHALL offer the caller: press 1 to leave a voicemail, press 2 to request a callback.
+
+## Requirement 7: Voicemail and callback
+**User story:** As a caller, I want a way to leave a message, so that I am never just dropped.
+
+Acceptance criteria
+1. WHEN a caller chooses voicemail THE SYSTEM SHALL record up to 2 minutes and attach it to the review card.
+2. WHEN a caller requests a callback THE SYSTEM SHALL confirm the callback number by reading it back and add it to the owner's callback list.
+3. WHEN a call ends THE SYSTEM SHALL keep the review card with its final decision in the decision log.
+
+## Requirement 8: Setup wizard
+**User story:** As an owner, I want step by step setup, so that I can turn this on and off safely.
+
+Acceptance criteria
+1. THE SYSTEM SHALL show the carrier forwarding code and the undo code for the owner's carrier, starting with AT&T.
+2. THE SYSTEM SHALL tell the owner to save the Ghost Operator number as a contact so Connect calls ring through.
+3. THE SYSTEM SHALL offer a test call button that confirms forwarding works.
+
+## Requirement 9: Text screening
+**User story:** As an owner, I want suspicious texts checked without anyone opening their links, so that I never get tricked by a text.
+
+Scope note (Nov 22 review): free tools such as Scamio and Norton Genie already check texts, so for the contest build only 9.2 and 9.3 (paste-in review, never open links) are required. Items 9.1 and 9.4 to 9.7 are post-contest unless time allows.
+
+Acceptance criteria
+1. WHEN a text arrives on the screening number THE SYSTEM SHALL extract phone numbers and link domains from the text, run the number lookups, and list red flags with reasons on the dashboard.
+2. THE SYSTEM SHALL NOT open, fetch, preview or unfurl any link in a text.
+3. WHEN the owner pastes a text from their carrier number into the dashboard THE SYSTEM SHALL review it the same way.
+4. WHEN a text sender is on the allow list or uses a valid access code in the text THE SYSTEM SHALL mark it as trusted and notify the owner.
+5. WHEN SMS_REPLIES_ENABLED is true AND the owner's plan includes screening replies AND the number's carrier verification is approved THE SYSTEM SHALL reply to an unknown sender with a short screening question, at most once per sender per day.
+6. WHEN any of the conditions in 9.5 is not met THE SYSTEM SHALL NOT send any SMS and SHALL show "replies pending carrier approval" on the dashboard.
+7. WHEN a sender replies STOP THE SYSTEM SHALL never text that sender again.
+
+## Requirement 10: Judge simulator
+**User story:** As a judge, I want to try it with no phone setup, so that I can see it work.
+
+Acceptance criteria
+1. WHEN a judge opens the simulator THE SYSTEM SHALL let them pick or type a caller number and a spoken reason, and play the full flow in the browser.
+2. THE SYSTEM SHALL label simulated calls as simulated and keep them apart from real calls.
+
+## Requirement 11: Safety, privacy and cost
+**User story:** As the owner paying for the service, I want limits, so that a public demo cannot run up a bill or leak data.
+
+Acceptance criteria
+1. THE SYSTEM SHALL cap minutes, lookups and model calls per day using environment variables, and fall back to rules-only voicemail when a cap is hit.
+2. THE SYSTEM SHALL store audio only for voicemails the caller chose to leave and for decoy calls (report evidence).
+3. WHEN community sharing is turned on THE SYSTEM SHALL share only the blocked caller's number, category and area code with Scam Watch, never the owner's number or any transcript.
+4. THE SYSTEM SHALL never send API keys to the browser.
+
+## Requirement 12: Mimic the owner's voice (opt-in)
+**User story:** As an owner, I want the decoy to sound like me, so that scammers believe they reached me, without anyone else's voice ever being used.
+
+Acceptance criteria
+1. THE SYSTEM SHALL keep mimic mode off until the owner records a spoken consent statement, and SHALL store the consent recording with its date.
+2. WHEN mimic mode is on THE SYSTEM SHALL play only clips the owner recorded, or a plain synthetic voice.
+3. THE SYSTEM SHALL NOT accept voice clips uploaded from files; clips are recorded live in the owner page after consent.
+4. WHEN the owner deletes their consent or clips THE SYSTEM SHALL turn mimic mode off and delete the clips within 1 minute.
+5. THE SYSTEM SHALL NOT use any other person's voice.
+
+## Requirement 13: Confuse scammers (decoy mode)
+**User story:** As an owner, I want high-confidence scam calls kept busy, so that scammers waste time they would spend on real victims.
+
+Acceptance criteria
+1. WHEN code rules mark a call as a high-confidence scam AND decoy mode is on THE SYSTEM SHALL start the decoy instead of blocking.
+2. WHEN a call is not a high-confidence scam THE SYSTEM SHALL NOT start the decoy, and SHALL use the screening interview, then voicemail or connect.
+3. THE SYSTEM SHALL NOT let model output start decoy mode.
+4. WHILE in decoy mode THE SYSTEM SHALL speak only lines from the stall bank, the owner's clips, or generated lines that pass the decoy line checker.
+5. THE SYSTEM SHALL reject any decoy line that contains a realistic card, account, SSN, phone or ZIP number, a date of birth, a street address, an agreement or payment confirmation, or more than 25 words.
+6. WHEN a decoy call reaches 10 minutes, or the daily decoy minutes cap is reached, THE SYSTEM SHALL end the call politely.
+7. WHEN a decoy call ends THE SYSTEM SHALL save the recording, transcript and duration, and create a report draft.
+
+## Requirement 14: Report scammers
+**User story:** As an owner, I want a ready-made report, so that filing with the FTC takes one tap.
+
+Acceptance criteria
+1. WHEN a call ends as blocked or decoyed THE SYSTEM SHALL create a report draft with the scam number, date and time with time zone, caller ID rating, what the caller asked for, and a summary of at most 100 words taken from the transcript.
+2. WHEN the owner taps "File report" THE SYSTEM SHALL copy the draft text and open the official FTC report page or the Do Not Call complaint page in a new tab.
+3. THE SYSTEM SHALL NOT submit reports automatically and SHALL NOT say a report was filed unless the owner marks it filed.
+4. WHEN the owner marks a report as filed THE SYSTEM SHALL record the date and, if community sharing is on, share the number and category with Scam Watch.

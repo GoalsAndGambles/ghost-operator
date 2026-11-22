@@ -1,0 +1,9 @@
+# Never add .kiro here. The contest rules say ignoring /.kiro could disqualify the entry.
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+data/*.json

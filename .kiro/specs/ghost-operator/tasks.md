@@ -1,0 +1,99 @@
+# Implementation plan: Ghost Operator (first draft)
+
+Draft written outside Kiro on Nov 22, 2026. After approving requirements and design in Kiro, use Sync Files so Kiro rewrites this list. Kiro executes every task.
+
+- [ ] 0. Spike on the real phone (do first, decides the design)
+  - Prove AT&T no-answer forwarding reaches the Twilio number with the original caller ID
+  - Record whether StirVerstat and ForwardedFrom arrive on forwarded calls
+  - Prove keypad and spoken code entry, and a keypress during hold (Gather inside waitUrl); if hold keypress fails, use a menu before hold
+  - Write results in docs/KIRO-LOG.md
+  - _Requirements: 1.2, 1.3, 3.1, 6.6_
+
+- [ ] 1. Scaffold and gate
+  - Vite + TypeScript + Vitest + fast-check, Node server, `npm run gate`
+  - _Requirements: 11.4_
+
+- [ ] 2. Decision engine (pure)
+  - [ ] 2.1 Signals type, rules and reasons
+    - _Requirements: 5.1 to 5.9_
+  - [ ] 2.2 Access code check, expiry, revoke, attempt limits
+    - _Requirements: 3.2 to 3.6_
+  - [ ] 2.3 Question bank picker, pressure and evasive detectors
+    - _Requirements: 4.1 to 4.6_
+  - [ ] 2.4 Review text checker
+    - _Requirements: 2.4, 2.5_
+  - [ ] 2.5 Property-based tests for 2.1 to 2.4
+    - _Requirements: 3.2, 3.3, 3.5, 5.1, 5.3, 5.4, 5.6_
+
+- [ ] 3. Eval set and baseline
+  - [ ] 3.1 40 scripted callers (with and without codes) and expected decisions
+  - [ ] 3.2 Eval runner: false blocks, missed scams, interview length, latency
+  - [ ] 3.3 Record the rules-only baseline in evals/DECISIONS.md
+
+- [ ] 4. Lookups with caches and timeouts
+  - [ ] 4.1 Twilio Lookup v2 line type and caller name
+    - _Requirements: 2.1, 2.3_
+  - [ ] 4.2 FTC complaints API
+    - _Requirements: 2.2, 2.3_
+  - [ ] 4.3 Area code table ("number issued in")
+    - _Requirements: 2.4_
+  - [ ] 4.4 Scam Watch watch-list feed reader
+    - _Requirements: 5.6_
+
+- [ ] 5. Telephony
+  - [ ] 5.1 Incoming webhook: signature check, screening and recording notice, name or code prompt
+    - _Requirements: 1.1, 1.2, 1.4, 3.1_
+  - [ ] 5.2 Screening interview over speech gathers
+    - _Requirements: 4.1 to 4.7_
+  - [ ] 5.3 Hold queue with music and keypress options
+    - _Requirements: 6.1, 6.6_
+  - [ ] 5.4 Connect with whisper, voicemail, callback confirm, goodbye
+    - _Requirements: 6.3, 6.4, 7.1, 7.2_
+  - [ ] 5.5 45 second timeout rule
+    - _Requirements: 6.5_
+
+- [ ] 6. Owner page and alerts
+  - [ ] 6.1 Signed review links, web push, email fallback
+    - _Requirements: 6.1_
+  - [ ] 6.2 Review card and decision buttons (switchboard theme)
+    - _Requirements: 6.2, 2.5_
+  - [ ] 6.3 Decision log, allow and block lists, callback list, access code manager
+    - _Requirements: 7.3, 3.6_
+
+- [ ] 7. Setup wizard
+  - Forwarding codes, undo codes, save-contact step, test call
+  - _Requirements: 8.1, 8.2, 8.3_
+
+- [ ] 8. Text screening
+  - [ ] 8.1 SMS webhook, plain-text link domain extraction (no fetching), red flags, paste-in review
+    - _Requirements: 9.1, 9.2, 9.3, 9.4_
+  - [ ] 8.2 Reply path behind SMS_REPLIES_ENABLED, plan and approval checks, STOP handling
+    - _Requirements: 9.5, 9.6, 9.7_
+
+- [ ] 9. Judge simulator (calls with and without a code, and texts)
+  - _Requirements: 10.1, 10.2_
+
+- [ ] 10. Safety and caps
+  - Daily caps, rules-only fallback, community sharing limited to number, category and area code
+  - _Requirements: 11.1, 11.2, 11.3_
+
+- [ ] 11. Report scammers
+  - [ ] 11.1 Report draft builder (pure) and property tests
+    - _Requirements: 14.1, 14.3_
+  - [ ] 11.2 "Report ready, tap to file" on the owner page: copy text, open FTC or Do Not Call page, mark filed
+    - _Requirements: 14.2, 14.3, 14.4_
+
+- [ ] 12. Confuse scammers (decoy mode)
+  - [ ] 12.1 High-confidence scam rule and decoy line checker (pure) with property tests
+    - _Requirements: 13.1, 13.2, 13.3, 13.5_
+  - [ ] 12.2 Stall bank, decoy loop over speech gathers, 10 minute and daily caps, recording
+    - _Requirements: 13.4, 13.6, 13.7_
+
+- [ ] 13. Mimic the owner's voice (opt-in)
+  - [ ] 13.1 Consent recording, live clip recording, delete-all
+    - _Requirements: 12.1, 12.3, 12.4_
+  - [ ] 13.2 Play owner clips in decoy mode only with consent; plain voice otherwise
+    - _Requirements: 12.2, 12.5_
+
+- [ ] 14. End to end and deploy prep
+  - Playwright through the simulator; Render config with `npm run gate` as pre-deploy (deploy needs owner OK)
