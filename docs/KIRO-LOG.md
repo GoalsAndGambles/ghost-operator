@@ -8,6 +8,7 @@ Write a line or two after each session. Put screenshots in `docs/kiro-shots/`. T
 - 2026-11-22 (later): Claude Code added the protect, confuse (decoy) and report features and the opt-in owner voice to steering, the spec (Requirements 12 to 14, design, tasks 11 to 13), PLAN and OWNER-STEPS, and wrote docs/START-IN-KIRO.md. No application code.
 - 2026-11-22 (evening): Claude Code added the scam network (agents sharing signals, network-aware decisions, tracing problem areas, evidence packs, MCP server) to REVIEW, steering, the spec (Requirements 15 to 17, design, tasks 14 and 15) and the Scam Watch docs. No application code.
 - 2026-11-22 (night): a Claude Code research subagent studied how scam calls reach the US network (docs/SCAM-TACTICS.md); Claude Code added testing steering (.kiro/steering/testing.md), Requirements 18 (spoof signals) and 19 (scam news agent), design, tasks 15 to 17, and the Scam Watch news worker requirement. No application code.
+- 2026-11-22 (night, later): a second Claude Code research subagent studied voice bot, clone and translator detection (docs/VOICE-BOT-CHECK.md); Claude Code added Requirement 20 (voice bot check), design, task 15b, steering and a testing rule for callers we must not shut out. No application code.
 
 ## Sessions
 | Date | Kiro surface (IDE, CLI, Web, Crew) | Mode (spec, vibe, bugfix) | What happened | What Kiro got right or wrong | Screenshot |

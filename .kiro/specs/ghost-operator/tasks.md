@@ -115,6 +115,14 @@ Draft written outside Kiro on Nov 22, 2026. After approving requirements and des
   - [ ] 15.3 Property tests and an eval row with spoof signals
     - _Requirements: 18.2, 18.3_
 
+- [ ] 15b. Voice bot check (pure)
+  - [ ] 15b.1 bot.ts signals, score with reasons, exemptions (911, relay), call-tied challenge with keypad answer
+    - _Requirements: 20.1, 20.2, 20.4, 20.5, 20.6, 20.8_
+  - [ ] 15b.2 Bot score into decide() as voicemail-only, never block
+    - _Requirements: 20.3, 20.7_
+  - [ ] 15b.3 Eval callers: scripted bots plus relay, text-to-speech, translator, stutter and elderly callers; property tests
+    - _Requirements: 20.3, 20.4, 20.5_
+
 - [ ] 16. Scam Exchange service and MCP server
   - [ ] 16.1 Exchange HTTP routes, storage, 1 second lookup from the call flow
     - _Requirements: 15.3_

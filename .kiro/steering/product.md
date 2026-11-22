@@ -71,6 +71,11 @@ The switchboard operator, resurrected: an AI gatekeeper for your real phone numb
 - Trace patterns, not people: area codes, carriers, line types, caller ID failure rates, scam subjects, times, and city-level target areas. Say plainly that real traceback is done by carriers, the FCC and the FTC.
 - Demo data from simulated installs is always labeled "simulated".
 
+## Voice bot check
+- Like Cloudflare for calls: quiet signals first (grounded answers, repeated scripts, answer timing, talk-over), one short call-tied challenge only when unsure, voicemail as the fallback. Never a silent drop, never a block on bot score alone.
+- Never shut out real people who talk differently: relay calls for deaf callers (711), text-to-speech users, translator users, people who stutter, elderly or slow speakers. 911 and relay numbers skip the check.
+- Show the owner a score with reasons, never "this is definitely a bot". Never tell the caller they are a bot.
+
 ## Contest frame
 Kiroween 2026, Resurrection category: the human switchboard operator ("Number, please?") who decided which calls to connect. The UI is a haunted 1940s switchboard. Companion: the Scam Watch Kiro Crew app (separate repo) feeds local scam trends and watch-list numbers.
 

@@ -23,6 +23,7 @@ Tony's rule: every step is proven by tests that really run and pass.
 - Report false blocks AND real callers sent to voicemail, plus missed scams.
 - Never change rules or expected labels to make an eval look better. If a result looks wrong, report it.
 - Label any simulated data "simulated", in files and on screen.
+- Bot and spam checks must be measured on callers they must not shut out: relay calls, text-to-speech users, translator users, people who stutter and elderly slow speakers. Report how many of them were challenged or sent to voicemail.
 
 ## After every Kiro run (Claude Code check, logged in docs/KIRO-LOG.md)
 Re-run the gate and evals, search tests for `.skip`, `.only` and mocks of the unit under test, scan for em dashes, read the rules diff. Commit and push only if all pass.

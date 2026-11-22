@@ -216,3 +216,17 @@ Acceptance criteria
 5. THE SYSTEM SHALL put proposed new pressure phrases, spoof watch-list numbers and carrier tags in a review queue, and SHALL NOT change any rule until a person approves the item.
 6. THE SYSTEM SHALL write a weekly plain-language brief of new tactics for families, with source links.
 7. THE SYSTEM SHALL respect each feed's limits (for example the FTC API's 50 records per page and 429 responses).
+
+## Requirement 20: Voice bot check (Cloudflare-style: quiet signals first, challenge only when unsure)
+**User story:** As an owner, I want the screener to notice when the caller is an AI voice bot, a cloned voice or a relayed script, so that bot calls do not reach me, while real people who talk differently still do. (Background: docs/VOICE-BOT-CHECK.md.)
+
+Acceptance criteria
+1. WHILE screening THE SYSTEM SHALL compute a bot score from quiet signals with a reason for each: grounded answers (the caller names the owner or a real reason that fits this call), word-for-word repeated scripts across calls or numbers, answer timing (near-constant gaps with no overlaps or "mm-hm" across 2 or more answers), and talk-over behavior.
+2. WHEN the bot score is in the uncertain middle band THE SYSTEM SHALL ask one short challenge tied to this call (for example "which of the two words I said was a color?") and SHALL accept the answer by voice or keypad.
+3. WHEN the bot score stays high after the challenge THE SYSTEM SHALL send the call to voicemail with the reason, and SHALL NOT block on the bot score alone.
+4. THE SYSTEM SHALL NOT treat slow, accented, stuttering, long-paused or synthetic-sounding speech alone as a bot.
+5. WHEN the caller is 911, a 911 call center, 711 or a relay service number, or the call announces it is a relay call THE SYSTEM SHALL skip the bot check and the challenge.
+6. THE SYSTEM SHALL keep every challenge under 10 seconds, repeat it once on request, and always offer voicemail.
+7. THE SYSTEM SHALL show the owner the bot score as a score with reasons, never as a certain verdict, and log it for appeal.
+8. THE SYSTEM SHALL NOT tell the caller they are a bot.
+9. WHEN an audio deepfake score is used THE SYSTEM SHALL use it only after the recording notice, only if an eval shows it beats the baseline by 5 or more points at no more than 2x cost and latency, and only as one signal.

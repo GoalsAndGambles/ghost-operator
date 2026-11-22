@@ -112,6 +112,32 @@ cron -> fetch feeds (FTC RSS, FTC press RSS, FTC DNC API, FCC orders page, RMD C
 - news: feed parsers tested on saved sample files (no live network in tests); a failing feed does not stop the others; nothing reaches the published lists without an approval record
 - eval: rerun the 40 callers with spoof signals and add a row to evals/DECISIONS.md (false blocks, real callers sent to voicemail, missed scams)
 
+## Voice bot check
+
+Background and sources: `docs/VOICE-BOT-CHECK.md`.
+
+```
+screening answers (Gather text + partial-result timestamps)
+  -> botSignals(): grounded answers, repeated script hash, gap mean and spread, overlaps, talk-over
+  -> botScore 0..100 with reasons
+     low    -> continue normal screening
+     middle -> one call-tied challenge (voice or keypad, under 10 s, repeat once)
+     high   -> voicemail with reason (never block on this alone)
+  exemptions first: 911, 911 centers, 711 and relay numbers, "this is a relay call"
+```
+
+### Pieces
+- `src/engine/bot.ts` (pure): `botSignals(turns, context)`, `botScore(signals)`, `pickChallenge(callContext)`, `checkChallenge(answer, challenge)`; exemption list in `config/relay-exempt.json`.
+- Timing comes from Twilio Gather partial-result timestamps first (coarse); Media Streams with a voice-activity detector is a later upgrade.
+- Optional audio deepfake score (hosted API) stays off until the eval rule is met.
+
+### Tests
+- property: bot score alone never yields block
+- property: exempt callers (911, relay) never get a challenge or a bot score
+- property: slow, long-paused or disfluent but grounded answers never push a caller past the middle band without another signal
+- property: every challenge accepts a keypad answer
+- eval: add bot callers (scripted AI agent answers with steady gaps) AND people the check must not shut out (relay call, text-to-speech user, translator user, stutter, elderly slow speaker) to evals/callers; report bot calls caught, real people sent to voicemail and real people challenged
+
 ## Text flow (screening number only)
 
 ```
