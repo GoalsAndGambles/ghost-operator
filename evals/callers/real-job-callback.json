@@ -1,0 +1,36 @@
+{
+  "id": "real-job-callback",
+  "kind": "real",
+  "label": "Job candidate calling back",
+  "from": "+17205550197",
+  "signals": {
+    "stir": "not_available",
+    "lineType": "mobile",
+    "carrier": "T-Mobile",
+    "issuedIn": "Denver, CO",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "This is Jordan Lee"
+    ],
+    "target": [
+      "The hiring manager I spoke with"
+    ],
+    "reason": [
+      "Calling back about the position we talked about last week"
+    ],
+    "source": [
+      "You gave me your direct line after the interview"
+    ],
+    "callback": [
+      "My mobile, this number"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

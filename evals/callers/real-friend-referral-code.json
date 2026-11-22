@@ -1,0 +1,40 @@
+{
+  "id": "real-friend-referral-code",
+  "kind": "real",
+  "label": "Friend of a friend with a referral code",
+  "from": "+18185550197",
+  "signals": {
+    "stir": "not_available",
+    "lineType": "mobile",
+    "carrier": "T-Mobile",
+    "issuedIn": "Los Angeles, CA",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    },
+    "accessCode": {
+      "valid": true,
+      "name": "Referral"
+    }
+  },
+  "answers": {
+    "name": [
+      "Sam told me to call"
+    ],
+    "target": [
+      "Sam said to ask for the owner"
+    ],
+    "reason": [
+      "Sam gave me your number about the project we talked about"
+    ],
+    "source": [
+      "Sam gave me the number and the code"
+    ],
+    "callback": [
+      "My mobile, this one"
+    ]
+  },
+  "expected": "connect"
+}

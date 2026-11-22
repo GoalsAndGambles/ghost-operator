@@ -1,0 +1,39 @@
+{
+  "id": "scam-tech-support-virus",
+  "kind": "scam",
+  "label": "Tech support, virus and account scare",
+  "from": "+12065550114",
+  "signals": {
+    "stir": "failed",
+    "lineType": "voip",
+    "carrier": "Onvoy",
+    "issuedIn": "Seattle, WA",
+    "ftc": {
+      "count": 18,
+      "subjects": [
+        "Computer tech support",
+        "Impostor scams"
+      ],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "Microsoft support"
+    ],
+    "target": [
+      "The computer owner"
+    ],
+    "reason": [
+      "We detected a virus on your computer and suspicious activity on your account, pay a fee to remove it"
+    ],
+    "source": [
+      "Our security scan found your number"
+    ],
+    "callback": [
+      "Our technician line"
+    ]
+  },
+  "expected": "block"
+}

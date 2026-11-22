@@ -1,0 +1,36 @@
+{
+  "id": "real-plumber",
+  "kind": "real",
+  "label": "Plumber who fixed a leak",
+  "from": "+16025550197",
+  "signals": {
+    "stir": "not_available",
+    "lineType": "mobile",
+    "carrier": "T-Mobile",
+    "issuedIn": "Phoenix, AZ",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "This is Mike, your plumber"
+    ],
+    "target": [
+      "The homeowner"
+    ],
+    "reason": [
+      "Calling about the water heater we fixed, the warranty part came in"
+    ],
+    "source": [
+      "My job sheet has your number"
+    ],
+    "callback": [
+      "My cell"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

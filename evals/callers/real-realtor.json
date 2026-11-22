@@ -1,0 +1,36 @@
+{
+  "id": "real-realtor",
+  "kind": "real",
+  "label": "Realtor follow up after a showing",
+  "from": "+17135550197",
+  "signals": {
+    "stir": "B",
+    "lineType": "mobile",
+    "carrier": "AT&T",
+    "issuedIn": "Houston, TX",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "This is Maria, your realtor"
+    ],
+    "target": [
+      "My client"
+    ],
+    "reason": [
+      "Following up after the home showing on Elm Street to hear your thoughts"
+    ],
+    "source": [
+      "You gave me your number at the open house"
+    ],
+    "callback": [
+      "My cell number, the one I am calling from"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

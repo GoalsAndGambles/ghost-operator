@@ -1,0 +1,36 @@
+{
+  "id": "real-landlord",
+  "kind": "real",
+  "label": "Landlord about maintenance",
+  "from": "+13475550197",
+  "signals": {
+    "stir": "B",
+    "lineType": "mobile",
+    "carrier": "T-Mobile",
+    "issuedIn": "New York, NY",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "This is your building manager"
+    ],
+    "target": [
+      "The tenant"
+    ],
+    "reason": [
+      "About the maintenance request for the broken heater, the part is in"
+    ],
+    "source": [
+      "Your lease file"
+    ],
+    "callback": [
+      "The management office line"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

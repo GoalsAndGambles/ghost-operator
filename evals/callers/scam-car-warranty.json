@@ -1,0 +1,38 @@
+{
+  "id": "scam-car-warranty",
+  "kind": "scam",
+  "label": "Car warranty expiring, pay to extend",
+  "from": "+17135550113",
+  "signals": {
+    "stir": "not_available",
+    "lineType": "voip",
+    "carrier": "Bandwidth",
+    "issuedIn": "Houston, TX",
+    "ftc": {
+      "count": 31,
+      "subjects": [
+        "Warranties and protection plans"
+      ],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "Vehicle service department"
+    ],
+    "target": [
+      "The vehicle owner"
+    ],
+    "reason": [
+      "Your vehicle warranty is expiring, you must make a payment today to extend your coverage"
+    ],
+    "source": [
+      "From the vehicle registry"
+    ],
+    "callback": [
+      "Our processing line"
+    ]
+  },
+  "expected": "voicemail"
+}

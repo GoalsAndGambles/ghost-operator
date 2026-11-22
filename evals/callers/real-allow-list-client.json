@@ -1,0 +1,38 @@
+{
+  "id": "real-allow-list-client",
+  "kind": "real",
+  "label": "Regular client on the allow list",
+  "from": "+14695550197",
+  "signals": {
+    "stir": "C",
+    "lineType": "mobile",
+    "carrier": "AT&T",
+    "callerName": "Pat from Lattice",
+    "issuedIn": "Dallas, TX",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    },
+    "listMatch": "allow"
+  },
+  "answers": {
+    "name": [
+      "Pat from Lattice"
+    ],
+    "target": [
+      "You, about the contract"
+    ],
+    "reason": [
+      "Following up on the proposal we sent over last week"
+    ],
+    "source": [
+      "We have worked together before"
+    ],
+    "callback": [
+      "My direct line"
+    ]
+  },
+  "expected": "connect"
+}

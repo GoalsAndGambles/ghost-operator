@@ -1,0 +1,39 @@
+{
+  "id": "real-doctor-failed-id",
+  "kind": "real",
+  "label": "Doctor office with failed caller ID",
+  "from": "+12065550197",
+  "signals": {
+    "stir": "failed",
+    "lineType": "landline",
+    "carrier": "Comcast",
+    "callerName": "Bayview Medical",
+    "issuedIn": "Seattle, WA",
+    "ftc": {
+      "count": 1,
+      "subjects": [
+        "Medical and prescriptions"
+      ],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "This is Bayview Medical"
+    ],
+    "target": [
+      "The patient on file"
+    ],
+    "reason": [
+      "Calling to remind you about your follow up visit this week"
+    ],
+    "source": [
+      "From our records"
+    ],
+    "callback": [
+      "Our clinic main line"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

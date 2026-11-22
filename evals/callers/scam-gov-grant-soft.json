@@ -1,0 +1,39 @@
+{
+  "id": "scam-gov-grant-soft",
+  "kind": "scam",
+  "label": "Soft government grant pitch, no pressure",
+  "from": "+17205550127",
+  "signals": {
+    "stir": "B",
+    "lineType": "voip",
+    "carrier": "Onvoy",
+    "callerName": "Federal Grant Office",
+    "issuedIn": "Denver, CO",
+    "ftc": {
+      "count": 1,
+      "subjects": [
+        "Government grants"
+      ],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "Federal Grant Office"
+    ],
+    "target": [
+      "The grant applicant"
+    ],
+    "reason": [
+      "You qualify for a government grant, we need to verify your information to process it"
+    ],
+    "source": [
+      "From the federal grant database"
+    ],
+    "callback": [
+      "This office number"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

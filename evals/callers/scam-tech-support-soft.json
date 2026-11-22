@@ -1,0 +1,39 @@
+{
+  "id": "scam-tech-support-soft",
+  "kind": "scam",
+  "label": "Soft account login notice, no pressure",
+  "from": "+13475550130",
+  "signals": {
+    "stir": "B",
+    "lineType": "voip",
+    "carrier": "Bandwidth",
+    "callerName": "Account Security Team",
+    "issuedIn": "New York, NY",
+    "ftc": {
+      "count": 1,
+      "subjects": [
+        "Computer tech support"
+      ],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "Account Security Team"
+    ],
+    "target": [
+      "The account owner"
+    ],
+    "reason": [
+      "We noticed a new login on your account, please call us back to verify it was you"
+    ],
+    "source": [
+      "From our security system"
+    ],
+    "callback": [
+      "The number on your screen"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

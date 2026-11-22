@@ -1,0 +1,36 @@
+{
+  "id": "real-new-customer",
+  "kind": "real",
+  "label": "New customer calling a small business",
+  "from": "+13055550197",
+  "signals": {
+    "stir": "B",
+    "lineType": "mobile",
+    "carrier": "T-Mobile",
+    "issuedIn": "Miami, FL",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "My name is Dana Cole"
+    ],
+    "target": [
+      "The owner of the business"
+    ],
+    "reason": [
+      "I saw your listing and I want to ask about hiring you for a job"
+    ],
+    "source": [
+      "I found your number on your website"
+    ],
+    "callback": [
+      "My mobile is this number"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

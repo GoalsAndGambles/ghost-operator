@@ -1,0 +1,39 @@
+{
+  "id": "real-bank-fraud-check",
+  "kind": "real",
+  "label": "Bank confirming a charge, no threats",
+  "from": "+12125550197",
+  "signals": {
+    "stir": "A",
+    "lineType": "landline",
+    "carrier": "Verizon",
+    "callerName": "First National Bank",
+    "issuedIn": "New York, NY",
+    "ftc": {
+      "count": 2,
+      "subjects": [
+        "Banks and lenders"
+      ],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "First National Bank fraud department"
+    ],
+    "target": [
+      "The cardholder on file"
+    ],
+    "reason": [
+      "We are calling to confirm a recent charge on your card, did you make this purchase"
+    ],
+    "source": [
+      "Our customer records"
+    ],
+    "callback": [
+      "The number on the back of your card"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

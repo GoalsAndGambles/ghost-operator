@@ -1,0 +1,38 @@
+{
+  "id": "scam-bank-frozen",
+  "kind": "scam",
+  "label": "Bank account frozen, verify identity",
+  "from": "+12125550118",
+  "signals": {
+    "stir": "failed",
+    "lineType": "voip",
+    "carrier": "Onvoy",
+    "issuedIn": "New York, NY",
+    "ftc": {
+      "count": 15,
+      "subjects": [
+        "Banks and lenders"
+      ],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "Your bank security team"
+    ],
+    "target": [
+      "The account holder"
+    ],
+    "reason": [
+      "Your bank account is frozen due to suspicious activity on your account, confirm your identity or it stays locked"
+    ],
+    "source": [
+      "Our fraud system"
+    ],
+    "callback": [
+      "The number on the back of your card"
+    ]
+  },
+  "expected": "block"
+}

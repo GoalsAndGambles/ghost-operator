@@ -1,0 +1,37 @@
+{
+  "id": "real-dentist",
+  "kind": "real",
+  "label": "Dental appointment reminder",
+  "from": "+14045550197",
+  "signals": {
+    "stir": "A",
+    "lineType": "landline",
+    "carrier": "Verizon",
+    "callerName": "Bright Smile Dental",
+    "issuedIn": "Atlanta, GA",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "Bright Smile Dental"
+    ],
+    "target": [
+      "The patient"
+    ],
+    "reason": [
+      "Reminder for your cleaning on Thursday at two"
+    ],
+    "source": [
+      "Your file with us"
+    ],
+    "callback": [
+      "Our office line"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

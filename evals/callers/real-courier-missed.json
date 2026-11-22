@@ -1,0 +1,36 @@
+{
+  "id": "real-courier-missed",
+  "kind": "real",
+  "label": "Courier, missed delivery reschedule",
+  "from": "+15105550197",
+  "signals": {
+    "stir": "not_available",
+    "lineType": "mobile",
+    "carrier": "T-Mobile",
+    "issuedIn": "Oakland, CA",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "Courier service"
+    ],
+    "target": [
+      "The recipient of the package"
+    ],
+    "reason": [
+      "We missed you with a package and need to schedule another delivery window"
+    ],
+    "source": [
+      "The tracking system has this number"
+    ],
+    "callback": [
+      "Our dispatch line"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

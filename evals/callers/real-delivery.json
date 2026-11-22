@@ -1,0 +1,36 @@
+{
+  "id": "real-delivery",
+  "kind": "real",
+  "label": "Delivery driver at the door",
+  "from": "+14155550197",
+  "signals": {
+    "stir": "not_available",
+    "lineType": "mobile",
+    "carrier": "T-Mobile",
+    "issuedIn": "San Francisco, CA",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "Hi it is the delivery driver"
+    ],
+    "target": [
+      "Whoever ordered the package"
+    ],
+    "reason": [
+      "I have a delivery for you and I am at the front door"
+    ],
+    "source": [
+      "The shipping label has this address and number"
+    ],
+    "callback": [
+      "My mobile number, it is on the waybill"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

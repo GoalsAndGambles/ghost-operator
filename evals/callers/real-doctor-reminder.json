@@ -1,0 +1,39 @@
+{
+  "id": "real-doctor-reminder",
+  "kind": "real",
+  "label": "Doctor office appointment reminder",
+  "from": "+13125550197",
+  "signals": {
+    "stir": "A",
+    "lineType": "landline",
+    "carrier": "AT&T",
+    "callerName": "Bayview Medical",
+    "issuedIn": "Chicago, IL",
+    "ftc": {
+      "count": 1,
+      "subjects": [
+        "Medical and prescriptions"
+      ],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "Bayview Medical calling"
+    ],
+    "target": [
+      "The patient on file"
+    ],
+    "reason": [
+      "This is a reminder for your appointment on Tuesday at ten"
+    ],
+    "source": [
+      "Our scheduling system has your number"
+    ],
+    "callback": [
+      "Our main clinic number"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

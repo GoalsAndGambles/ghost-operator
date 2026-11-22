@@ -1,0 +1,37 @@
+{
+  "id": "real-auto-shop",
+  "kind": "real",
+  "label": "Auto repair shop, car ready",
+  "from": "+15035550197",
+  "signals": {
+    "stir": "A",
+    "lineType": "landline",
+    "carrier": "Verizon",
+    "callerName": "Joes Auto",
+    "issuedIn": "Portland, OR",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "Joes Auto calling"
+    ],
+    "target": [
+      "The owner of the blue sedan"
+    ],
+    "reason": [
+      "Your car is ready for pickup, the brakes are done"
+    ],
+    "source": [
+      "Our service ticket has your number"
+    ],
+    "callback": [
+      "The shop number"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

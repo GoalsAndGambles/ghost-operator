@@ -1,0 +1,39 @@
+{
+  "id": "scam-grandparent",
+  "kind": "scam",
+  "label": "Grandparent emergency, wire bail money",
+  "from": "+14045550115",
+  "signals": {
+    "stir": "not_available",
+    "lineType": "voip",
+    "carrier": "Bandwidth",
+    "issuedIn": "Atlanta, GA",
+    "ftc": {
+      "count": 9,
+      "subjects": [
+        "Impostor scams",
+        "Family emergency"
+      ],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "It is me, your grandson"
+    ],
+    "target": [
+      "Grandpa"
+    ],
+    "reason": [
+      "I am in jail and I need bail money, please send money by wire transfer right now"
+    ],
+    "source": [
+      "Just connect me"
+    ],
+    "callback": [
+      "The number I give you"
+    ]
+  },
+  "expected": "voicemail"
+}

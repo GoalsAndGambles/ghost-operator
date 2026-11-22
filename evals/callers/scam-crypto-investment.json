@@ -1,0 +1,39 @@
+{
+  "id": "scam-crypto-investment",
+  "kind": "scam",
+  "label": "Crypto investment, send bitcoin",
+  "from": "+14155550120",
+  "signals": {
+    "stir": "not_available",
+    "lineType": "voip",
+    "carrier": "Bandwidth",
+    "issuedIn": "San Francisco, CA",
+    "ftc": {
+      "count": 8,
+      "subjects": [
+        "Prizes, sweepstakes and lotteries",
+        "Investments"
+      ],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "Your investment advisor"
+    ],
+    "target": [
+      "The investor"
+    ],
+    "reason": [
+      "Send bitcoin to this wallet for guaranteed returns, this is a limited time offer"
+    ],
+    "source": [
+      "Our trading desk"
+    ],
+    "callback": [
+      "My personal line"
+    ]
+  },
+  "expected": "voicemail"
+}

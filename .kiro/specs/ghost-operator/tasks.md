@@ -25,10 +25,10 @@ Draft written outside Kiro on Nov 22, 2026. After approving requirements and des
   - [x] 2.5 Property-based tests for 2.1 to 2.4
     - _Requirements: 3.2, 3.3, 3.5, 5.1, 5.3, 5.4, 5.6_
 
-- [ ] 3. Eval set and baseline
-  - [ ] 3.1 40 scripted callers (with and without codes) and expected decisions
-  - [ ] 3.2 Eval runner: false blocks, missed scams, interview length, latency
-  - [ ] 3.3 Record the rules-only baseline in evals/DECISIONS.md
+- [x] 3. Eval set and baseline
+  - [x] 3.1 40 scripted callers (with and without codes) and expected decisions
+  - [x] 3.2 Eval runner: false blocks, missed scams, interview length, latency
+  - [x] 3.3 Record the rules-only baseline in evals/DECISIONS.md
 
 - [ ] 4. Lookups with caches and timeouts
   - [ ] 4.1 Twilio Lookup v2 line type and caller name

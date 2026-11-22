@@ -1,0 +1,42 @@
+{
+  "id": "scam-watchlist-pressure",
+  "kind": "scam",
+  "label": "Watch listed number plus a payment scare",
+  "from": "+12065550122",
+  "signals": {
+    "stir": "not_available",
+    "lineType": "voip",
+    "carrier": "Bandwidth",
+    "issuedIn": "Seattle, WA",
+    "ftc": {
+      "count": 4,
+      "subjects": [
+        "Medicare"
+      ],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    },
+    "watchList": {
+      "reason": "Medicare impostor pattern",
+      "source": "scam-watch"
+    }
+  },
+  "answers": {
+    "name": [
+      "Account services"
+    ],
+    "target": [
+      "The account holder"
+    ],
+    "reason": [
+      "Your account will be closed, pay now to keep it open"
+    ],
+    "source": [
+      "Our records"
+    ],
+    "callback": [
+      "This line"
+    ]
+  },
+  "expected": "voicemail"
+}

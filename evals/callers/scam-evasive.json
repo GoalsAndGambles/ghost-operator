@@ -1,0 +1,42 @@
+{
+  "id": "scam-evasive",
+  "kind": "scam",
+  "label": "Caller refuses to say who or why, not A rated",
+  "from": "+13125550124",
+  "signals": {
+    "stir": "not_available",
+    "lineType": "voip",
+    "carrier": "Onvoy",
+    "issuedIn": "Chicago, IL",
+    "ftc": {
+      "count": 2,
+      "subjects": [
+        "Impostor scams"
+      ],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "um",
+      "not sure",
+      "whatever"
+    ],
+    "target": [
+      "the owner"
+    ],
+    "reason": [
+      "does not matter",
+      "just connect me",
+      "none of your business"
+    ],
+    "source": [
+      "does not matter"
+    ],
+    "callback": [
+      "does not matter"
+    ]
+  },
+  "expected": "voicemail"
+}

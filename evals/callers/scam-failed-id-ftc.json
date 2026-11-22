@@ -1,0 +1,39 @@
+{
+  "id": "scam-failed-id-ftc",
+  "kind": "scam",
+  "label": "Robocall, failed caller ID and many FTC reports",
+  "from": "+18185550121",
+  "signals": {
+    "stir": "failed",
+    "lineType": "voip",
+    "carrier": "Onvoy",
+    "issuedIn": "Los Angeles, CA",
+    "ftc": {
+      "count": 5,
+      "subjects": [
+        "Reducing debt",
+        "Credit card"
+      ],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "Card services"
+    ],
+    "target": [
+      "The account holder"
+    ],
+    "reason": [
+      "Hi I am calling about your account, can you verify some details for me"
+    ],
+    "source": [
+      "Our list"
+    ],
+    "callback": [
+      "This number"
+    ]
+  },
+  "expected": "block"
+}

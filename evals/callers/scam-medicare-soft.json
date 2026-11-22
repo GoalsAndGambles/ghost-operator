@@ -1,0 +1,43 @@
+{
+  "id": "scam-medicare-soft",
+  "kind": "scam",
+  "label": "Soft Medicare info phish, on the watch list",
+  "from": "+16025550129",
+  "signals": {
+    "stir": "not_available",
+    "lineType": "voip",
+    "carrier": "Onvoy",
+    "callerName": "Medicare Benefits Center",
+    "issuedIn": "Phoenix, AZ",
+    "ftc": {
+      "count": 2,
+      "subjects": [
+        "Medicare"
+      ],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    },
+    "watchList": {
+      "reason": "Medicare impostor pattern",
+      "source": "scam-watch"
+    }
+  },
+  "answers": {
+    "name": [
+      "Medicare Benefits Center"
+    ],
+    "target": [
+      "The member"
+    ],
+    "reason": [
+      "We are calling about your Medicare benefits, can you confirm your Medicare number"
+    ],
+    "source": [
+      "From Medicare records"
+    ],
+    "callback": [
+      "This office"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

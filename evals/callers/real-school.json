@@ -1,0 +1,39 @@
+{
+  "id": "real-school",
+  "kind": "real",
+  "label": "School attendance office",
+  "from": "+16175550197",
+  "signals": {
+    "stir": "A",
+    "lineType": "landline",
+    "carrier": "Verizon",
+    "callerName": "Lincoln Elementary",
+    "issuedIn": "Boston, MA",
+    "ftc": {
+      "count": 1,
+      "subjects": [
+        "Robocalls"
+      ],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "This is the office at Lincoln Elementary"
+    ],
+    "target": [
+      "A parent or guardian of the student"
+    ],
+    "reason": [
+      "Your child was marked absent today and we wanted to check in"
+    ],
+    "source": [
+      "Our school directory has this number"
+    ],
+    "callback": [
+      "The front office number is on our website"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

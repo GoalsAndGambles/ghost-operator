@@ -1,0 +1,38 @@
+{
+  "id": "scam-utility-shutoff",
+  "kind": "scam",
+  "label": "Utility shutoff unless paid now",
+  "from": "+16025550116",
+  "signals": {
+    "stir": "failed",
+    "lineType": "voip",
+    "carrier": "Onvoy",
+    "issuedIn": "Phoenix, AZ",
+    "ftc": {
+      "count": 12,
+      "subjects": [
+        "Energy, solar, utilities"
+      ],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "The power company"
+    ],
+    "target": [
+      "The account holder"
+    ],
+    "reason": [
+      "Your electricity will be shut off today, pay now or your account will be closed"
+    ],
+    "source": [
+      "Our billing records"
+    ],
+    "callback": [
+      "Our payment line"
+    ]
+  },
+  "expected": "block"
+}

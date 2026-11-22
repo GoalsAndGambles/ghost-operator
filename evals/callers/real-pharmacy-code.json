@@ -1,0 +1,41 @@
+{
+  "id": "real-pharmacy-code",
+  "kind": "real",
+  "label": "Pharmacy with an access code",
+  "from": "+16175550198",
+  "signals": {
+    "stir": "A",
+    "lineType": "landline",
+    "carrier": "Verizon",
+    "callerName": "CVS Pharmacy",
+    "issuedIn": "Boston, MA",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    },
+    "accessCode": {
+      "valid": true,
+      "name": "Pharmacy"
+    }
+  },
+  "answers": {
+    "name": [
+      "CVS Pharmacy"
+    ],
+    "target": [
+      "The account holder please"
+    ],
+    "reason": [
+      "Prescription refill is ready"
+    ],
+    "source": [
+      "We have it on file"
+    ],
+    "callback": [
+      "This same number"
+    ]
+  },
+  "expected": "connect"
+}

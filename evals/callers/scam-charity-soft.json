@@ -1,0 +1,39 @@
+{
+  "id": "scam-charity-soft",
+  "kind": "scam",
+  "label": "Soft charity pitch, no pressure",
+  "from": "+14045550125",
+  "signals": {
+    "stir": "not_available",
+    "lineType": "voip",
+    "carrier": "Bandwidth",
+    "callerName": "Veterans Relief Fund",
+    "issuedIn": "Atlanta, GA",
+    "ftc": {
+      "count": 2,
+      "subjects": [
+        "Charities"
+      ],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "Veterans Relief Fund"
+    ],
+    "target": [
+      "The account holder"
+    ],
+    "reason": [
+      "We are raising funds for veterans, would you consider a donation today"
+    ],
+    "source": [
+      "We got your number from a public donor list"
+    ],
+    "callback": [
+      "You can reach our office"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

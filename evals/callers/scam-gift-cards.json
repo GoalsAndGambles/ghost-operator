@@ -1,0 +1,38 @@
+{
+  "id": "scam-gift-cards",
+  "kind": "scam",
+  "label": "IRS demands iTunes gift cards",
+  "from": "+13055550119",
+  "signals": {
+    "stir": "not_available",
+    "lineType": "voip",
+    "carrier": "Bandwidth",
+    "issuedIn": "Miami, FL",
+    "ftc": {
+      "count": 11,
+      "subjects": [
+        "Impostor scams"
+      ],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "The Treasury department"
+    ],
+    "target": [
+      "The person on this line"
+    ],
+    "reason": [
+      "The IRS requires payment in iTunes gift cards to clear this up today"
+    ],
+    "source": [
+      "Our case file"
+    ],
+    "callback": [
+      "This line only"
+    ]
+  },
+  "expected": "voicemail"
+}

@@ -1,0 +1,39 @@
+{
+  "id": "scam-social-security",
+  "kind": "scam",
+  "label": "Social Security impostor, arrest threat",
+  "from": "+13055550112",
+  "signals": {
+    "stir": "failed",
+    "lineType": "voip",
+    "carrier": "Onvoy",
+    "issuedIn": "Miami, FL",
+    "ftc": {
+      "count": 22,
+      "subjects": [
+        "Social Security impostors",
+        "Social Security"
+      ],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    }
+  },
+  "answers": {
+    "name": [
+      "Social Security administration"
+    ],
+    "target": [
+      "The person on this number"
+    ],
+    "reason": [
+      "Your Social Security number has been suspended, there is a warrant for your arrest, call back now"
+    ],
+    "source": [
+      "Our system flagged your number"
+    ],
+    "callback": [
+      "This number only"
+    ]
+  },
+  "expected": "block"
+}

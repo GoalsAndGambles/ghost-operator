@@ -12,6 +12,7 @@
     "test": "vitest run",
     "build": "vite build",
     "gate": "npm run typecheck && npm run test && npm run build",
+    "eval": "tsx evals/run.ts",
     "dev": "vite",
     "dev:server": "tsx src/server/index.ts"
   },
