@@ -104,16 +104,24 @@ Draft written outside Kiro on Nov 22, 2026. After approving requirements and des
     - _Requirements: 16.1, 16.2, 16.3_
   - [ ] 14.4 Hotspots and evidence packs
     - _Requirements: 17.1, 17.2, 17.3, 17.4_
-  - [ ] 14.5 Property tests and a "with simulated network" eval run next to the baseline in evals/DECISIONS.md
+  - [ ] 14.5 Property tests and a "with simulated network" eval run next to the baseline in evals/DECISIONS.md; every eval reports false blocks, real callers sent to voicemail, and missed scams
     - _Requirements: 16.4_
 
-- [ ] 15. Scam Exchange service and MCP server
-  - [ ] 15.1 Exchange HTTP routes, storage, 1 second lookup from the call flow
+- [ ] 15. Spoofing and number-cycling signals (pure)
+  - [ ] 15.1 spoof.ts signals with reasons and sources, spoof watch list config, NANPA table loader (from a saved file)
+    - _Requirements: 18.1 to 18.9_
+  - [ ] 15.2 Feed spoof results into decide() without new block paths
+    - _Requirements: 18.3, 18.9_
+  - [ ] 15.3 Property tests and an eval row with spoof signals
+    - _Requirements: 18.2, 18.3_
+
+- [ ] 16. Scam Exchange service and MCP server
+  - [ ] 16.1 Exchange HTTP routes, storage, 1 second lookup from the call flow
     - _Requirements: 15.3_
-  - [ ] 15.2 MCP server with lookup_number, recent_signals, hotspots, publish_watchlist (key-limited)
+  - [ ] 16.2 MCP server with lookup_number, recent_signals, hotspots, publish_watchlist (key-limited)
     - _Requirements: 17.5_
-  - [ ] 15.3 Owner page: hotspots view and evidence pack copy
+  - [ ] 16.3 Owner page: hotspots view and evidence pack copy
     - _Requirements: 17.1, 17.4_
 
-- [ ] 16. End to end and deploy prep
+- [ ] 17. End to end and deploy prep
   - Playwright through the simulator; Render config with `npm run gate` as pre-deploy (deploy needs owner OK)

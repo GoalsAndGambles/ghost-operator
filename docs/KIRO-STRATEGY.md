@@ -32,6 +32,8 @@ One Crew bot: a conductor and 4 workers that share the bot's memory and workspac
 
 **How the agents talk (added Nov 22):** each Ghost Operator install's Operator agent shares opt-in signals with the Scam Exchange; the Exchange exposes an MCP server; Scam Watch (Kiro Crew) connects to that MCP server, analyzes problem areas and publishes the watch list back. Kiro IDE and CLI can also add the same MCP server, so Kiro itself can query live scam data while building (a strong answer to the MCP write-up question). Spec: Requirements 15 to 17, tasks 14 and 15.
 
+**Agents that pull scam news (added Nov 22):** Scam Watch gets a fifth worker that follows FTC alerts, FTC complaint data, FCC enforcement orders and the FCC's removed-carrier list, then proposes new scam phrases, watch-list numbers and carrier tags for a person to approve. Ghost Operator reads only approved lists. This shows Crew cron jobs, multi-worker memory and a human-in-the-loop review queue (Requirement 19; sources in docs/SCAM-TACTICS.md).
+
 **Can Kiro agents talk to each other?** Separate Crew bots cannot: "Bots are independent", each with its own memory. Inside one bot, workers share memory and report to the conductor. Sharing between many users' Ghost Operators goes through our server (opt-in; only the scam caller's number, category and area code).
 
 ## Known limits (not verified yet)

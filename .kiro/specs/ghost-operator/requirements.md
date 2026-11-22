@@ -186,3 +186,33 @@ Acceptance criteria
 3. THE SYSTEM SHALL describe locations as "numbers issued in" and SHALL state that tracing a call to its source is done by carriers, the FCC and the FTC.
 4. WHEN a number has 2 or more owner-filed reports THE SYSTEM SHALL build an evidence pack (dates, install count, carrier, caller ID ratings, categories, what was asked for) that the owner can copy for an FTC or FCC complaint or for the carrier that owns the number.
 5. THE SYSTEM SHALL expose read-only MCP tools for lookup_number, recent_signals and hotspots, and a publish_watchlist tool limited to the Scam Watch agent's key.
+
+## Requirement 18: Spoofing and number-cycling signals
+**User story:** As an owner, I want the screener to recognize how scammers actually place calls today, so that rented, cycled and faked numbers get extra scrutiny. (Background: docs/SCAM-TACTICS.md.)
+
+Every signal below adds risk with a plain-language reason. None blocks a call on its own. The allow list and a valid access code always win.
+
+Acceptance criteria
+1. WHEN caller ID verification failed, is missing, or is C THE SYSTEM SHALL raise risk and add the reason.
+2. WHEN caller ID verification is A THE SYSTEM SHALL NOT lower risk below neutral because of it.
+3. WHEN the caller number is on the spoof watch list (owner-editable bank, IRS, SSA, police, 911 and toll-free numbers) THE SYSTEM SHALL send the call to screening and SHALL NOT let it ring through without screening.
+4. WHEN the caller number's area code and exchange are not assigned in the NANPA CO-code data THE SYSTEM SHALL raise risk with the reason "number block not assigned".
+5. WHEN the line type is non-fixed VoIP AND the carrier is named in an FCC order or was removed from the Robocall Mitigation Database THE SYSTEM SHALL raise risk with the reason "carrier named in FCC orders".
+6. WHEN the caller number has the same area code and exchange as the owner's number THE SYSTEM SHALL add a mild "neighbor match" risk.
+7. WHEN the scam network shows a burst (many installs reporting one number, one area code and exchange, or one carrier within 24 hours) THE SYSTEM SHALL raise risk with the burst size.
+8. WHEN the caller says nothing through the screening questions THE SYSTEM SHALL add a "silent caller" risk.
+9. THE SYSTEM SHALL show every spoof signal on the review card with its source.
+
+## Requirement 19: Scam news agent
+**User story:** As an owner and caretaker, I want the system to keep up with new scam tactics, so that protection improves as scammers change.
+
+Scope: built in the Scam Watch Kiro Crew app (`scam-watch-crew`, its Requirement 7). Ghost Operator only reads the approved lists it publishes.
+
+Acceptance criteria
+1. THE SYSTEM SHALL pull, on a schedule, the FTC consumer alerts RSS, the FTC press-release RSS, the FTC DNC complaint API, the FCC enforcement orders page and the FCC Robocall Mitigation Database CSV.
+2. WHEN a feed fails THE SYSTEM SHALL log it and keep the last good data, and SHALL NOT stop the other feeds.
+3. WHEN a new item arrives THE SYSTEM SHALL tag its tactics (for example voice clone, bank fraud alert, government impersonation, utility, Medicare) and keep its source link and date.
+4. WHEN the RMD CSV changes THE SYSTEM SHALL list providers that were removed since the last snapshot.
+5. THE SYSTEM SHALL put proposed new pressure phrases, spoof watch-list numbers and carrier tags in a review queue, and SHALL NOT change any rule until a person approves the item.
+6. THE SYSTEM SHALL write a weekly plain-language brief of new tactics for families, with source links.
+7. THE SYSTEM SHALL respect each feed's limits (for example the FTC API's 50 records per page and 429 responses).

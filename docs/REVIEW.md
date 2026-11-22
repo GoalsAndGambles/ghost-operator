@@ -90,3 +90,8 @@ Why: the rules-only baseline (evals/DECISIONS.md) blocks 0 real callers but miss
 
 ### Grade
 Scam network: **A-** for judges. It answers the eval gap with a measurable change, adds a public-dataset plus crowd-data story (Innovation), and shows agents talking through MCP and Kiro Crew (Technological Implementation). Risk: it needs several installs to mean anything, so the demo seeds simulated installs and must say so on screen.
+
+## Added Nov 22: spoof signals and the scam news agent
+Research in `docs/SCAM-TACTICS.md` (FCC, FTC, state AG sources): most scam calls now start inside the US on small VoIP or wholesale carriers, and scammers rent and cycle real numbers more than they fake them, so "A" caller ID verification is common on scam calls. Ghost Operator adds spoof signals (Requirement 18: failed or missing verification, a watch list of faked bank and government numbers, unassigned number blocks, VoIP carriers named in FCC orders, neighbor matches, crowd bursts, silent callers) that raise risk with reasons but never block alone. Scam Watch adds a news worker (Requirement 19) that follows FTC and FCC feeds and proposes new phrases, numbers and carrier tags for a person to approve.
+
+Grade: A- (Impact and Innovation: tracks real 2026 tactics from public data; Kiro use: a second Crew worker plus property tests for every "never" rule). Risk: carrier names from FCC orders do not map cleanly to Lookup carrier names, so that signal stays weak.

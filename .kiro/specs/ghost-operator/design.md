@@ -83,6 +83,35 @@ Operator agent (each install)           Scam Exchange (shared)              Scam
 - property: scores only go down as time passes without new signals
 - eval: rerun the 40 callers with a seeded, labeled simulated network and report false blocks and missed scams next to the rules-only baseline
 
+## Spoof signals and the scam news agent
+
+Background and sources: `docs/SCAM-TACTICS.md`.
+
+### Spoof signals (pure)
+- `src/engine/spoof.ts`: `spoofSignals(input): { risk: number; reasons: { text: string; source: string }[]; screenRequired: boolean }` from caller ID rating, spoof watch list, NANPA assignment, line type and carrier tags, neighbor match, network burst and silence.
+- Inputs come from lookups (`src/lookup`): `config/spoof-watchlist.json` (owner-editable), a cached NANPA CO-code table, carrier tags from the news agent's approved list, burst counts from the Exchange.
+- `decide()` takes the spoof result as one more input: it can raise risk, add reasons and force screening; it never produces block on its own and never overrides the allow list or a valid access code.
+
+### Scam news agent (Scam Watch Crew worker)
+```
+cron -> fetch feeds (FTC RSS, FTC press RSS, FTC DNC API, FCC orders page, RMD CSV)
+     -> normalize items {source, url, date, title, text}
+     -> tag tactics (keyword rules first; a model may suggest tags, validated)
+     -> RMD diff -> removed providers
+     -> proposals {pressure phrases, watch-list numbers, carrier tags} -> review queue
+     -> person approves -> published lists Ghost Operator reads
+     -> weekly brief with source links
+```
+
+### Tests
+- property: spoof signals alone never yield block
+- property: an allow-listed or valid-code caller is never sent to screening or voicemail by spoof signals
+- property: an A rating never lowers risk below neutral
+- property: a watch-listed number never connects without screening
+- unit: each signal's reason text includes its source
+- news: feed parsers tested on saved sample files (no live network in tests); a failing feed does not stop the others; nothing reaches the published lists without an approval record
+- eval: rerun the 40 callers with spoof signals and add a row to evals/DECISIONS.md (false blocks, real callers sent to voicemail, missed scams)
+
 ## Text flow (screening number only)
 
 ```
