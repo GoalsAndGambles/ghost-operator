@@ -64,6 +64,13 @@ The switchboard operator, resurrected: an AI gatekeeper for your real phone numb
 - **The assistant never opens links.** Links in texts are only read as text: the domain is extracted and checked against lists and lookups. Nothing is fetched or clicked, because opening a scam link can confirm the number is live or load harmful pages.
 - **Texting back** only happens for owners on the screening plan, and only after the Twilio number passes A2P 10DLC or toll-free verification. Until then, `SMS_REPLIES_ENABLED` is false and the dashboard shows "replies pending carrier approval".
 
+## Scam network (agents talking to each other)
+- Each install's Operator agent shares small signals with the Scam Exchange and asks it about callers. Scam Watch (Kiro Crew) analyzes the Exchange and FTC data through the Exchange's MCP server and publishes the watch list and alerts.
+- Opt-in. A signal holds only: the caller's number, category, decision, caller ID rating, issued area code, carrier, line type, an hour time bucket and a pseudonymous install id. Never the owner's number, transcripts, recordings or voice.
+- Network flagged = reported by 3 or more different installs in 14 days. It sends calls to voicemail (or the decoy with a pressure tactic), never a permanent block, and never overrides the allow list or an access code.
+- Trace patterns, not people: area codes, carriers, line types, caller ID failure rates, scam subjects, times, and city-level target areas. Say plainly that real traceback is done by carriers, the FCC and the FTC.
+- Demo data from simulated installs is always labeled "simulated".
+
 ## Contest frame
 Kiroween 2026, Resurrection category: the human switchboard operator ("Number, please?") who decided which calls to connect. The UI is a haunted 1940s switchboard. Companion: the Scam Watch Kiro Crew app (separate repo) feeds local scam trends and watch-list numbers.
 

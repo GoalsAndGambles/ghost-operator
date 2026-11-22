@@ -65,3 +65,28 @@ Caretaker mode exists elsewhere, so it is a supporting feature, not the headline
 | Navigation fixer | Google and Waze own the data | 5 | D |
 
 **Recommendation: stay with Ghost Operator.** Every idea has competitors. Innovation is 20% of the score; Impact, Kiro use, Design and Presentation are the other 80%, where Ghost Operator is strongest.
+
+## Added Nov 22: the scam network (agents talking to each other, reporting, tracing)
+
+Why: the rules-only baseline (evals/DECISIONS.md) blocks 0 real callers but misses 6 of 20 scams, all soft pitches (charity, sweepstakes, grant, inheritance, Medicare info, account notice) with friendly words and few FTC reports. One phone alone cannot tell those apart from real callers. Many phones together can: the same number pitching the same thing to many strangers is the signal.
+
+### The agents and how they talk
+1. **Operator agent** (one per Ghost Operator install): screens calls. After each blocked, voicemailed or decoyed call it sends a small **signal** to the Exchange, and during a call it asks the Exchange "what do others know about this number?" (cached, 1 second timeout, call goes on without it).
+2. **Scam Exchange** (shared hub): collects signals from all opted-in installs, scores each number by how many **different** installs reported it recently, and answers lookups. It also exposes an **MCP server** (tools such as `lookup_number`, `recent_signals`, `hotspots`, `publish_watchlist`) so other agents, including Kiro agents, can talk to it.
+3. **Scam Watch** (Kiro Crew agent, separate repo): the analyst. It reads the Exchange (through its MCP server) and FTC complaint data, finds problem areas, writes family alerts, and publishes the watch list back to the Exchange.
+4. **Reporter**: turns owner-filed reports into one weekly evidence pack per scam number (dates, number of installs, carrier, caller ID ratings, what was asked for) that a person can attach to an FTC or FCC complaint or send to the carrier that owns the number.
+
+### Blocking with the network
+- A number reported by at least 3 different installs in 14 days becomes **network flagged**. Flagged calls go to voicemail (or the decoy if a pressure tactic is also heard), with the reason "reported by N other Ghost Operator users this week".
+- Allow list and access codes always win. Network flags decay (half weight after 14 days) and never become a permanent block, because scammers spoof innocent numbers.
+- Anti-poisoning: one install counts once per number, a daily cap per install, new installs count half, and an owner who connects a flagged number and marks it "real" sends a counter-signal.
+
+### Tracing problem areas (honest scope)
+- We trace **patterns**, not people: which issued area codes, carriers and line types (for example "VoIP numbers on one carrier") the blocked calls come from, how many failed caller ID verification, which scam subjects are rising, what time of day, and where the targeted owners and FTC reporters are (city level only).
+- Real call traceback to the source belongs to carriers, the FCC and the FTC through the industry traceback process; Ghost Operator does not claim to find the person behind a call. Its evidence packs help those reports.
+
+### What else is out there
+- Shared spam databases already power Robokiller, YouMail, Hiya and Nomorobo (closed, company-run). What we did not find in one search pass: an open, opt-in exchange between personal screening agents, with an MCP interface other agents can query, and per-number evidence packs for owner-filed reports.
+
+### Grade
+Scam network: **A-** for judges. It answers the eval gap with a measurable change, adds a public-dataset plus crowd-data story (Innovation), and shows agents talking through MCP and Kiro Crew (Technological Implementation). Risk: it needs several installs to mean anything, so the demo seeds simulated installs and must say so on screen.

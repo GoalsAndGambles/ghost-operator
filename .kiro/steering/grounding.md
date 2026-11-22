@@ -1,6 +1,6 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: ["src/engine/**", "src/lookup/**", "src/owner/**", "src/decoy/**", "src/report/**", "evals/**"]
+fileMatchPattern: ["src/engine/**", "src/lookup/**", "src/owner/**", "src/decoy/**", "src/report/**", "src/network/**", "evals/**"]
 ---
 
 # Grounding rules

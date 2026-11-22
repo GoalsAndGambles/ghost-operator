@@ -95,5 +95,25 @@ Draft written outside Kiro on Nov 22, 2026. After approving requirements and des
   - [ ] 13.2 Play owner clips in decoy mode only with consent; plain voice otherwise
     - _Requirements: 12.2, 12.5_
 
-- [ ] 14. End to end and deploy prep
+- [ ] 14. Scam network core (pure)
+  - [ ] 14.1 Signal type, build and HMAC sign, verify, replay check
+    - _Requirements: 15.1, 15.2, 15.8_
+  - [ ] 14.2 Number scoring with dedupe, young-install weight, decay, counter-signals
+    - _Requirements: 15.4, 15.5, 15.6, 15.7_
+  - [ ] 14.3 Engine rules for network flags
+    - _Requirements: 16.1, 16.2, 16.3_
+  - [ ] 14.4 Hotspots and evidence packs
+    - _Requirements: 17.1, 17.2, 17.3, 17.4_
+  - [ ] 14.5 Property tests and a "with simulated network" eval run next to the baseline in evals/DECISIONS.md
+    - _Requirements: 16.4_
+
+- [ ] 15. Scam Exchange service and MCP server
+  - [ ] 15.1 Exchange HTTP routes, storage, 1 second lookup from the call flow
+    - _Requirements: 15.3_
+  - [ ] 15.2 MCP server with lookup_number, recent_signals, hotspots, publish_watchlist (key-limited)
+    - _Requirements: 17.5_
+  - [ ] 15.3 Owner page: hotspots view and evidence pack copy
+    - _Requirements: 17.1, 17.4_
+
+- [ ] 16. End to end and deploy prep
   - Playwright through the simulator; Render config with `npm run gate` as pre-deploy (deploy needs owner OK)

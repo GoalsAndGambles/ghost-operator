@@ -14,6 +14,7 @@ src/
   telephony/         Twilio webhooks, TwiML builders, hold queue, connect and whisper, voicemail
   owner/             review links, web push or email alerts, decision API
   decoy/             stall bank, decoy line checker (pure), owner voice clips and consent records
+  network/           scam network: signals, scoring, hotspots, evidence packs (pure)
   report/            report draft builder (pure) and deep links to FTC and Do Not Call pages
   server/            HTTP server, signature checks, rate limits, caps, JSON storage
   web/

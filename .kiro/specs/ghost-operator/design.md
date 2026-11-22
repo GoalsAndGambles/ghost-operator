@@ -53,6 +53,36 @@ Owner page: "Report ready, tap to file" -> copy draft + open reportfraud.ftc.gov
 - `buildReport(call): ReportDraft` (pure): number, local date and time with zone, caller ID rating, asked-for items, summary of at most 100 words from transcript text only.
 - Deep links only. No form automation.
 
+## Scam network (agents talking to each other)
+
+```
+Operator agent (each install)           Scam Exchange (shared)              Scam Watch (Kiro Crew)
+  call ends: block/voicemail/decoy  --->  POST /exchange/signals (signed)
+  call starts: lookup number  <--->       GET /exchange/numbers/:n (1 s)
+                                          score: distinct installs, decay,
+                                          anti-poisoning, counter-signals
+                                          MCP server: lookup_number,       <--- reads via MCP + FTC API
+                                          recent_signals, hotspots,        ---> publish_watchlist
+                                          publish_watchlist                      family alerts (chat)
+  owner page: hotspots, evidence packs <--- GET /exchange/hotspots, /evidence/:n
+```
+
+### Pieces
+- `src/network/score.ts` (pure): `scoreNumber(signals, now): { flagged, installs, weight, categories }` with dedupe per install, half weight for young installs, 14 day half-life, 90 day drop, counter-signals.
+- `src/network/hotspots.ts` (pure): aggregate signals into 7 and 28 day tables by area code, carrier, line type, caller ID failure rate, category and hour.
+- `src/network/evidence.ts` (pure): evidence pack text from signals plus owner-filed reports.
+- `src/network/signal.ts`: build and HMAC-sign signals; verify signature and reject replays (nonce plus timestamp window).
+- `src/server/exchange.ts`: HTTP routes and JSON storage for the demo hub; `src/server/mcp.ts`: MCP server exposing the tools.
+- Engine: `Signals.network?: { flagged: boolean; installs: number; categories: string[]; simulated?: boolean }`; new rules per Requirement 16, after the allow list and access code, before the default hold.
+
+### Network tests
+- property: one install reporting a number many times never makes it flagged
+- property: allow-listed or valid-code callers are never sent to voicemail by a network flag
+- property: network flags alone never yield block
+- property: signals never contain the owner's number or any transcript field
+- property: scores only go down as time passes without new signals
+- eval: rerun the 40 callers with a seeded, labeled simulated network and report false blocks and missed scams next to the rules-only baseline
+
 ## Text flow (screening number only)
 
 ```

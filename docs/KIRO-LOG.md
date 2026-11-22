@@ -6,6 +6,7 @@ Write a line or two after each session. Put screenshots in `docs/kiro-shots/`. T
 - 2026-11-20: Claude Code drafted docs/ (rules, ideas, plan, owner steps, shot list), steering notes and a first spec draft for Graveyard Shift (now in docs/archive). No application code.
 - 2026-11-22: Claude Code researched more ideas and rewrote the drafts for Ghost Operator: steering, the ghost-operator spec draft, agent drafts, KIRO-STRATEGY. No application code.
 - 2026-11-22 (later): Claude Code added the protect, confuse (decoy) and report features and the opt-in owner voice to steering, the spec (Requirements 12 to 14, design, tasks 11 to 13), PLAN and OWNER-STEPS, and wrote docs/START-IN-KIRO.md. No application code.
+- 2026-11-22 (evening): Claude Code added the scam network (agents sharing signals, network-aware decisions, tracing problem areas, evidence packs, MCP server) to REVIEW, steering, the spec (Requirements 15 to 17, design, tasks 14 and 15) and the Scam Watch docs. No application code.
 
 ## Sessions
 | Date | Kiro surface (IDE, CLI, Web, Crew) | Mode (spec, vibe, bugfix) | What happened | What Kiro got right or wrong | Screenshot |

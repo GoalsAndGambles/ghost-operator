@@ -154,3 +154,35 @@ Acceptance criteria
 2. WHEN the owner taps "File report" THE SYSTEM SHALL copy the draft text and open the official FTC report page or the Do Not Call complaint page in a new tab.
 3. THE SYSTEM SHALL NOT submit reports automatically and SHALL NOT say a report was filed unless the owner marks it filed.
 4. WHEN the owner marks a report as filed THE SYSTEM SHALL record the date and, if community sharing is on, share the number and category with Scam Watch.
+
+## Requirement 15: Scam Exchange (agents sharing signals)
+**User story:** As an owner, I want my Ghost Operator to learn from other users' blocked calls, so that soft scams no single phone can spot are still caught.
+
+Acceptance criteria
+1. WHEN community sharing is on AND a call ends as block, voicemail or decoy THE SYSTEM SHALL send a signal with only: caller number, category, decision, caller ID rating, issued area code, carrier, line type, hour time bucket and a pseudonymous install id.
+2. THE SYSTEM SHALL NOT include the owner's number, transcripts, recordings or voice in any signal.
+3. WHEN a call arrives THE SYSTEM SHALL ask the Exchange about the caller number with a 1 second timeout, and SHALL continue without network data on timeout or error.
+4. THE SYSTEM SHALL count at most one signal per install per number, cap signals per install per day, and weight installs younger than 7 days at half.
+5. WHEN a number has signals from 3 or more different installs in the last 14 days THE SYSTEM SHALL mark it network flagged, with the install count and top categories.
+6. THE SYSTEM SHALL halve a signal's weight after 14 days and drop it after 90 days.
+7. WHEN an owner connects a network-flagged caller and marks the call real THE SYSTEM SHALL send a counter-signal that lowers the number's score.
+8. THE SYSTEM SHALL sign each signal with the install's key and reject unsigned or replayed signals.
+
+## Requirement 16: Network-aware decisions
+**User story:** As an owner, I want network flags used carefully, so that spoofed innocent numbers are not punished forever.
+
+Acceptance criteria
+1. WHEN a caller is network flagged AND not allow-listed AND gave no valid access code THE SYSTEM SHALL recommend voicemail with the reason "reported by N other Ghost Operator users in the last 14 days".
+2. WHEN a caller is network flagged AND a pressure tactic is present AND decoy mode is on THE SYSTEM SHALL treat the call as a high-confidence scam.
+3. THE SYSTEM SHALL NOT block a number on network flags alone.
+4. THE SYSTEM SHALL label any demo network data "simulated".
+
+## Requirement 17: Trace problem areas and build evidence
+**User story:** As an owner or caretaker, I want to see where scam calls come from and what they ask for, so that I can warn people and support official reports.
+
+Acceptance criteria
+1. THE SYSTEM SHALL show hotspots for the last 7 and 28 days by issued area code, carrier, line type, caller ID failure rate, scam category and hour of day.
+2. THE SYSTEM SHALL show target areas only at city level or coarser.
+3. THE SYSTEM SHALL describe locations as "numbers issued in" and SHALL state that tracing a call to its source is done by carriers, the FCC and the FTC.
+4. WHEN a number has 2 or more owner-filed reports THE SYSTEM SHALL build an evidence pack (dates, install count, carrier, caller ID ratings, categories, what was asked for) that the owner can copy for an FTC or FCC complaint or for the carrier that owns the number.
+5. THE SYSTEM SHALL expose read-only MCP tools for lookup_number, recent_signals and hotspots, and a publish_watchlist tool limited to the Scam Watch agent's key.
