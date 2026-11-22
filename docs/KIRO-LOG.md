@@ -10,7 +10,8 @@ Write a line or two after each session. Put screenshots in `docs/kiro-shots/`. T
 ## Sessions
 | Date | Kiro surface (IDE, CLI, Web, Crew) | Mode (spec, vibe, bugfix) | What happened | What Kiro got right or wrong | Screenshot |
 |---|---|---|---|---|---|
-| | | | | | |
+| 2026-11-22 | CLI 3.5.0 (headless `chat --no-interactive`, no tools trusted; prompt relayed by Claude Code at Tony's request) | check | Asked which steering files were loaded and to state the three jobs and decoy rules | Right: loaded product, tech, structure (the always files); stated protect, confuse, report and the decoy limits correctly. grounding and switchboard-ui did not load, as expected for fileMatch files | none |
+| 2026-11-22 | CLI 3.5.0 headless, trust-all-tools (prompt relayed by Claude Code at Tony's request) | spec task | Task 1 scaffold and gate: package.json (TypeScript, Vite, Vitest, fast-check, tsx), tsconfig, node:http server with /health, smoke test, layout folders | Right: minimal deps, gate passed first run, scanned its own files for em dashes, marked the task done. Its chat summary used em dashes (files clean). Claude Code re-ran npm run gate: exit 0 | none |
 
 ## Write-up questions from the rules (answer only what we used)
 - IDE, CLI, Web, Crew: how did they differ?

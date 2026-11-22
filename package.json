@@ -1,0 +1,26 @@
+{
+  "name": "ghost-operator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Ghost Operator: an AI gatekeeper for your real phone number.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "vite build",
+    "gate": "npm run typecheck && npm run test && npm run build",
+    "dev": "vite",
+    "dev:server": "tsx src/server/index.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "fast-check": "^4.11.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  }
+}

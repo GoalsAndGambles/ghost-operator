@@ -9,7 +9,7 @@ Draft written outside Kiro on Nov 22, 2026. After approving requirements and des
   - Write results in docs/KIRO-LOG.md
   - _Requirements: 1.2, 1.3, 3.1, 6.6_
 
-- [ ] 1. Scaffold and gate
+- [x] 1. Scaffold and gate
   - Vite + TypeScript + Vitest + fast-check, Node server, `npm run gate`
   - _Requirements: 11.4_
 
