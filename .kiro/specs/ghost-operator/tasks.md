@@ -13,16 +13,16 @@ Draft written outside Kiro on Nov 22, 2026. After approving requirements and des
   - Vite + TypeScript + Vitest + fast-check, Node server, `npm run gate`
   - _Requirements: 11.4_
 
-- [ ] 2. Decision engine (pure)
-  - [ ] 2.1 Signals type, rules and reasons
+- [x] 2. Decision engine (pure)
+  - [x] 2.1 Signals type, rules and reasons
     - _Requirements: 5.1 to 5.9_
-  - [ ] 2.2 Access code check, expiry, revoke, attempt limits
+  - [x] 2.2 Access code check, expiry, revoke, attempt limits
     - _Requirements: 3.2 to 3.6_
-  - [ ] 2.3 Question bank picker, pressure and evasive detectors
+  - [x] 2.3 Question bank picker, pressure and evasive detectors
     - _Requirements: 4.1 to 4.6_
-  - [ ] 2.4 Review text checker
+  - [x] 2.4 Review text checker
     - _Requirements: 2.4, 2.5_
-  - [ ] 2.5 Property-based tests for 2.1 to 2.4
+  - [x] 2.5 Property-based tests for 2.1 to 2.4
     - _Requirements: 3.2, 3.3, 3.5, 5.1, 5.3, 5.4, 5.6_
 
 - [ ] 3. Eval set and baseline

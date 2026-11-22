@@ -1,0 +1,19 @@
+{
+  "questions": [
+    { "id": "q-name", "slot": "name", "text": "May I have your name, please?" },
+    { "id": "q-name-f1", "slot": "name", "text": "I did not catch that. Could you say your name again?", "followup": true },
+    { "id": "q-name-f2", "slot": "name", "text": "Just a first name is fine. Who am I speaking with?", "followup": true },
+    { "id": "q-target", "slot": "target", "text": "Who are you trying to reach?" },
+    { "id": "q-target-f1", "slot": "target", "text": "I want to connect the right person. Whom should this go to?", "followup": true },
+    { "id": "q-target-f2", "slot": "target", "text": "Is there a person or department you need?", "followup": true },
+    { "id": "q-reason", "slot": "reason", "text": "What is the call about?" },
+    { "id": "q-reason-f1", "slot": "reason", "text": "Can you say a little more about what this is regarding?", "followup": true },
+    { "id": "q-reason-f2", "slot": "reason", "text": "In a sentence, what do you need from the owner?", "followup": true },
+    { "id": "q-source", "slot": "source", "text": "How did you get this number?" },
+    { "id": "q-source-f1", "slot": "source", "text": "I want to log it. Where did you find the number?", "followup": true },
+    { "id": "q-source-f2", "slot": "source", "text": "Was it from a referral, a website, or somewhere else?", "followup": true },
+    { "id": "q-callback", "slot": "callback", "text": "What is a good callback number for you?" },
+    { "id": "q-callback-f1", "slot": "callback", "text": "I want to be sure I have it right. What number can the owner call back?", "followup": true },
+    { "id": "q-callback-f2", "slot": "callback", "text": "Could you give me that number one more time?", "followup": true }
+  ]
+}

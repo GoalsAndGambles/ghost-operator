@@ -1,0 +1,53 @@
+// Barrel for the pure decision engine. Re-exports the public surface. The
+// engine modules import only from each other and from node:crypto, never from
+// telephony, server, web or network code.
+export type {
+  AccessCodeGiven,
+  Action,
+  BankQuestion,
+  CallAttemptState,
+  CodeCheckOutcome,
+  CodeCheckResult,
+  CodeRecord,
+  Decision,
+  FtcComplaints,
+  HashParams,
+  InterviewState,
+  LineType,
+  ListMatch,
+  NumberAttemptState,
+  QuestionBank,
+  ReviewCheckResult,
+  Risk,
+  Rules,
+  Signals,
+  Slot,
+  SlotAnswer,
+  StatedReason,
+  StirVerstat,
+  WatchListMatch,
+} from './types.js';
+export { decide, defaultRules } from './rules.js';
+export {
+  checkCode,
+  constantTimeHashEqual,
+  createCode,
+  freshCallState,
+  freshNumberState,
+  hashCode,
+  revokeCode,
+} from './codes.js';
+export {
+  MAX_FOLLOWUPS_PER_SLOT,
+  MAX_INTERVIEW_MS,
+  MAX_QUESTIONS,
+  SLOT_PRIORITY,
+  isSafeQuestion,
+  pickNextQuestion,
+} from './questions.js';
+export type { NextQuestion } from './questions.js';
+export { PRESSURE_PATTERNS, detectEvasive, detectPressure } from './pressure.js';
+export type { PressurePattern } from './pressure.js';
+export { buildReviewText, checkReview } from './review.js';
+export { defaultBank } from './default-bank.js';
+export { isVagueAnswer, normalize, stripDashes } from './text.js';
