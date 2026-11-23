@@ -12,6 +12,7 @@ Write a line or two after each session. Put screenshots in `docs/kiro-shots/`. T
 - 2026-11-22 (late night): Claude Code committed Kiro's partial task 14.1 file (src/network/signal.ts, written by Kiro before the usage limit, not yet tested), wrote docs/STATUS.md for the team, and pushed. No application code by Claude Code.
 - 2026-11-22 (late night): a Claude Code research subagent studied attacks on software updates and patches; Claude Code wrote docs/UPDATE-SECURITY.md (plan only, nothing set up). No application code.
 - 2026-11-22 (late night): while Kiro was out of credits, Claude Code wrote docs/PHONE-TEST.md (no-code Twilio TwiML Bin test for task 0), docs/CALLER-SCRIPTS.md (plain-text eval scenarios for Kiro to convert), docs/DEVPOST-DRAFT.md, and ran gitleaks 8.30.1 over the full history of both repos: no leaks found. No application code.
+- 2026-11-23: Claude Code added a dated countdown to Dec 4 and a check of the Devpost draft against the official rules page to docs/STATUS.md, and wrote docs/KIRO-RESUME.md and docs/KIRO-RESUME-PROMPT.txt (the prompt for Kiro to resume at task 14.1). No application code.
 
 ## Sessions
 | Date | Kiro surface (IDE, CLI, Web, Crew) | Mode (spec, vibe, bugfix) | What happened | What Kiro got right or wrong | Screenshot |
