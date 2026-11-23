@@ -19,6 +19,12 @@ Last updated: Nov 22, 2026 (night), by Claude Code for Tony. Contest: Kiroween 2
 - **Task 14 (scam network core)** stopped halfway: Kiro's free plan hit its monthly limit. `src/network/signal.ts` is Kiro's partial 14.1 (compiles, gate passes, not tested yet, task not marked done).
 - **Kiro credits:** Tony submitted the Kiroween credit form on Nov 22 (4,000 credits, review up to 48 business hours, redeem by Dec 4). Nothing can be built until they are redeemed (or the Dec 1 monthly reset, or a Pro upgrade).
 
+## Ready while waiting for credits
+- Tony: run the no-code phone test in `docs/PHONE-TEST.md` and log the answers (they decide task 0's design).
+- Kiro, first job after credits: turn `docs/CALLER-SCRIPTS.md` into eval callers alongside task 14.
+- Secret scan (gitleaks, Nov 22): no leaks in either repo's history.
+- Devpost text: `docs/DEVPOST-DRAFT.md` (draft; Tony rewrites in his own words).
+
 ## Next tasks, in order
 1. Task 14 (finish): scoring, network rules, hotspots, evidence packs, eval with a labeled simulated network that also counts real callers sent to voicemail.
 2. Task 15: spoof signals (Req 18).

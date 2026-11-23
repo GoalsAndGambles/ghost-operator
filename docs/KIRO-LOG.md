@@ -11,6 +11,7 @@ Write a line or two after each session. Put screenshots in `docs/kiro-shots/`. T
 - 2026-11-22 (night, later): a second Claude Code research subagent studied voice bot, clone and translator detection (docs/VOICE-BOT-CHECK.md); Claude Code added Requirement 20 (voice bot check), design, task 15b, steering and a testing rule for callers we must not shut out. No application code.
 - 2026-11-22 (late night): Claude Code committed Kiro's partial task 14.1 file (src/network/signal.ts, written by Kiro before the usage limit, not yet tested), wrote docs/STATUS.md for the team, and pushed. No application code by Claude Code.
 - 2026-11-22 (late night): a Claude Code research subagent studied attacks on software updates and patches; Claude Code wrote docs/UPDATE-SECURITY.md (plan only, nothing set up). No application code.
+- 2026-11-22 (late night): while Kiro was out of credits, Claude Code wrote docs/PHONE-TEST.md (no-code Twilio TwiML Bin test for task 0), docs/CALLER-SCRIPTS.md (plain-text eval scenarios for Kiro to convert), docs/DEVPOST-DRAFT.md, and ran gitleaks 8.30.1 over the full history of both repos: no leaks found. No application code.
 
 ## Sessions
 | Date | Kiro surface (IDE, CLI, Web, Crew) | Mode (spec, vibe, bugfix) | What happened | What Kiro got right or wrong | Screenshot |
