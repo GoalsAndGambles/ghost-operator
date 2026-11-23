@@ -10,6 +10,7 @@ Write a line or two after each session. Put screenshots in `docs/kiro-shots/`. T
 - 2026-11-22 (night): a Claude Code research subagent studied how scam calls reach the US network (docs/SCAM-TACTICS.md); Claude Code added testing steering (.kiro/steering/testing.md), Requirements 18 (spoof signals) and 19 (scam news agent), design, tasks 15 to 17, and the Scam Watch news worker requirement. No application code.
 - 2026-11-22 (night, later): a second Claude Code research subagent studied voice bot, clone and translator detection (docs/VOICE-BOT-CHECK.md); Claude Code added Requirement 20 (voice bot check), design, task 15b, steering and a testing rule for callers we must not shut out. No application code.
 - 2026-11-22 (late night): Claude Code committed Kiro's partial task 14.1 file (src/network/signal.ts, written by Kiro before the usage limit, not yet tested), wrote docs/STATUS.md for the team, and pushed. No application code by Claude Code.
+- 2026-11-22 (late night): a Claude Code research subagent studied attacks on software updates and patches; Claude Code wrote docs/UPDATE-SECURITY.md (plan only, nothing set up). No application code.
 
 ## Sessions
 | Date | Kiro surface (IDE, CLI, Web, Crew) | Mode (spec, vibe, bugfix) | What happened | What Kiro got right or wrong | Screenshot |
