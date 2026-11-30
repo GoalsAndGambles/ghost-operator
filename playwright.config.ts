@@ -1,0 +1,55 @@
+// End-to-end tests (task 17). They drive the built pages in the installed Google
+// Chrome (channel "chrome"), so no browser is downloaded. Run with: npm run e2e.
+//
+// Two servers start on fixed local ports:
+//   3201  no environment variables at all: this is what a judge gets by default
+//   3200  a fictional setup number and a fixture owner key, for the setup and owner pages
+// Simulated data only. No real calls, texts, lookups, emails or pushes.
+
+import { defineConfig } from '@playwright/test';
+
+export const BARE_PORT = 3201;
+export const CONFIGURED_PORT = 3200;
+export const E2E_OWNER_KEY = 'e2e-owner-key-fixture';
+export const E2E_GHOST_NUMBER = '+14045550199';
+
+const serverCommand = 'node node_modules/tsx/dist/cli.mjs src/server/index.ts';
+
+// Blank values stop anything set on this machine from leaking into the bare server.
+const BLANK: Record<string, string> = {
+  OWNER_KEY: '', OWNER_LINK_SECRET: '', OWNER_DATA_FILE: '', GHOST_OPERATOR_NUMBER: '',
+  TWILIO_ACCOUNT_SID: '', TWILIO_AUTH_TOKEN: '', FTC_API_KEY: '', SCAM_WATCH_FEED_URL: '',
+  SCAM_WATCH_FEED_FILE: '', PUBLIC_BASE_URL: '', EXCHANGE_DATA_FILE: '', EXCHANGE_INSTALL_KEYS: '',
+  EXCHANGE_PUBLISH_KEY: '', SMS_REPLIES_ENABLED: 'false',
+};
+
+export default defineConfig({
+  testDir: './e2e',
+  timeout: 45_000,
+  expect: { timeout: 10_000 },
+  fullyParallel: false,
+  workers: 1,
+  reporter: [['list']],
+  use: {
+    channel: 'chrome',
+    headless: true,
+    reducedMotion: 'reduce',
+    permissions: ['clipboard-read', 'clipboard-write'],
+  },
+  webServer: [
+    {
+      command: serverCommand,
+      url: `http://localhost:${BARE_PORT}/health`,
+      env: { ...BLANK, PORT: String(BARE_PORT) },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: serverCommand,
+      url: `http://localhost:${CONFIGURED_PORT}/health`,
+      env: { ...BLANK, PORT: String(CONFIGURED_PORT), OWNER_KEY: E2E_OWNER_KEY, GHOST_OPERATOR_NUMBER: E2E_GHOST_NUMBER },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+  ],
+});

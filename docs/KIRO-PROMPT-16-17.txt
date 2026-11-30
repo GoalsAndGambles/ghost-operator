@@ -1,0 +1,18 @@
+Continue the ghost-operator spec with tasks 16 and 17, in that order. Read .kiro/specs/ghost-operator/requirements.md (Requirements 10, 15, 17 and anything on deploy), design.md and tasks.md, and all steering in .kiro/steering (testing.md, tech.md).
+
+State now: tasks 1 to 4, 6 to 11, 12.1, 14, 15 and 15b are done; npm run gate passes with 503 tests; npm run eval passes. Telephony (task 5) is not built: do not build or change telephony.
+
+Do, one subtask at a time:
+1. 16.1 Scam Exchange HTTP routes and storage, and a 1 second bounded lookup the call flow can use later. Publishing needs a key; reading follows the sharing limits already in the code (number, category, area code).
+2. 16.2 MCP server with lookup_number, recent_signals, hotspots and publish_watchlist (publish is key-limited). Use the official MCP TypeScript SDK. Add a short section to README.md on how to run it and connect it from an MCP client.
+3. 16.3 owner page: hotspots view and evidence pack copy.
+4. 17 end to end: Playwright tests through the judge simulator (every scenario, including the texts) and the setup page. Use @playwright/test with the browser channel "chrome" (Google Chrome is installed on this machine); do not run "npx playwright install" or download browsers. Add an npm script "e2e" that builds, starts the server and runs the tests. Keep e2e out of "npm run gate", because the Render build has no browser.
+5. 17 deploy prep: a render.yaml for one free web service: build "npm ci && npm run build", pre-deploy "npm run gate", start the server, health check path, and environment variable names only (no values, all marked to be set in the dashboard). The judge simulator must work with no environment variables set. Do not deploy, do not create any Render service and do not change any account; the owner approves the deploy.
+6. Update README.md run instructions (install, gate, eval, e2e, dev server, simulator URL), replacing any "planned" wording that is now built, and list what is still not built (telephony, decoy over live calls, voice mimic).
+
+Rules:
+- Same as before: after each subtask run npm run gate, give the exit code and test count, and add one line to docs/KIRO-LOG.md. Run npm run e2e after step 4 and report its result. Mark a subtask done only when its checks pass.
+- No secrets, no real calls, texts, lookups, emails or pushes. Do not deploy.
+- No .skip, .only, empty tests or mocks of the unit under test. No em dashes in any file or message.
+- Do not change engine rules or eval labels just to make something pass; report disagreements.
+- Stop after step 6 and summarize, including the exact e2e result and anything a judge would hit that still does not work.

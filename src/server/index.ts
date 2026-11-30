@@ -20,6 +20,7 @@ import { loadBadDomains } from "../lookup/domain-list.js";
 import { NO_REPLIES, smsReplyConfigFromEnv, type SmsReplyConfig, type SmsSender } from "../owner/sms-reply.js";
 import type { Alerter } from "../owner/alerts.js";
 import { createCapTracker, limitsFromEnv } from "./caps.js";
+import { createExchange, createExchangeStore, parseInstallKeys, seedSimulated, type Exchange, type ExchangeStore } from "./exchange.js";
 
 export interface HealthResponse {
   readonly ok: true;
@@ -94,8 +95,24 @@ export interface AppOptions {
   readonly allowLookup?: () => boolean;
   readonly alerter?: Alerter;
   readonly badDomains?: ReadonlySet<string>;
+  // Scam Exchange (task 16). With none given, an in-memory Exchange with simulated demo data is used.
+  readonly exchange?: Exchange;
   // Extra route handlers (the judge simulator registers here). Return true when handled.
   readonly extraRoutes?: readonly ((req: IncomingMessage, res: ServerResponse, path: string) => Promise<boolean>)[];
+}
+
+// The default Exchange lives in memory, holds only simulated demo data, has no
+// install keys (so nothing can be written) and has no publish key.
+function defaultExchange(now: () => number, ownerKey: string | undefined): Exchange {
+  const store: ExchangeStore = createExchangeStore();
+  seedSimulated(store, now());
+  return createExchange({
+    store,
+    now,
+    ownerKey,
+    readLimiter: createRateLimiter(120, 60_000),
+    writeLimiter: createRateLimiter(60, 60_000),
+  });
 }
 
 const DEFAULT_STATIC_DIR = fileURLToPath(new URL("../../dist", import.meta.url));
@@ -129,6 +146,7 @@ export function createRequestHandler(options: AppOptions = {}) {
     alerter: options.alerter,
     badDomains: options.badDomains,
   });
+  const exchange = options.exchange ?? defaultExchange(now, options.ownerKey);
   const extra = [createSimRoutes(createRateLimiter(30, 60_000), now), createSetupRoutes(options.ghostNumber), ...(options.extraRoutes ?? [])];
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
@@ -136,6 +154,11 @@ export function createRequestHandler(options: AppOptions = {}) {
       const path = new URL(req.url ?? "/", "http://localhost").pathname;
       if (req.method === "GET" && path === HEALTH_PATH) {
         handleHealth(res);
+        return;
+      }
+      if (path.startsWith("/exchange/")) {
+        if (await exchange.handle(req, res, path)) return;
+        sendJson(res, 404, { ok: false, error: "not found" });
         return;
       }
       if (path.startsWith("/sms/")) {
@@ -188,18 +211,38 @@ export function startServer(port = 0, options: AppOptions = {}): Promise<Started
   });
 }
 
+// A variable left blank in a hosting dashboard counts as not set.
+export function envValue(env: Readonly<Record<string, string | undefined>>, name: string): string | undefined {
+  const v = env[name];
+  return v === undefined || v.trim() === "" ? undefined : v;
+}
+
 const entry = argv[1];
 if (entry && import.meta.url === pathToFileURL(entry).href) {
   const env = process.env;
   const caps = createCapTracker(limitsFromEnv(env));
   const badDomains = loadBadDomains();
+  const exchangeFile = envValue(env, "EXCHANGE_DATA_FILE");
+  const exchangeStore = createExchangeStore(exchangeFile);
+  // Demo data is loaded when the Exchange is in memory only, or when asked for.
+  if (exchangeFile === undefined || env["EXCHANGE_SEED_SIMULATED"] === "true") seedSimulated(exchangeStore, Date.now());
+  const exchange = createExchange({
+    store: exchangeStore,
+    now: Date.now,
+    installKeys: parseInstallKeys(env["EXCHANGE_INSTALL_KEYS"]),
+    publishKey: envValue(env, "EXCHANGE_PUBLISH_KEY"),
+    ownerKey: envValue(env, "OWNER_KEY"),
+    readLimiter: createRateLimiter(120, 60_000),
+    writeLimiter: createRateLimiter(60, 60_000),
+  });
   void startServer(Number(env["PORT"] ?? 3000), {
-    store: createOwnerStore(env["OWNER_DATA_FILE"] ?? "data/owner.json"),
-    linkSecret: env["OWNER_LINK_SECRET"],
-    ownerKey: env["OWNER_KEY"],
-    ghostNumber: env["GHOST_OPERATOR_NUMBER"],
-    twilioAuthToken: env["TWILIO_AUTH_TOKEN"],
-    publicBaseUrl: env["PUBLIC_BASE_URL"],
+    store: createOwnerStore(envValue(env, "OWNER_DATA_FILE") ?? "data/owner.json"),
+    linkSecret: envValue(env, "OWNER_LINK_SECRET"),
+    ownerKey: envValue(env, "OWNER_KEY"),
+    exchange,
+    ghostNumber: envValue(env, "GHOST_OPERATOR_NUMBER"),
+    twilioAuthToken: envValue(env, "TWILIO_AUTH_TOKEN"),
+    publicBaseUrl: envValue(env, "PUBLIC_BASE_URL"),
     // Replies stay off unless all three SMS variables are set. No sender exists in this build.
     smsConfig: smsReplyConfigFromEnv(env),
     lookups: createLookupsFromEnv(env),

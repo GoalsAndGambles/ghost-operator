@@ -2,10 +2,30 @@
 
 **The switchboard operator, resurrected.** An AI gatekeeper for your real phone number, built with Kiro for Kiroween 2026 (Resurrection category). Three jobs: **protect** you from spam calls, **confuse** scammers by wasting their time, and **report** them.
 
-Status: tasks 1 to 3, 6, 9, 10 and 14 built in Kiro (telephony, lookups and the rest are not built yet); see `docs/STATUS.md` for where we left off.
+## Status
+Built and tested: the decision engine (rules, reasons, grounding check), lookups (each off unless its key is set), access codes and the screening question bank, the owner page (review card, decision log, allow and block lists, access codes, report drafts, scam network hotspots and evidence packs), the setup wizard, text screening (links are read as text and never opened), the judge simulator, safety caps, report drafts, spoofing signals, the voice bot check, the scam network (signals, scoring, hotspots), the Scam Exchange routes and its MCP server. See `docs/STATUS.md` and `docs/KIRO-LOG.md` for the history.
 
-Try the judge simulator locally (no phone, no keys, no environment variables): `npm install`, `npm run build`, `npm run dev:server`, then open http://localhost:3000/simulator.html. The app is to be built in Kiro (IDE and CLI) from `.kiro/specs/ghost-operator/`. Start with `docs/START-IN-KIRO.md`.
+**Not built yet:**
+- Telephony (task 5): no Twilio webhooks, hold queue, connect and whisper, or voicemail. Ghost Operator cannot answer a real phone call yet. Everything about calls works in the judge simulator only.
+- Decoy mode over live calls (task 12.2): the high-confidence rule and the decoy line checker exist, and the simulator shows whether the decoy would engage. Nothing is dialed or played.
+- Mimic the owner's voice (task 13): no consent recording, clips or playback.
+- Task 0 (the real-phone spike) has not been run.
 
+## Run it
+Needs Node 20 or newer. No keys, accounts or environment variables are needed for the simulator.
+
+```
+npm install              install dependencies
+npm run gate             typecheck, unit and property tests, and build (must exit 0 before a commit)
+npm run eval             score the scripted callers and write the numbers (see evals/DECISIONS.md)
+npm run build            build the pages into dist/
+npm run dev:server       start the server on http://localhost:3000 (set PORT to change it); needs npm run build first
+npm run e2e              build, start two local servers and run the browser tests (needs Google Chrome installed)
+```
+
+**Judge simulator:** run `npm run build` then `npm run dev:server`, and open http://localhost:3000/simulator.html. Pick a caller (or type one), or paste a text. Everything is simulated: fictional numbers, fixture lookups, no phone and no paid service. Other pages: `/setup.html` (forwarding wizard, shows codes only when `GHOST_OPERATOR_NUMBER` is set), `/owner.html` (owner desk, opens with `OWNER_KEY`).
+
+`npm run e2e` drives the simulator (every scenario, both texts), the setup page and the owner Scam network tab in the installed Google Chrome. It does not download a browser, and it is not part of `npm run gate`, because the Render build has no browser. `npm start` is what Render runs. `render.yaml` describes one free web service; nothing is deployed until the owner approves it. See `.env.example` for every variable name.
 ## The problem
 About 2.1 to 2.5 billion robocalls hit US phones every month, and people who lost money to a phone scam in early 2026 lost about $3,973 on average ([PIRG](https://pirg.org/edfund/resources/ringing-in-our-fears-2026/), [ConsumerAffairs](https://www.consumeraffairs.com/news/robocall-scams-are-costing-consumers-more-in-2026-report-finds-102026.html)). Carrier filters catch some. People still can't ignore unknown numbers, because the doctor, the school or a new customer might be calling.
 
@@ -26,19 +46,46 @@ Prior art: O2's "Daisy" (UK, 2024) wasted scammers' time with an AI granny. Ghos
 ## Companion: Scam Watch (Kiro Crew app, separate repo)
 A Kiro Crew agent that reads FTC complaint data every day. It spots local scam surges, flags scam types aimed at older adults (inferred from the scam subject, since the data has no ages), sends families a weekly brief, and feeds a watch list to Ghost Operator.
 
-## Repo layout (planned)
+## Scam Exchange MCP server
+The Exchange (where installs share signals) has an MCP server so an agent, such as Scam Watch, can read it. It talks to a running Ghost Operator server over HTTP.
+
+Run it (the Ghost Operator server must be running, `npm run dev:server`, which serves simulated demo data when no data file is set):
+
+```
+EXCHANGE_URL=http://localhost:3000 npm run mcp
+```
+
+On PowerShell: `$env:EXCHANGE_URL="http://localhost:3000"; npm run mcp`. It speaks MCP over stdio. To connect it from an MCP client, add it to the client's MCP config (for Kiro, `.kiro/settings/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "ghost-exchange": {
+      "command": "npx",
+      "args": ["tsx", "src/server/mcp-main.ts"],
+      "env": { "EXCHANGE_URL": "http://localhost:3000" }
+    }
+  }
+}
+```
+
+Tools: `lookup_number`, `recent_signals` and `hotspots` are read-only and return only the number, category and area code (plus counts). `publish_watchlist` replaces the Scam Watch list and works only when the server has `EXCHANGE_PUBLISH_KEY` set and the MCP process is given the same key in `EXCHANGE_PUBLISH_KEY`. Keep that key out of shared configs. Reports are unverified, and demo data is labeled "simulated".
+## Repo layout
 ```
 .kiro/steering/   product, tech, structure, grounding, switchboard UI
 .kiro/specs/      ghost-operator spec (requirements, design, tasks)
-.kiro/hooks/      created inside Kiro
-.kiro/agents/     created inside Kiro (drafts in docs/agents-draft/)
+.kiro/agents/     agent configs (drafts in docs/agents-draft/)
+src/              engine, lookup, owner, report, network, decoy (checker only), server, web pages
+tests/            unit and property tests (Vitest, fast-check)
+e2e/              browser tests (Playwright, run with npm run e2e)
+evals/            scripted callers, accuracy and cost decisions
+config/, data/    question bank and lists, seed data
 docs/             rules, ideas and grades, Kiro strategy, plan, owner steps, shot list, Kiro log
 docs/archive/     the earlier Graveyard Shift idea, kept for reference
-evals/            accuracy, cost and latency decisions
+render.yaml       Render Blueprint for one free web service (not deployed)
 ```
-
 ## How this repo was started (disclosure)
-On Nov 20 and 22, 2026, Claude Code (a different AI coding tool) drafted the planning documents, the first steering notes and a first spec draft. It wrote no application code. All app code, tests, hooks, agents and spec revisions are to be produced in Kiro, and the Kiro write-up will say so plainly.
+On Nov 20 and 22, 2026, Claude Code (a different AI coding tool) drafted the planning documents, the first steering notes and a first spec draft. It wrote no application code. All app code, tests and spec revisions were produced in Kiro; docs/KIRO-LOG.md records each session.
 
 ## License
 MIT, see `LICENSE`.

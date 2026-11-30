@@ -123,13 +123,13 @@ Draft written outside Kiro on Nov 22, 2026. After approving requirements and des
   - [x] 15b.3 Eval callers: scripted bots plus relay, text-to-speech, translator, stutter and elderly callers; property tests
     - _Requirements: 20.3, 20.4, 20.5_
 
-- [ ] 16. Scam Exchange service and MCP server
-  - [ ] 16.1 Exchange HTTP routes, storage, 1 second lookup from the call flow
+- [x] 16. Scam Exchange service and MCP server
+  - [x] 16.1 Exchange HTTP routes, storage, 1 second lookup from the call flow
     - _Requirements: 15.3_
-  - [ ] 16.2 MCP server with lookup_number, recent_signals, hotspots, publish_watchlist (key-limited)
+  - [x] 16.2 MCP server with lookup_number, recent_signals, hotspots, publish_watchlist (key-limited)
     - _Requirements: 17.5_
-  - [ ] 16.3 Owner page: hotspots view and evidence pack copy
+  - [x] 16.3 Owner page: hotspots view and evidence pack copy
     - _Requirements: 17.1, 17.4_
 
-- [ ] 17. End to end and deploy prep
+- [x] 17. End to end and deploy prep
   - Playwright through the simulator; Render config with `npm run gate` as pre-deploy (deploy needs owner OK)

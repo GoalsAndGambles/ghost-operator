@@ -6,15 +6,17 @@ import { renderReportPanel, wireReportPanel } from './render-report.js';
 import type { ReportDraft, ReportKind } from '../../report/draft.js';
 import { renderCallbacks, renderCodes, renderLists, renderLog, renderPasteResult, renderTexts, type DashboardData } from './render-dashboard.js';
 import type { PasteReview } from '../../owner/texts.js';
+import { renderEvidence, renderHotspots, renderRecent, type EvidenceView, type HotspotsView, type RecentView } from './render-network.js';
 
 const KEY_NAME = 'ghost-owner-key';
-type Tab = 'log' | 'texts' | 'lists' | 'callbacks' | 'codes';
+type Tab = 'log' | 'texts' | 'lists' | 'callbacks' | 'codes' | 'network';
 const TABS: readonly { id: Tab; label: string }[] = [
   { id: 'log', label: 'Decision log' },
   { id: 'texts', label: 'Texts' },
   { id: 'lists', label: 'Allow and block' },
   { id: 'callbacks', label: 'Callbacks' },
   { id: 'codes', label: 'Access codes' },
+  { id: 'network', label: 'Scam network' },
 ];
 
 interface Api {
@@ -34,6 +36,9 @@ async function call(path: string, key: string, body?: unknown): Promise<{ status
 export function mountDashboard(host: HTMLElement): void {
   let tab: Tab = 'log';
   let data: DashboardData | undefined;
+  let hotspots: HotspotsView | undefined;
+  let recent: readonly RecentView[] = [];
+  let networkError = '';
 
   const key = (): string => sessionStorage.getItem(KEY_NAME) ?? '';
 
@@ -96,10 +101,48 @@ export function mountDashboard(host: HTMLElement): void {
     });
   }
 
-  function draw(): void {    if (data === undefined) return;
+  // The Exchange answers hotspots and recent numbers to anyone; evidence packs need the owner key.
+  async function loadNetwork(): Promise<void> {
+    const h = await call('/exchange/hotspots', key());
+    const r = await call('/exchange/signals/recent?limit=50', key());
+    if (h.status === 200) {
+      hotspots = h.json as unknown as HotspotsView;
+      recent = ((r.json as unknown as { signals?: RecentView[] }).signals) ?? [];
+      networkError = '';
+    } else {
+      networkError = 'Could not load the scam network.';
+    }
+    draw();
+  }
+
+  async function openEvidence(number: string): Promise<void> {
+    const err = host.querySelector('#evidence-error');
+    const view = host.querySelector<HTMLElement>('#card-view');
+    const r = await call('/exchange/evidence/' + encodeURIComponent(number.trim()), key());
+    const body = r.json as unknown as { pack?: EvidenceView; simulated?: boolean; error?: string };
+    if (r.status !== 200 || body.pack === undefined) {
+      if (err) err.textContent = body.error ?? 'Could not build the evidence pack.';
+      if (view) view.innerHTML = '';
+      return;
+    }
+    if (err) err.textContent = '';
+    if (!view) return;
+    view.innerHTML = renderEvidence(body.pack, body.simulated === true);
+    view.querySelector('[data-copy-evidence]')?.addEventListener('click', () => {
+      const text = view.querySelector('#evidence-text')?.textContent ?? '';
+      const msg = view.querySelector('#evidence-msg');
+      void navigator.clipboard?.writeText(text).then(
+        () => { if (msg) msg.textContent = 'Evidence pack copied.'; },
+        () => { if (msg) msg.textContent = 'Could not copy. Select the text above and copy it yourself.'; },
+      );
+    });
+  }
+
+  function draw(): void {
+    if (data === undefined) return;
     const d = data;
     const body =
-      tab === 'log' ? renderLog(d.log) : tab === 'texts' ? renderTexts(d) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : renderCodes(d);
+      tab === 'log' ? renderLog(d.log) : tab === 'texts' ? renderTexts(d) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : tab === 'network' ? renderNetwork() : renderCodes(d);
     host.innerHTML =
       '<nav aria-label="Dashboard"><ul class="tabs">' +
       TABS.map((t) => '<li><button type="button" data-tab="' + t.id + '"' + (t.id === tab ? ' aria-current="true"' : '') + '>' + t.label + '</button></li>').join('') +
@@ -107,6 +150,7 @@ export function mountDashboard(host: HTMLElement): void {
     host.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) =>
       b.addEventListener('click', () => {
         tab = b.dataset['tab'] as Tab;
+        if (tab === 'network' && hotspots === undefined) void loadNetwork();
         draw();
       }),
     );
@@ -121,6 +165,13 @@ export function mountDashboard(host: HTMLElement): void {
     host.querySelectorAll<HTMLButtonElement>('[data-open-report]').forEach((b) =>
       b.addEventListener('click', () => void openReport(b.dataset['openReport'] ?? '')),
     );
+    host.querySelectorAll<HTMLButtonElement>('[data-evidence]').forEach((b) =>
+      b.addEventListener('click', () => void openEvidence(b.dataset['evidence'] ?? '')),
+    );
+    host.querySelector('#evidence-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      void openEvidence((host.querySelector('#evidence-number') as HTMLInputElement).value);
+    });
     host.querySelector('#paste-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const text = (host.querySelector('#paste-text') as HTMLTextAreaElement).value;
@@ -158,6 +209,12 @@ export function mountDashboard(host: HTMLElement): void {
     host.querySelectorAll<HTMLButtonElement>('[data-revoke]').forEach((b) =>
       b.addEventListener('click', () => void send('/api/owner/codes/revoke', { id: b.dataset['revoke'] }, 'code-error')),
     );
+  }
+
+  function renderNetwork(): string {
+    if (networkError !== '') return '<p class="error" role="alert">' + escapeHtml(networkError) + '</p>';
+    if (hotspots === undefined) return '<p class="note">Loading the scam network.</p>';
+    return renderHotspots(hotspots) + renderRecent(recent);
   }
 
   if (key() === '') showKeyForm();

@@ -1,0 +1,68 @@
+# Render Blueprint for Ghost Operator: one free web service.
+#
+# NOTHING IS DEPLOYED BY THIS FILE ALONE. The owner approves the deploy: create
+# the Blueprint in the Render dashboard on purpose, then fill in the variables.
+# Auto deploys are off so a push never deploys by itself.
+#
+# The judge simulator needs no environment variables. Every variable below is
+# optional, and none has a value here. Each is marked sync: false, which means
+# "set it in the Render dashboard". Never put a value in this file.
+#
+# The free plan has no persistent disk, so data lives in memory and resets on
+# restart. The file path variables (OWNER_DATA_FILE, EXCHANGE_DATA_FILE and the
+# other *_FILE variables) are left out on purpose.
+services:
+  - type: web
+    name: ghost-operator
+    runtime: node
+    plan: free
+    autoDeployTrigger: "off"
+    buildCommand: npm ci && npm run build
+    # The gate (typecheck, tests, build) as a pre-deploy step. Render offers a
+    # pre-deploy command only on paid web services, so on the free plan it is
+    # left off. Run "npm run gate" locally before every push. On a paid plan,
+    # remove the "#" below.
+    # preDeployCommand: npm run gate
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: OWNER_KEY
+        sync: false
+      - key: OWNER_LINK_SECRET
+        sync: false
+      - key: GHOST_OPERATOR_NUMBER
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: FTC_API_KEY
+        sync: false
+      - key: SCAM_WATCH_FEED_URL
+        sync: false
+      - key: EXCHANGE_INSTALL_KEYS
+        sync: false
+      - key: EXCHANGE_PUBLISH_KEY
+        sync: false
+      - key: SMS_REPLIES_ENABLED
+        sync: false
+      - key: OWNER_PLAN
+        sync: false
+      - key: SMS_CARRIER_VERIFICATION
+        sync: false
+      - key: CAP_MINUTES_PER_DAY
+        sync: false
+      - key: CAP_LOOKUPS_PER_DAY
+        sync: false
+      - key: CAP_MODEL_CALLS_PER_DAY
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: ALERT_EMAIL_TO
+        sync: false
+      - key: ALERT_EMAIL_API_KEY
+        sync: false

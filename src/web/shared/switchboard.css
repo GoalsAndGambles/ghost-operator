@@ -156,3 +156,7 @@ ul.plain li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; jus
 .big-code { font-size: 1.5rem; word-break: break-all; }
 pre.report-text { white-space: pre-wrap; word-break: break-word; background: #101510; border: 1px solid #2b3a2f; border-radius: 8px; padding: 10px 12px; font: inherit; }
 a.btn-link { display: inline-block; min-height: 44px; padding: 10px 14px; border: 2px solid var(--brass); border-radius: 8px; background: var(--green); color: inherit; text-decoration: none; }
+
+.hotspot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.hotspot-grid h4 { margin: 0 0 4px; }
+.hotspot-grid ol.plain { margin: 0; padding-left: 0; }
