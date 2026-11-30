@@ -1,0 +1,138 @@
+// The real owner alert providers (task 6.5, Requirement 6.1).
+//
+//   push   web push with the "web-push" package and VAPID keys. It sends to each
+//          browser the owner turned alerts on in. A browser that answers 404 or
+//          410 has expired, and its subscription is removed.
+//   email  the Resend API over HTTPS, as the fallback.
+//
+// Neither is built unless its variables are set (providersFromEnv). Nothing here
+// is called in tests against a real service: the tests point `agent` and `apiUrl`
+// at a local server.
+
+import type { Agent } from 'node:https';
+import { sendNotification, WebPushError } from 'web-push';
+import { createAlerter, providersFromEnv, type Alert, type Alerter, type AlertProvider } from '../owner/alerts.js';
+import { listSubscriptions, removeSubscription } from '../owner/push.js';
+import type { OwnerStore } from './store.js';
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+const SEND_TIMEOUT_MS = 5000;
+export const RESEND_URL = 'https://api.resend.com/emails';
+
+// A subject for VAPID is a mailto: or https: address.
+export function isVapidSubject(v: string | undefined): v is string {
+  return typeof v === 'string' && /^(mailto:[^\s@]+@[^\s@]+|https:\/\/[^\s]+)$/.test(v.trim());
+}
+
+export interface PushOptions {
+  readonly store: OwnerStore;
+  // Tests give an agent that connects to a local server. In production it is unset.
+  readonly agent?: Agent;
+}
+
+export function createPushFactory(opts: PushOptions): (env: Env) => AlertProvider {
+  return (env) => {
+    const publicKey = env['VAPID_PUBLIC_KEY'] ?? '';
+    const privateKey = env['VAPID_PRIVATE_KEY'] ?? '';
+    const subject = env['VAPID_SUBJECT']?.trim();
+    return {
+      channel: 'push',
+      async send(alert: Alert): Promise<void> {
+        // A missing subject fails here, not at startup, so the server still runs
+        // and the alerter moves on to email.
+        if (!isVapidSubject(subject)) throw new Error('push: VAPID_SUBJECT must be a mailto: or https: value');
+        const subs = listSubscriptions(opts.store.get());
+        if (subs.length === 0) throw new Error('push: no browser has call alerts turned on');
+        // The payload has no number, name or words: it shows on a lock screen.
+        const payload = JSON.stringify({ title: alert.title, body: alert.body, url: alert.url });
+        let delivered = 0;
+        let lastError = 'push failed';
+        for (const sub of subs) {
+          try {
+            await sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, {
+              vapidDetails: { subject, publicKey, privateKey },
+              TTL: 60,
+              urgency: 'high',
+              timeout: SEND_TIMEOUT_MS,
+              ...(opts.agent === undefined ? {} : { agent: opts.agent }),
+            });
+            delivered += 1;
+          } catch (err) {
+            if (err instanceof WebPushError && (err.statusCode === 404 || err.statusCode === 410)) {
+              opts.store.set(removeSubscription(opts.store.get(), sub.endpoint));
+              lastError = 'push: a subscription had expired and was removed';
+            } else {
+              lastError = err instanceof WebPushError ? 'push: service answered ' + String(err.statusCode) : 'push: send failed';
+            }
+          }
+        }
+        if (delivered === 0) throw new Error(lastError);
+      },
+    };
+  };
+}
+
+export interface EmailOptions {
+  // Tests point this at a local server. In production it is the Resend address.
+  readonly apiUrl?: string;
+}
+
+// Plain text only. The caller number and the recommendation are the owner's own
+// call facts. An access code value never reaches this function: the detail type
+// has no field for one.
+export function buildEmailText(alert: Alert): string {
+  const lines = ['Ghost Operator: a caller is on hold.', ''];
+  if (alert.detail !== undefined) {
+    lines.push('Who is calling: ' + alert.detail.caller);
+    lines.push('Recommendation: ' + alert.detail.recommendation);
+    lines.push('');
+  }
+  lines.push('Open the review card within 15 minutes and decide:');
+  lines.push(alert.url);
+  lines.push('');
+  lines.push('If you do nothing, the caller goes to voicemail after 45 seconds.');
+  return lines.join('\n');
+}
+
+export function createEmailFactory(opts: EmailOptions = {}): (env: Env) => AlertProvider {
+  return (env) => {
+    const to = env['ALERT_EMAIL_TO'] ?? '';
+    const apiKey = env['ALERT_EMAIL_API_KEY'] ?? '';
+    const from = env['ALERT_EMAIL_FROM']?.trim();
+    const url = opts.apiUrl ?? RESEND_URL;
+    return {
+      channel: 'email',
+      async send(alert: Alert): Promise<void> {
+        if (from === undefined || from === '') throw new Error('email: ALERT_EMAIL_FROM is not set');
+        let res: Response;
+        try {
+          res = await fetch(url, {
+            method: 'POST',
+            headers: { authorization: 'Bearer ' + apiKey, 'content-type': 'application/json' },
+            body: JSON.stringify({ from, to: [to], subject: alert.title, text: buildEmailText(alert) }),
+            signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+          });
+        } catch {
+          throw new Error('email: could not reach the email service');
+        }
+        if (res.status < 200 || res.status > 299) throw new Error('email: service answered ' + String(res.status));
+      },
+    };
+  };
+}
+
+// The alerter the server uses. With no keys set there is no provider, so this
+// returns undefined and nothing is ever sent. Push is tried first, then email.
+export function buildAlerterFromEnv(
+  env: Env,
+  store: OwnerStore,
+  test: { readonly agent?: Agent; readonly emailApiUrl?: string } = {},
+): Alerter | undefined {
+  const providers = providersFromEnv(env, {
+    push: createPushFactory({ store, agent: test.agent }),
+    email: createEmailFactory({ apiUrl: test.emailApiUrl }),
+  });
+  if (providers.push === undefined && providers.email === undefined) return undefined;
+  return createAlerter(providers);
+}

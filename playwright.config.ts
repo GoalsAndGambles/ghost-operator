@@ -4,12 +4,15 @@
 // Two servers start on fixed local ports:
 //   3201  no environment variables at all: this is what a judge gets by default
 //   3200  a fictional setup number and a fixture owner key, for the setup and owner pages
+//   3202  voice webhooks on with fixture values, so a signed test call can wait on hold (no Twilio, no phone)
 // Simulated data only. No real calls, texts, lookups, emails or pushes.
 
 import { defineConfig } from '@playwright/test';
 
 export const BARE_PORT = 3201;
 export const CONFIGURED_PORT = 3200;
+export const VOICE_PORT = 3202;
+export const E2E_TWILIO_TOKEN = 'e2e-twilio-token-fixture';
 export const E2E_OWNER_KEY = 'e2e-owner-key-fixture';
 export const E2E_GHOST_NUMBER = '+14045550199';
 
@@ -37,6 +40,20 @@ export default defineConfig({
     permissions: ['clipboard-read', 'clipboard-write'],
   },
   webServer: [
+    {
+      command: serverCommand,
+      url: `http://localhost:${VOICE_PORT}/health`,
+      env: {
+        ...BLANK,
+        PORT: String(VOICE_PORT),
+        OWNER_KEY: E2E_OWNER_KEY,
+        GHOST_OPERATOR_NUMBER: E2E_GHOST_NUMBER,
+        TWILIO_AUTH_TOKEN: E2E_TWILIO_TOKEN,
+        PUBLIC_BASE_URL: `http://localhost:${VOICE_PORT}`,
+      },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
     {
       command: serverCommand,
       url: `http://localhost:${BARE_PORT}/health`,

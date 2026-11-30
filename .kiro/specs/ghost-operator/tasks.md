@@ -59,6 +59,9 @@ Draft written outside Kiro on Nov 22, 2026. After approving requirements and des
     - _Requirements: 6.2, 2.5_
   - [x] 6.3 Decision log, allow and block lists, callback list, access code manager
     - _Requirements: 7.3, 3.6_
+  - [x] 6.5 Real owner alerts
+    - Web push provider (VAPID, service worker, Turn on call alerts button, saved subscriptions), Resend email fallback, server wiring from the environment, owner page refresh every 3 seconds with a Caller waiting banner
+    - _Requirements: 6.1_
 
 - [x] 7. Setup wizard
   - Forwarding codes, undo codes, save-contact step, test call

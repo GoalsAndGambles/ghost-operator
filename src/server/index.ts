@@ -29,6 +29,7 @@ import { normalizeNumber } from "../owner/lists.js";
 import { loadStallBank } from "../decoy/stall-load.js";
 import type { StallBank } from "../decoy/stall.js";
 import type { NetworkSource } from "../lookup/network.js";
+import { buildAlerterFromEnv } from "./alert-providers.js";
 import { createExchange, createExchangeStore, parseInstallKeys, seedSimulated, type Exchange, type ExchangeStore } from "./exchange.js";
 
 export interface HealthResponse {
@@ -103,6 +104,8 @@ export interface AppOptions {
   readonly lookups?: LookupSet;
   readonly allowLookup?: () => boolean;
   readonly alerter?: Alerter;
+  // The VAPID public key the owner page uses to turn on call alerts. Not a secret.
+  readonly vapidPublicKey?: string;
   readonly badDomains?: ReadonlySet<string>;
   // Scam Exchange (task 16). With none given, an in-memory Exchange with simulated demo data is used.
   readonly exchange?: Exchange;
@@ -182,6 +185,7 @@ export function createRequestHandler(options: AppOptions = {}) {
     allowLookup: options.allowLookup,
     smsConfig: options.smsConfig ?? NO_REPLIES,
     badDomains: options.badDomains,
+    vapidPublicKey: options.vapidPublicKey,
   };
   const staticDir = options.staticDir ?? DEFAULT_STATIC_DIR;
   // The judge simulator is always on and needs no environment variable.
@@ -311,8 +315,13 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     readLimiter: createRateLimiter(120, 60_000),
     writeLimiter: createRateLimiter(60, 60_000),
   });
+  const ownerStore = createOwnerStore(envValue(env, "OWNER_DATA_FILE") ?? "data/owner.json");
+  // Push first, then email. With no keys set there is no alerter and nothing is sent.
+  const alerter = buildAlerterFromEnv(env, ownerStore);
   void startServer(Number(env["PORT"] ?? 3000), {
-    store: createOwnerStore(envValue(env, "OWNER_DATA_FILE") ?? "data/owner.json"),
+    store: ownerStore,
+    alerter,
+    vapidPublicKey: envValue(env, "VAPID_PUBLIC_KEY") !== undefined && envValue(env, "VAPID_PRIVATE_KEY") !== undefined ? envValue(env, "VAPID_PUBLIC_KEY") : undefined,
     linkSecret: envValue(env, "OWNER_LINK_SECRET"),
     ownerKey: envValue(env, "OWNER_KEY"),
     exchange,

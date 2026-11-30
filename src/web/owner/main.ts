@@ -5,6 +5,8 @@ import { masthead, cordSvg, pulledCordSvg } from '../shared/art.js';
 import type { ReviewCard } from '../../owner/card.js';
 import { renderReviewCard, escapeHtml } from './render.js';
 import { mountDashboard } from './dashboard.js';
+import { mountAlertsButton } from './alerts.js';
+import { mountWaiting } from './waiting.js';
 
 const root = document.getElementById('owner-app');
 
@@ -58,8 +60,8 @@ async function loadReview(host: HTMLElement, token: string): Promise<void> {
 }
 
 if (root) {
-  root.innerHTML = masthead('Owner desk') + '<section class="panel" id="review" aria-live="polite"></section>' +
-    '<section class="panel" id="dashboard"></section>';
+  root.innerHTML = masthead('Owner desk') + '<section class="panel" id="waiting" aria-label="Caller waiting"></section><section class="panel" id="review" aria-live="polite"></section>' +
+    '<section class="panel" id="alerts"></section><section class="panel" id="dashboard"></section>';
   const host = document.getElementById('review');
   const token = reviewToken();
   if (host) {
@@ -69,6 +71,12 @@ if (root) {
       void loadReview(host, token);
     }
   }
+  const waitingHost = document.getElementById('waiting');
+  if (waitingHost) mountWaiting(waitingHost);
+  // A tapped alert changes only the #review=... part of the address. Load the new call.
+  window.addEventListener('hashchange', () => window.location.reload());
+  const alertsHost = document.getElementById('alerts');
+  if (alertsHost) mountAlertsButton(alertsHost);
   const dash = document.getElementById('dashboard');
   if (dash) mountDashboard(dash);
 }

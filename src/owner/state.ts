@@ -9,6 +9,7 @@ import type { CallRecord, DecisionSource, OwnerAction } from './calls.js';
 import { applyDecision } from './calls.js';
 import type { ReportKind } from '../report/draft.js';
 import type { TextRecord, TextState } from './texts.js';
+import type { PushSubscriptionRecord } from './push.js';
 
 export interface CallbackEntry {
   readonly id: string;
@@ -29,6 +30,8 @@ export interface OwnerState {
   // Texts received on the screening number (task 8). Real texts only.
   readonly texts: Readonly<Record<string, TextRecord>>;
   readonly textState: TextState;
+  // Browsers the owner turned call alerts on in (task 6.5).
+  readonly pushSubscriptions: readonly PushSubscriptionRecord[];
 }
 
 export const emptyOwnerState: OwnerState = {
@@ -40,6 +43,7 @@ export const emptyOwnerState: OwnerState = {
   reportsFiled: {},
   texts: {},
   textState: { optOuts: [], lastReplyDay: {}, codeAttempts: {} },
+  pushSubscriptions: [],
 };
 
 export type DecideResult =

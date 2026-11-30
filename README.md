@@ -11,7 +11,7 @@ Built and tested: the decision engine (rules, reasons, grounding check), lookups
 - Mimic the owner's voice (task 13): no consent recording, clips or playback. The decoy uses a plain synthetic voice.
 - Task 0 (the real-phone spike) has not been run.
 
-**Phone variables** (all optional, set in the host's dashboard, never in a file): `TWILIO_AUTH_TOKEN` and `PUBLIC_BASE_URL` turn the voice webhooks on (Twilio calls `PUBLIC_BASE_URL/voice/incoming`); `GHOST_OPERATOR_NUMBER` and `OWNER_PHONE_NUMBER` (E.164, for example +14045550111) let Connect call you; `TWILIO_ACCOUNT_SID` lets the server move live calls and place the Connect call; `HOLD_KEYPRESS` is `during` or `before`; `DECOY_MODE=on` turns decoy mode on; `HOLD_MUSIC_URL` is an optional https audio link for hold. Caps: `CAP_MINUTES_PER_DAY`, `CAP_LOOKUPS_PER_DAY`.
+**Phone variables** (all optional, set in the host's dashboard, never in a file): `TWILIO_AUTH_TOKEN` and `PUBLIC_BASE_URL` turn the voice webhooks on (Twilio calls `PUBLIC_BASE_URL/voice/incoming`); `GHOST_OPERATOR_NUMBER` and `OWNER_PHONE_NUMBER` (E.164, for example +14045550111) let Connect call you; `TWILIO_ACCOUNT_SID` lets the server move live calls and place the Connect call; `HOLD_KEYPRESS` is `during` or `before`; `DECOY_MODE=on` turns decoy mode on; `HOLD_MUSIC_URL` is an optional https audio link for hold. Caps: `CAP_MINUTES_PER_DAY`, `CAP_LOOKUPS_PER_DAY`. **Call alerts** (built and tested against local test servers only, **not yet tested on a real phone**): without them a waiting caller falls to the 45 second rule unless the owner page is open. Push needs `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (a `mailto:` or `https:` value). Make the keys with `npx web-push generate-vapid-keys` and set them in the host's dashboard, never in a file. Then open the owner page, enter the owner key and tap Turn on call alerts. The email fallback needs `ALERT_EMAIL_TO`, `ALERT_EMAIL_API_KEY` and `ALERT_EMAIL_FROM` (a Resend key and a sender on a domain verified in Resend). The push message never carries a number or words; the email carries the caller number, the recommendation and the signed link, and never an access code.
 ## Run it
 Needs Node 20 or newer. No keys, accounts or environment variables are needed for the simulator.
 
@@ -33,11 +33,11 @@ About 2.1 to 2.5 billion robocalls hit US phones every month, and people who los
 ## What it does
 1. **Your contacts ring as normal.** Unknown callers are silenced on your phone, and your carrier forwards those unanswered calls to Ghost Operator (on AT&T: `*61*<Ghost Operator number>#`, undo with `#61#`).
 2. **"May I have your name, or your access code?"** Family and clients with a code ring straight through. Everyone else answers a few screening questions (who, what about, how they got the number) while the operator checks the line: caller ID verification rating, carrier and line type, caller name, where the number was issued, and FTC complaint history.
-3. **You decide while they hold.** The caller hears hold music. You get a link to a review card: **Connect**, **Voicemail**, **Callback** or **Block**. If you don't answer in 45 seconds, clear rules decide. The caller can always leave a voicemail or ask for a callback.
+3. **You decide while they hold.** The caller hears hold music (if `HOLD_MUSIC_URL` is set; otherwise a spoken line). You get a link to a review card: **Connect**, **Voicemail**, **Callback** or **Block**. If you don't answer in 45 seconds, clear rules decide. The caller can always leave a voicemail or ask for a callback.
 4. **Texts.** Your carrier texts stay normal. Texts sent to the Ghost Operator screening number are checked for red flags, and **links are never opened**, only read. Texting back unknown senders is a screening-plan feature that turns on only after carrier texting approval.
 
 5. **Confuse scammers.** On high-confidence scam calls only, a decoy keeps the scammer talking for up to 10 minutes: it stalls, mishears and "goes to find its glasses", but never agrees to anything or shares real or realistic personal details. Uncertain callers never get the decoy; they get the screening questions, then voicemail or a connect.
-6. **In your own voice, if you choose.** Opt-in only, after you record a spoken consent: the decoy can play short phrases you recorded yourself. Never anyone else's voice. Delete them any time.
+6. **In your own voice, if you choose (planned, not built).** Opt-in only, after you record a spoken consent: the decoy would play short phrases you recorded yourself. Never anyone else's voice. Task 13 is not built; today the decoy uses a plain synthetic voice.
 7. **Report them.** After a scam call, Ghost Operator prepares an FTC or Do Not Call report (number, time, summary). You tap once to copy it and open the official page, then submit it yourself. It never files reports automatically; there is no public FTC filing API.
 
 Every caller hears "This call is screened by an automated assistant and may be recorded." It never claims to know who owns a number beyond what the lookups return, and it shows the reason for every block.
@@ -75,8 +75,8 @@ Tools: `lookup_number`, `recent_signals` and `hotspots` are read-only and return
 ```
 .kiro/steering/   product, tech, structure, grounding, switchboard UI
 .kiro/specs/      ghost-operator spec (requirements, design, tasks)
-.kiro/agents/     agent configs (drafts in docs/agents-draft/)
-src/              engine, lookup, owner, report, network, decoy (checker only), server, web pages
+.kiro/agents/     agent configs (empty for now; drafts in docs/agents-draft/)
+src/              engine, lookup, owner, report, network, decoy (stall bank and line checker), server, web pages
 tests/            unit and property tests (Vitest, fast-check)
 e2e/              browser tests (Playwright, run with npm run e2e)
 evals/            scripted callers, accuracy and cost decisions

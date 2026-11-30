@@ -72,7 +72,11 @@ services:
         sync: false
       - key: VAPID_PRIVATE_KEY
         sync: false
+      - key: VAPID_SUBJECT
+        sync: false
       - key: ALERT_EMAIL_TO
         sync: false
       - key: ALERT_EMAIL_API_KEY
+        sync: false
+      - key: ALERT_EMAIL_FROM
         sync: false

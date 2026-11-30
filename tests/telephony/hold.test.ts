@@ -183,17 +183,21 @@ describe('5.3 both settings, with and without StirVerstat and ForwardedFrom', ()
 });
 
 describe('5.3 the owner is alerted with a link only', () => {
-  it('sends one alert with a signed review link and no number, name or words', async () => {
+  it('sends one alert with a signed review link; only the email detail names the number', async () => {
     h = await harness('during');
     const { phone } = await toHold();
     await new Promise((r) => setTimeout(r, 20));
     expect(h.alerts.sent).toHaveLength(1);
     const alert = h.alerts.sent[0];
     expect(alert?.url).toMatch(/\/owner\.html#review=/);
-    const text = JSON.stringify(alert);
-    expect(text).not.toContain(CALLER);
-    expect(text).not.toContain('dentist');
-    expect(text).not.toContain(phone.callId);
+    // Push shows this on a lock screen: title, body and link carry no number, name or words.
+    const pushText = JSON.stringify({ title: alert?.title, body: alert?.body, url: alert?.url });
+    expect(pushText).not.toContain(CALLER);
+    expect(pushText).not.toContain('dentist');
+    expect(pushText).not.toContain(phone.callId);
+    // The detail is only the caller number and the recommendation, never the caller's words.
+    expect(Object.keys(alert?.detail ?? {}).sort()).toEqual(['caller', 'recommendation']);
+    expect(JSON.stringify(alert?.detail)).not.toContain('dentist');
   });
 
   it('an alert that fails does not stop the hold', async () => {

@@ -28,6 +28,8 @@ export interface OwnerDeps {
   readonly allowLookup?: () => boolean;
   readonly smsConfig?: SmsReplyConfig;
   readonly badDomains?: ReadonlySet<string>;
+  // The VAPID public key (not a secret). Set when push alerts are on (task 6.5).
+  readonly vapidPublicKey?: string;
   readonly brands?: readonly Brand[];
   // Called after the owner's decision is saved, so the live call can act on it (task 5.4).
   // It is not awaited: the owner's page answers at once.

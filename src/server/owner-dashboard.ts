@@ -12,7 +12,9 @@ import {
   removeFromList,
   revokeAccessCode,
 } from '../owner/lists.js';
-import type { OwnerState } from '../owner/state.js';
+import { decideCall, type OwnerState } from '../owner/state.js';
+import { isOwnerAction } from '../owner/calls.js';
+import { addSubscription, checkSubscription } from '../owner/push.js';
 import { isReportKind, markReportFiled } from '../owner/reports.js';
 import { buildReport, isReportWorthy } from '../report/draft.js';
 import type { OwnerDeps } from './owner-routes.js';
@@ -25,10 +27,26 @@ import type { SmsReplyConfig } from '../owner/sms-reply.js';
 import { clientKey, keyMatches, readJsonBody, sendJson } from './http-util.js';
 
 export const MAX_TEXTS_SHOWN = 50;
+// A call still undecided after this long is left over from a restart, not a caller waiting.
+export const WAITING_MAX_AGE_MS = 120_000;
+
+export interface WaitingCall {
+  readonly id: string;
+  readonly holdStartedAt: number;
+}
+
+// Real calls on hold with no decision yet, newest first. The owner page polls this.
+export function waitingCalls(state: OwnerState, now: number): WaitingCall[] {
+  return Object.values(state.calls)
+    .filter((c) => !c.simulated && c.status === 'on_hold' && c.decided === undefined && now - c.holdStartedAt < WAITING_MAX_AGE_MS)
+    .map((c) => ({ id: c.id, holdStartedAt: c.holdStartedAt }))
+    .sort((a, b) => b.holdStartedAt - a.holdStartedAt);
+}
 
 export function dashboardView(state: OwnerState, now: number, smsConfig: SmsReplyConfig = NO_REPLIES) {
   return {
     log: decisionLog(state),
+    waiting: waitingCalls(state, now),
     allow: state.allow,
     block: state.block,
     callbacks: state.callbacks,
@@ -70,6 +88,12 @@ export async function handleDashboard(
 
   if (req.method === 'GET' && path === '/api/owner/state') {
     sendJson(res, 200, { ok: true, ...dashboardView(state, now, deps.smsConfig) });
+    return true;
+  }
+
+  // Call alerts: the page asks whether push is set up, then saves this browser's subscription.
+  if (req.method === 'GET' && path === '/api/owner/push/config') {
+    sendJson(res, 200, { ok: true, enabled: deps.vapidPublicKey !== undefined, publicKey: deps.vapidPublicKey ?? null, subscriptions: state.pushSubscriptions.length });
     return true;
   }
 
@@ -116,6 +140,39 @@ export async function handleDashboard(
   const fail = (reason: string): void => sendJson(res, 400, { ok: false, error: reason });
 
   switch (path) {
+    case '/api/owner/push/subscribe': {
+      if (deps.vapidPublicKey === undefined) {
+        sendJson(res, 503, { ok: false, error: 'Push alerts are off. Set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT.' });
+        return true;
+      }
+      const checked = checkSubscription(b['subscription']);
+      if (!checked.ok) {
+        fail('That browser subscription is not usable: ' + checked.reason + '.');
+        return true;
+      }
+      deps.store.set(addSubscription(state, checked, now));
+      sendJson(res, 200, { ok: true, subscriptions: deps.store.get().pushSubscriptions.length });
+      return true;
+    }
+    // The owner's decision for a waiting call, from the page banner (the same effect as the card behind the signed link).
+    case '/api/owner/decision': {
+      const action = b['action'];
+      if (!isOwnerAction(action)) {
+        fail('action must be connect, voicemail, callback or block');
+        return true;
+      }
+      const id = str(b['id']);
+      const result = decideCall(state, id, action, now, 'owner');
+      if (!result.ok) {
+        if (result.reason === 'not_found') sendJson(res, 404, { ok: false, error: 'call not found' });
+        else sendJson(res, 409, { ok: false, error: 'This call already has a decision.' });
+        return true;
+      }
+      deps.store.set(result.state);
+      if (deps.onDecision !== undefined) void deps.onDecision(id, action).catch(() => undefined);
+      sendJson(res, 200, { ok: true, card: buildReviewCard(result.call, now) });
+      return true;
+    }
     case '/api/owner/lists': {
       const list = b['list'];
       const op = b['op'];

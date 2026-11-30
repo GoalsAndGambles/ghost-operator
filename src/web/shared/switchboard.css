@@ -160,3 +160,8 @@ a.btn-link { display: inline-block; min-height: 44px; padding: 10px 14px; border
 .hotspot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 .hotspot-grid h4 { margin: 0 0 4px; }
 .hotspot-grid ol.plain { margin: 0; padding-left: 0; }
+
+/* Caller waiting banner (task 6.5). The text says it; the lamp is extra. */
+.waiting-banner { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 0 0 12px; border: 2px solid var(--lamp-on); border-radius: 6px; font-size: 1.125rem; }
+.waiting-banner .lamp { flex: none; }
+section.panel:empty { display: none; }

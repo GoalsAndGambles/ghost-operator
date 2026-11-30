@@ -484,7 +484,16 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
   function alertOwner(s: CallSession): void {
     if (deps.alerter === undefined || base === '') return;
     try {
-      const alert = buildAlert({ callId: s.callId, baseUrl: base, secret: deps.linkSecret, now: deps.now() });
+      // The detail is for the email only: the caller ID number and the code rules' recommendation.
+      // No transcript, no caller words and no access code value (alerts.ts).
+      const detail =
+        s.signals === undefined || s.decision === undefined
+          ? undefined
+          : {
+              caller: s.signals.from + (s.signals.callerName === undefined ? '' : ' (caller name lookup: ' + s.signals.callerName + ')'),
+              recommendation: s.decision.action + ', risk ' + s.decision.risk,
+            };
+      const alert = buildAlert({ callId: s.callId, baseUrl: base, secret: deps.linkSecret, now: deps.now(), detail });
       void deps.alerter.alert(alert).catch(() => undefined);
     } catch {
       // A link secret that is too short cannot sign a link. The call still holds.

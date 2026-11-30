@@ -39,6 +39,7 @@ export function createOwnerStore(file?: string): OwnerStore {
           ...parsed,
           reportsFiled: typeof filed === 'object' && filed !== null ? filed : {},
           texts: typeof partial.texts === 'object' && partial.texts !== null ? partial.texts : {},
+          pushSubscriptions: Array.isArray(partial.pushSubscriptions) ? partial.pushSubscriptions : [],
           textState: typeof partial.textState === 'object' && partial.textState !== null ? partial.textState : emptyOwnerState.textState,
         };
       }

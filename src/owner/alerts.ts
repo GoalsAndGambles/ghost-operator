@@ -1,8 +1,7 @@
 // Owner alerts (Requirement 6.1): web push first, email as the fallback.
 //
-// Sending goes through the AlertProvider adapter. The server wires real push
-// and email providers later through environment variables (see
-// providersFromEnv). This module never talks to a network itself, and it has no
+// Sending goes through the AlertProvider adapter. The server wires the real push
+// and email providers through environment variables (see providersFromEnv). This module never talks to a network itself, and it has no
 // SMS channel: the owner is never alerted by text (tech steering).
 //
 // The in-memory recorder is the provider used in tests and in the simulator. It
@@ -13,10 +12,18 @@ import { buildReviewUrl, signReviewToken } from './links.js';
 
 export type AlertChannel = 'push' | 'email';
 
+// Facts for the email only. Push shows on a lock screen, so it never uses them.
+// No access code value, transcript or caller words go in here.
+export interface AlertDetail {
+  readonly caller: string;
+  readonly recommendation: string;
+}
+
 export interface Alert {
   readonly title: string;
   readonly body: string;
   readonly url: string;
+  readonly detail?: AlertDetail;
 }
 
 export interface AlertProvider {
@@ -73,19 +80,22 @@ export function createAlerter(providers: AlertProviders): Alerter {
   };
 }
 
-// The alert carries no number, name or transcript: push and email travel
-// through third parties. The details are on the card behind the signed link.
+// The title, body and link carry no number, name or transcript: push travels
+// through the browser vendor's service. Only the optional detail (caller number
+// and recommendation) is for the email. The rest is on the card behind the link.
 export function buildAlert(params: {
   callId: string;
   baseUrl: string;
   secret: string;
   now: number;
+  detail?: AlertDetail;
 }): Alert {
   const token = signReviewToken(params.callId, params.secret, params.now);
   return {
     title: 'A caller is on hold',
     body: 'An unknown caller is waiting. Open the review card within 15 minutes to decide.',
     url: buildReviewUrl(params.baseUrl, token),
+    ...(params.detail === undefined ? {} : { detail: params.detail }),
   };
 }
 
@@ -117,8 +127,7 @@ export function createRecorderProvider(channel: AlertChannel): RecorderProvider 
 
 // Environment wiring. A real provider is built only when its variables are set
 // and a factory for it was given, so a bare environment yields no providers and
-// nothing is ever sent. The factories live with the real provider code, added
-// when the owner supplies keys.
+// nothing is ever sent. The factories live in src/server/alert-providers.ts.
 export interface ProviderFactories {
   readonly push?: (env: Readonly<Record<string, string | undefined>>) => AlertProvider;
   readonly email?: (env: Readonly<Record<string, string | undefined>>) => AlertProvider;
