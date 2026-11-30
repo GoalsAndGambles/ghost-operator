@@ -1,4 +1,5 @@
 import { SPOOF_HIGH_AT, SPOOF_VOICEMAIL_AT, formatSpoofReason } from './spoof.js';
+import { detectScamTopic, detectSoftAsk } from './pressure.js';
 import type { Decision, NetworkFlag, Risk, Rules, Signals } from './types.js';
 
 export const defaultRules: Rules = { ftcBlockThreshold: 3 };
@@ -92,6 +93,25 @@ export function decide(signals: Signals, rules: Rules = defaultRules): Decision 
     return { action: 'voicemail', risk: maxRisk(risk, 'medium'), reasons };
   }
 
+  // Soft ask: a caller who asks you to confirm personal details. On its own it
+  // is only a warning, because real labs, banks, pharmacies and couriers ask
+  // the same thing. It sends the call to voicemail only when at least one more
+  // independent risk signal is present: failed caller ID, FTC complaints, a
+  // scam network flag, a known scam topic, or a spoofing signal (not the plain
+  // "caller ID not available" that every forwarded call has). Never a block.
+  const softAsk = detectSoftAsk(signals.stated?.text ?? '');
+  if (softAsk.length > 0) {
+    const second = softAskSecondSignals(signals);
+    if (second.length > 0) {
+      reasons.push(
+        'The caller asked you to confirm personal details ("' + softAsk[0] + '") and there is a second risk signal (' + second.join('; ') + '), so the call will go to voicemail. The caller can still leave a message.',
+      );
+      return { action: 'voicemail', risk: maxRisk(risk, 'medium'), reasons };
+    }
+    reasons.push(
+      'Warning: the caller asked you to confirm personal details ("' + softAsk[0] + '"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.',
+    );
+  }
   // 16.1: a network-flagged caller (not allow-listed, no valid code, both
   // handled above) goes to voicemail. 16.3: never a block on this alone.
   if (signals.network?.flagged === true) {
@@ -127,6 +147,25 @@ export function decide(signals: Signals, rules: Rules = defaultRules): Decision 
 
   reasons.push('No strong signals. Holding for your review.');
   return { action: 'hold_for_owner', risk, reasons };
+}
+
+const SOFT_ASK_SPOOF_IDS: ReadonlySet<string> = new Set(['watch_list', 'unassigned_block', 'carrier_tag', 'burst']);
+
+// The independent risk signals that may back a soft ask. Caller ID "not
+// available", C, and the neighbor match are left out: they are common on real
+// forwarded calls.
+function softAskSecondSignals(signals: Signals): string[] {
+  const out: string[] = [];
+  if (signals.stir === 'failed') out.push('caller ID verification failed');
+  if (signals.ftc !== undefined && signals.ftc.count > 0) {
+    out.push(String(signals.ftc.count) + ' unverified consumer reports');
+  }
+  if (signals.network?.flagged === true) out.push('flagged by the scam network');
+  const topic = detectScamTopic(signals.stated?.text ?? '');
+  if (topic.length > 0) out.push('known scam topic "' + topic[0] + '"');
+  const spoofIds = (signals.spoof?.reasons ?? []).filter((r) => SOFT_ASK_SPOOF_IDS.has(r.id));
+  if (spoofIds.length > 0) out.push('spoofing signal: ' + spoofIds.map((r) => r.text).join(', '));
+  return out;
 }
 
 function networkReason(network: NetworkFlag): string {

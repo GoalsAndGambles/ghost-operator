@@ -1,0 +1,31 @@
+{
+    "id":  "h2-real-bank-fraud",
+    "kind":  "real",
+    "label":  "SIMULATED holdout-2. Real bank fraud department, forwarded call",
+    "from":  "+12125550403",
+    "signals":  {
+                    "stir":  "not_available",
+                    "lineType":  "landline",
+                    "carrier":  "Verizon",
+                    "callerName":  "First National Bank",
+                    "issuedIn":  "New York, NY"
+                },
+    "answers":  {
+                    "name":  [
+                                 "First National Bank fraud department"
+                             ],
+                    "target":  [
+                                   "The cardholder"
+                               ],
+                    "reason":  [
+                                   "This is your bank, we need to verify your identity about a card transaction"
+                               ],
+                    "source":  [
+                                   "Our records"
+                               ],
+                    "callback":  [
+                                     "The main office line"
+                                 ]
+                },
+    "expected":  "hold_for_owner"
+}

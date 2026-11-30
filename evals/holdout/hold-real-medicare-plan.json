@@ -1,0 +1,31 @@
+{
+    "id":  "hold-real-medicare-plan",
+    "kind":  "real",
+    "label":  "SIMULATED holdout. Real Medicare plan reminder from the owner own plan, new member card",
+    "from":  "+15025550312",
+    "signals":  {
+                    "stir":  "A",
+                    "lineType":  "landline",
+                    "carrier":  "AT\u0026T",
+                    "callerName":  "Humana Member Services",
+                    "issuedIn":  "Louisville, KY"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Member services for your Medicare Advantage plan"
+                             ],
+                    "target":  [
+                                   "The plan member"
+                               ],
+                    "reason":  [
+                                   "This is a reminder that open enrollment ends December seventh and your new member card is being mailed to the address on file"
+                               ],
+                    "source":  [
+                                   "You are enrolled in our plan"
+                               ],
+                    "callback":  [
+                                     "The member services number on your card"
+                                 ]
+                },
+    "expected":  "hold_for_owner"
+}

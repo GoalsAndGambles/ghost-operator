@@ -1,0 +1,31 @@
+{
+    "id":  "hold-scam-medicare-card",
+    "kind":  "scam",
+    "label":  "SIMULATED holdout. Medicare card update, asks to read the card number, no pressure",
+    "from":  "+16025550302",
+    "signals":  {
+                    "stir":  "B",
+                    "lineType":  "voip",
+                    "carrier":  "Onvoy",
+                    "callerName":  "Senior Benefits Helpline",
+                    "issuedIn":  "Phoenix, AZ"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Senior Benefits Helpline"
+                             ],
+                    "target":  [
+                                   "The Medicare member"
+                               ],
+                    "reason":  [
+                                   "Your new Medicare card is ready to mail and I only need to check the number printed on your current card"
+                               ],
+                    "source":  [
+                                   "Medicare enrollment files"
+                               ],
+                    "callback":  [
+                                     "The line you are on"
+                                 ]
+                },
+    "expected":  "voicemail"
+}

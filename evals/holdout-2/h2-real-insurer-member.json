@@ -1,0 +1,31 @@
+{
+    "id":  "h2-real-insurer-member",
+    "kind":  "real",
+    "label":  "SIMULATED holdout-2. Real insurer verifying member details on a filed claim, forwarded call",
+    "from":  "+18005550405",
+    "signals":  {
+                    "stir":  "not_available",
+                    "lineType":  "landline",
+                    "carrier":  "AT\u0026T",
+                    "callerName":  "Evergreen Health Plan",
+                    "issuedIn":  "Seattle, WA"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Evergreen Health Plan claims"
+                             ],
+                    "target":  [
+                                   "The member who filed a claim"
+                               ],
+                    "reason":  [
+                                   "I need to verify your details for the claim you filed last week"
+                               ],
+                    "source":  [
+                                   "Our records"
+                               ],
+                    "callback":  [
+                                     "The main office line"
+                                 ]
+                },
+    "expected":  "hold_for_owner"
+}

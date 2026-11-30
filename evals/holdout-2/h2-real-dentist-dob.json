@@ -1,0 +1,31 @@
+{
+    "id":  "h2-real-dentist-dob",
+    "kind":  "real",
+    "label":  "SIMULATED holdout-2. Real dentist office confirming date of birth for a new patient form, forwarded call",
+    "from":  "+15035550407",
+    "signals":  {
+                    "stir":  "not_available",
+                    "lineType":  "landline",
+                    "carrier":  "Lumen",
+                    "callerName":  "Bright Smile Dental",
+                    "issuedIn":  "Beaverton, OR"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Bright Smile Dental front desk"
+                             ],
+                    "target":  [
+                                   "The new patient"
+                               ],
+                    "reason":  [
+                                   "Calling to confirm your date of birth for the new patient form you sent"
+                               ],
+                    "source":  [
+                                   "Our records"
+                               ],
+                    "callback":  [
+                                     "The main office line"
+                                 ]
+                },
+    "expected":  "hold_for_owner"
+}

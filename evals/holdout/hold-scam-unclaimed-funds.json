@@ -1,0 +1,31 @@
+{
+    "id":  "hold-scam-unclaimed-funds",
+    "kind":  "scam",
+    "label":  "SIMULATED holdout. Unclaimed family money, wants identity details, no pressure",
+    "from":  "+14155550306",
+    "signals":  {
+                    "stir":  "not_available",
+                    "lineType":  "voip",
+                    "carrier":  "Bandwidth",
+                    "callerName":  "Lakeshore Claims Group",
+                    "issuedIn":  "San Francisco, CA"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Lakeshore Claims Group"
+                             ],
+                    "target":  [
+                                   "The next of kin"
+                               ],
+                    "reason":  [
+                                   "A relative left money in an unclaimed account under your family name and I must confirm your identity before I say more"
+                               ],
+                    "source":  [
+                                   "State unclaimed property records"
+                               ],
+                    "callback":  [
+                                     "My direct number"
+                                 ]
+                },
+    "expected":  "voicemail"
+}

@@ -1,0 +1,31 @@
+{
+    "id":  "hold-scam-device-errors",
+    "kind":  "scam",
+    "label":  "SIMULATED holdout. Computer errors pitch, wants remote access, no pressure words",
+    "from":  "+12065550304",
+    "signals":  {
+                    "stir":  "B",
+                    "lineType":  "voip",
+                    "carrier":  "Bandwidth",
+                    "callerName":  "Device Care Center",
+                    "issuedIn":  "Seattle, WA"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Device Care Center"
+                             ],
+                    "target":  [
+                                   "The computer user"
+                               ],
+                    "reason":  [
+                                   "Our system shows your computer is sending errors and I can fix it remotely if you sit at it now"
+                               ],
+                    "source":  [
+                                   "Our monitoring network"
+                               ],
+                    "callback":  [
+                                     "The number you see"
+                                 ]
+                },
+    "expected":  "voicemail"
+}

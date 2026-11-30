@@ -1,0 +1,31 @@
+{
+    "id":  "h2-real-clinic-identity",
+    "kind":  "real",
+    "label":  "SIMULATED holdout-2. Real clinic verifying identity before sharing results, forwarded call",
+    "from":  "+15035550402",
+    "signals":  {
+                    "stir":  "not_available",
+                    "lineType":  "landline",
+                    "carrier":  "Frontier",
+                    "callerName":  "Eastside Family Clinic",
+                    "issuedIn":  "Portland, OR"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Eastside Family Clinic nurse"
+                             ],
+                    "target":  [
+                                   "The patient"
+                               ],
+                    "reason":  [
+                                   "We need to verify your identity before I can go over your test results"
+                               ],
+                    "source":  [
+                                   "Our records"
+                               ],
+                    "callback":  [
+                                     "The main office line"
+                                 ]
+                },
+    "expected":  "hold_for_owner"
+}

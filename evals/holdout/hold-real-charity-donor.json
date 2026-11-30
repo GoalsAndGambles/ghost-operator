@@ -1,0 +1,31 @@
+{
+    "id":  "hold-real-charity-donor",
+    "kind":  "real",
+    "label":  "SIMULATED holdout. Real charity the owner gave to last month, needs mailing address for a receipt",
+    "from":  "+14045550311",
+    "signals":  {
+                    "stir":  "B",
+                    "lineType":  "voip",
+                    "carrier":  "Bandwidth",
+                    "callerName":  "Habitat Chapter",
+                    "issuedIn":  "Atlanta, GA"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Habitat chapter donor office"
+                             ],
+                    "target":  [
+                                   "The donor who gave last month"
+                               ],
+                    "reason":  [
+                                   "Thank you for your gift last month, your tax receipt came back and I want to confirm your mailing address to send it again"
+                               ],
+                    "source":  [
+                                   "You gave to us last month"
+                               ],
+                    "callback":  [
+                                     "Our office, 404 area code"
+                                 ]
+                },
+    "expected":  "hold_for_owner"
+}

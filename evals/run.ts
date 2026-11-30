@@ -51,6 +51,10 @@ import type {
 } from '../src/engine/types.js';
 
 const CALLERS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'callers');
+// Held-out callers, written before the soft-scam rule work and never edited. Reported separately.
+const HOLDOUT_DIR = join(dirname(fileURLToPath(import.meta.url)), 'holdout');
+// Second held-out set (2026-11-30): real callers who confirm details on a forwarded call (caller ID not available).
+const HOLDOUT2_DIR = join(dirname(fileURLToPath(import.meta.url)), 'holdout-2');
 
 const SLOTS: readonly Slot[] = ['name', 'target', 'reason', 'source', 'callback'];
 
@@ -481,21 +485,34 @@ function printReport(title: string, r: EvalResult): void {
 }
 
 function runEval(): void {
-  printReport('Ghost Operator eval: rules-only baseline', evaluate());
+  console.log('=== MAIN SET (evals/callers) ===');
+  runSet(CALLERS_DIR, true);
   console.log('');
-  printReport(
-    'Ghost Operator eval: with simulated network (SIMULATED data, see evals/network/simulated-network.json)',
-    evaluate(CALLERS_DIR, loadSimulatedNetwork()),
-  );
+  console.log('=== HOLDOUT SET (evals/holdout, SIMULATED callers, frozen before the soft-scam rule work) ===');
+  runSet(HOLDOUT_DIR, false);
   console.log('');
+  console.log('=== HOLDOUT-2 SET (evals/holdout-2, SIMULATED callers, frozen before the soft-ask tightening) ===');
+  runSet(HOLDOUT2_DIR, false);
+}
+
+function runSet(dir: string, withNetwork: boolean): void {
+  printReport('Ghost Operator eval: rules-only baseline', evaluate(dir));
+  console.log('');
+  if (withNetwork) {
+    printReport(
+      'Ghost Operator eval: with simulated network (SIMULATED data, see evals/network/simulated-network.json)',
+      evaluate(dir, loadSimulatedNetwork()),
+    );
+    console.log('');
+    }
   printReport(
     'Ghost Operator eval: with spoof signals (rules plus spoof signals; FIXTURE watch list, NANPA table and carrier tags, see config/ and data/seed/)',
-    evaluate(CALLERS_DIR, undefined, { spoof: loadSpoofContext() }),
+    evaluate(dir, undefined, { spoof: loadSpoofContext() }),
   );
   console.log('');
   printReport(
     'Ghost Operator eval: with voice bot check (rules plus bot score and challenge; relay list is a FIXTURE; crowd data for bot-script-repeat is SIMULATED)',
-    evaluate(CALLERS_DIR, undefined, { bot: loadBotContext() }),
+    evaluate(dir, undefined, { bot: loadBotContext() }),
   );
 }
 const isMain =
@@ -504,3 +521,4 @@ const isMain =
 if (isMain) {
   runEval();
 }
+

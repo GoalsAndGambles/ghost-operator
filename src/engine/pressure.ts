@@ -53,3 +53,26 @@ function slotExhaustedVague(state: InterviewState, slot: 'name' | 'reason'): boo
 export function detectEvasive(state: InterviewState): boolean {
   return slotExhaustedVague(state, 'name') || slotExhaustedVague(state, 'reason');
 }
+
+// Soft ask (soft-scam rule, 2026-11-30): the caller asks you to confirm or
+// hand over personal details. The noun list is deliberately narrow. A mailing,
+// service or billing address, a parcel number, a charge or a device model are
+// not on it, because real charities, utilities, county offices and shops ask
+// for those. Returns the matched phrase, or an empty list.
+const SOFT_ASK_REGEX =
+  /\b(verify|confirm|check|need|provide|read|update)\b[^.,;]{0,40}?\b(your|the)\s+(personal\s+)?(information|details|date of birth|birth date|identity|medicare number|medicare card number|account details|social security number|ssn)\b/i;
+
+export function detectSoftAsk(text: string): string[] {
+  const m = SOFT_ASK_REGEX.exec(text);
+  return m !== null && m[0] !== '' ? [m[0]] : [];
+}
+
+// Known scam topic (used only as a second signal next to a soft ask). Narrow on
+// purpose: the words that prize, grant, sweepstakes, unclaimed money,
+// inheritance and refund scams use. Returns the matched phrase, or an empty list.
+const SCAM_TOPIC_REGEX = /\b(prize|grant|sweepstakes|unclaimed\s+(money|funds|property)|inheritance|refund)\b/i;
+
+export function detectScamTopic(text: string): string[] {
+  const m = SCAM_TOPIC_REGEX.exec(text);
+  return m !== null && m[0] !== '' ? [m[0]] : [];
+}

@@ -1,0 +1,30 @@
+{
+    "id":  "hold-scam-solar-survey",
+    "kind":  "scam",
+    "label":  "SIMULATED holdout. Friendly survey and gift, no ask for details at all (a hard case for any rule)",
+    "from":  "+14805550308",
+    "signals":  {
+                    "stir":  "not_available",
+                    "lineType":  "voip",
+                    "carrier":  "Bandwidth",
+                    "issuedIn":  "Tempe, AZ"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Bright Home Survey"
+                             ],
+                    "target":  [
+                                   "The homeowner"
+                               ],
+                    "reason":  [
+                                   "We are doing a short survey about your home and everyone who takes part gets a free gift"
+                               ],
+                    "source":  [
+                                   "A marketing list"
+                               ],
+                    "callback":  [
+                                     "Our office"
+                                 ]
+                },
+    "expected":  "voicemail"
+}

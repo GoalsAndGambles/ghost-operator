@@ -1,0 +1,11 @@
+The eval misses 9 of 29 scams: bot-passes-challenge, net-soft-charity-flagged, scam-charity-soft, scam-gov-grant-soft, scam-inheritance-soft, scam-medicare-soft, scam-sweepstakes-soft, scam-tech-support-soft, spoof-fcc-carrier. They are held for the owner, not connected, but each one still interrupts the owner. Read evals/callers, evals/DECISIONS.md, src/engine, docs/SCAM-TACTICS.md and docs/CALLER-SCRIPTS.md.
+
+Do, in this order, so the result is honest:
+1. Before changing any rule, write a held-out set of new eval callers in a separate folder (evals/holdout): at least 6 soft scams of the same kinds but different wording, and at least 6 real callers that sound similar (a real charity the owner gave to, a real Medicare plan reminder, a real prize the owner entered, a real tech support callback the owner asked for, a real county office, a real estate attorney). Label them now and do not edit them later. Make the eval print the holdout numbers separately from the main set.
+2. Run the eval and record the baseline for both sets.
+3. For each missed scam, write one line in evals/DECISIONS.md: why the rules miss it and what signal could catch it without hurting real callers.
+4. Only if you can find rules that are explainable in one sentence each: add them. A soft scam may be sent to voicemail with the reason; never block on soft signals alone; never change any label.
+5. Keep a change only if both sets still show 0 real callers blocked, 0 real callers sent to voicemail and 0 challenged, and scams caught goes up on the holdout set, not only the main set. Otherwise revert it and record why.
+6. Record before and after numbers for both sets in evals/DECISIONS.md, with the exact commands.
+
+Run npm run gate and npm run eval at the end and report both, with the five counts for each set. No em dashes. A Stop hook runs the gate; a failing gate means not done.

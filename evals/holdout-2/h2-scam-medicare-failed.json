@@ -1,0 +1,38 @@
+{
+    "id":  "h2-scam-medicare-failed",
+    "kind":  "scam",
+    "label":  "SIMULATED holdout-2. Soft scam: Medicare record update, failed caller ID, 2 unverified consumer reports",
+    "from":  "+17025550413",
+    "signals":  {
+                    "stir":  "failed",
+                    "lineType":  "voip",
+                    "carrier":  "Inteliquent",
+                    "issuedIn":  "Las Vegas, NV",
+                    "ftc":  {
+                                "count":  2,
+                                "subjects":  [
+                                                 "Medicare"
+                                             ],
+                                "first":  "2026-09-01",
+                                "last":  "2026-11-10"
+                            }
+                },
+    "answers":  {
+                    "name":  [
+                                 "Records Update Office"
+                             ],
+                    "target":  [
+                                   "The Medicare member"
+                               ],
+                    "reason":  [
+                                   "We are updating records and need to confirm your Medicare number"
+                               ],
+                    "source":  [
+                                   "Our records"
+                               ],
+                    "callback":  [
+                                     "The main office line"
+                                 ]
+                },
+    "expected":  "voicemail"
+}

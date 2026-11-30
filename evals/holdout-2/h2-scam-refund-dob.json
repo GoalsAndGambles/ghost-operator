@@ -1,0 +1,30 @@
+{
+    "id":  "h2-scam-refund-dob",
+    "kind":  "scam",
+    "label":  "SIMULATED holdout-2. Soft scam: refund ready, asks for date of birth and details",
+    "from":  "+19545550412",
+    "signals":  {
+                    "stir":  "B",
+                    "lineType":  "voip",
+                    "carrier":  "Peerless",
+                    "issuedIn":  "Fort Lauderdale, FL"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Refund Processing"
+                             ],
+                    "target":  [
+                                   "The account holder"
+                               ],
+                    "reason":  [
+                                   "Your refund is ready and I need to verify your date of birth to release it"
+                               ],
+                    "source":  [
+                                   "Our records"
+                               ],
+                    "callback":  [
+                                     "The main office line"
+                                 ]
+                },
+    "expected":  "voicemail"
+}

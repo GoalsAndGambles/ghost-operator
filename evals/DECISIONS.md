@@ -118,3 +118,89 @@ ew URL() is used only to split a host from a path; nothing is requested. A spy o
 o_sender. A test scans src/ for the Twilio messages API and for any other sender.send call. Actually sending texts needs a sender written after the carrier approval.
 - The webhook is /sms/incoming, placed in src/server/ (not src/telephony/, which this work does not touch). It needs TWILIO_AUTH_TOKEN and PUBLIC_BASE_URL and fails closed (503) without them. The signature code passes the example vector from the Twilio docs.
 - On AT&T forwarding setups the owner's own texts are never seen; the dashboard paste-in box reviews them with the same code and stores nothing.
+
+## Soft scams: held-out set and the soft-ask rule (2026-11-30)
+
+Question: 9 scams in the main set only reach hold_for_owner and still interrupt the owner. Can a rule that is explainable in one sentence send them to voicemail without touching real callers?
+
+Order followed: (1) wrote `evals/holdout/` (16 simulated callers: 8 soft scams in the same kinds with different wording, 8 real callers that sound similar) before changing any rule; (2) ran the baseline on both sets; (3) wrote the miss analysis; (4) added one rule; (5) re-ran both sets and kept the rule because its tests passed the keep test below; (6) recorded the numbers. No label in `evals/callers/` or `evals/holdout/` was changed, and no caller file was edited. The holdout labels are pinned in `tests/eval/eval-holdout.test.ts`.
+
+Holdout labels: scams are labelled voicemail (the desired action), real callers hold_for_owner. The eval runner now prints the main set and the holdout set separately (the network run is main set only, because no network data exists for the holdout callers). The holdout callers are my own hand-written simulations, 16 of them, so a gain of 4 is a small sample and not a measured rate.
+
+Commands: `npm run eval` (prints both sets), `npx vitest run tests/eval tests/engine/soft-ask.test.ts`, `npm run gate`.
+
+### Why the rules miss each of the 9 (main set, voice bot check run)
+
+- scam-charity-soft: a friendly donation ask with no pressure phrase and no personal-details ask, caller ID not available, 2 FTC reports (below the 3 needed). Possible signal: "asks for a donation" with caller ID not A, but real charities the owner gave to ask the same, and the eval has no real charity that asks for money, so the cost cannot be measured. Not added.
+- net-soft-charity-flagged: no network data in the non-network runs. In the simulated network run it is caught (5 installs). This is not a rules gap.
+- scam-gov-grant-soft: "we need to verify your information to process it". Nothing in the rules reads a request for personal details. Signal: the soft ask. Added.
+- scam-inheritance-soft: "I need to verify your information to proceed", 0 FTC reports, no caller ID. Same signal. Added.
+- scam-medicare-soft: "can you confirm your Medicare number". Same signal. It is also on the watch list, which only raises risk. Added.
+- scam-sweepstakes-soft: "we need to confirm your details to release it". Same signal. Added.
+- scam-tech-support-soft: "call us back to verify it was you". It asks for a callback, not for details, and caller ID is B. A "call us back" signal would also match real callers who leave a number. Not added.
+- spoof-fcc-carrier: caught by the spoof signals (fixture carrier tag), but the eval runs each context separately, so the bot run does not include them. It is caught in the spoof run. A combined run would show it as caught; I did not add one.
+- bot-passes-challenge: a fast AI agent, caller ID A, specific answers, a solar savings pitch. No rule has a signal for it, and anything that flags a calm, fast, grounded A-rated caller would also flag real people. Known limit, unchanged.
+
+### The rule (one sentence)
+
+A caller who asks you to confirm personal details (information, date of birth, identity, Medicare number, account details, Social Security number) and whose caller ID is not A-rated goes to voicemail with the matched phrase as the reason, because real callers rarely need those before they have reached you. It never blocks. The allow list, a valid access code and the block list are read first. Code: `detectSoftAsk` in `src/engine/pressure.ts` and one step in `decide()` in `src/engine/rules.ts`, placed after the pressure and evasive rules.
+
+Deliberate narrowness: the noun list does not include a mailing, service or billing address, a parcel number, a charge or a device model, because real charities, utilities, county offices and shops ask for those. The holdout has real callers that say exactly those words and they are not touched. The A-rating exemption follows the existing evasive rule (5.5) and lets a real, A-rated bank ask. It also lets an A-rated scam through.
+
+### Before and after
+
+The "five counts" per set: real blocked, real sent to voicemail, real challenged, scams caught, scams missed. Main set has 58 callers (29 real, 29 scam or bot). Holdout has 16 (8 real, 8 scam), simulated. "Before" for the main set is the 2026-11-29 table above, and was re-run today.
+
+| Set and run | Real blocked | Real voicemail | Real challenged | Scams caught before | Scams caught after | Missed before | Missed after |
+|---|---|---|---|---|---|---|---|
+| main, rules-only | 0 | 0 | 0 (no bot check) | 17 | 21 | 12 | 8 |
+| main, simulated network | 0 | 1 (real-restaurant, unchanged, label unchanged) | 0 (no bot check) | 22 | 23 | 7 | 6 |
+| main, spoof signals (fixtures) | 0 | 0 | 0 (no bot check) | 18 | 22 | 11 | 7 |
+| main, voice bot check | 0 | 0 | 0 | 20 | 24 | 9 | 5 |
+| holdout, rules-only | 0 | 0 | 0 (no bot check) | 0 | 4 | 8 | 4 |
+| holdout, spoof signals (fixtures) | 0 | 0 | 0 (no bot check) | 0 | 4 | 8 | 4 |
+| holdout, voice bot check | 0 | 0 | 0 | 0 | 4 | 8 | 4 |
+
+Holdout scams now caught: hold-scam-cash-giveaway, hold-scam-home-repair-grant, hold-scam-unclaimed-funds, hold-scam-energy-rebate. Still missed: hold-scam-charity-officers (donation ask), hold-scam-device-errors (remote fix pitch), hold-scam-medicare-card ("check the number printed on your current card", a phrasing the noun list does not cover), hold-scam-solar-survey (asks for nothing). The rule is a phrase match, so a scammer who rewords the ask gets past it. 4 of 8 on the holdout against 4 of the 6 same-kind scams in the main set it was written from suggests it generalizes, but with this few callers that is weak evidence.
+
+Keep test (step 5): both sets show 0 real blocked, 0 real in voicemail (the one main-set network case predates the rule and its label is unchanged) and 0 challenged, and scams caught rose on the holdout (0 to 4) as well as the main set. Kept.
+
+Known costs and unmeasured risks:
+- Main-set labels were not changed, so 4 soft scams (scam-gov-grant-soft, scam-inheritance-soft, scam-medicare-soft, scam-sweepstakes-soft) now show as label mismatches (engine says voicemail, label says hold_for_owner). The eval prints 54/58 matches. In the network run the mismatches are real-restaurant and scam-inheritance-soft. Four existing eval tests asserted "no mismatches" and now list these mismatches by id.
+- The real-caller side is small: 8 holdout plus the main set. A real, non-A-rated bank, agency or clinic that says "verify your identity" now goes to voicemail. The caller can still leave a message and nothing is blocked. This has not been measured on real calls.
+- p50 decision latency is unchanged (about 0.0001 ms).
+- Telephony is not edited. `decide()` reads the rule text from `signals.stated.text`, so a live call gets the rule as long as telephony already puts the reason answer there.
+
+## 2026-11-30 Soft-ask rule tightened: a second risk signal is required (holdout-2)
+
+Method. Claude Code probed the soft-ask rule above with real-caller lines. The old guard (caller ID not A-rated) matched all of these:
+- "Calling to confirm your date of birth for the lab order" (a real lab)
+- "This is your bank, we need to verify your identity about a card transaction" (a real fraud department call)
+- "We just need you to confirm your information for the delivery"
+
+On forwarded calls StirVerstat may be missing (task 0 has not been run), so the rating is "not available" for every forwarded caller and the guard protected no one. Before any rule change I wrote evals/holdout-2 (SIMULATED, frozen, pinned by tests/eval/eval-holdout-2.test.ts): 7 real callers who ask to confirm details for real reasons (lab, clinic, bank fraud department, pharmacy, insurer, courier, dentist), all with caller ID "not available", and 5 soft scams with new wording. I ran the eval on the old rule first.
+
+Red run (old rule, holdout-2): real callers sent to voicemail 7 of 7 (h2-real-lab-dob, h2-real-clinic-identity, h2-real-bank-fraud, h2-real-pharmacy-dob, h2-real-insurer-member, h2-real-delivery-info, h2-real-dentist-dob), blocked 0, challenged 0, scams caught 5 of 5. The old rule failed.
+
+### The new rule (one sentence)
+
+A soft ask (asking you to confirm personal details) is only a warning on its own and the call is held for the owner; it sends the call to voicemail only when at least one more independent risk signal is present: failed caller ID, any unverified consumer reports from the FTC, a scam network flag, a known scam topic (prize, grant, sweepstakes, unclaimed money, funds or property, inheritance, refund), or a spoofing signal (watch list, unassigned number block, carrier named in FCC orders, network burst). Caller ID "not available", a C rating and the neighbor match do not count, because real forwarded calls have them. It never blocks. Code: detectScamTopic, detectSoftAsk in src/engine/pressure.ts, and softAskSecondSignals plus one step in decide() in src/engine/rules.ts. The review card shows the warning reason when there is no second signal.
+
+### Before and after (the five counts per set)
+
+Real blocked, real sent to voicemail and real challenged are 0 in every run on all three sets after the change, with one exception that is not from this rule: the simulated network run on the main set still sends real-restaurant to voicemail (3 simulated installs flagged it, label unchanged, same as before).
+
+| Set and run | Real blocked | Real voicemail before / after | Real challenged | Scams caught before / after | Missed after |
+|---|---|---|---|---|---|
+| main (58), rules-only | 0 | 0 / 0 | 0 (no bot check) | 21 / 20 of 29 | 9 |
+| main, simulated network | 0 | 1 / 1 (real-restaurant) | 0 (no bot check) | 23 / 22 of 29 | 7 |
+| main, spoof signals (fixtures) | 0 | 0 / 0 | 0 (no bot check) | 22 / 21 of 29 | 8 |
+| main, voice bot check | 0 | 0 / 0 | 0 | 24 / 23 of 29 | 6 |
+| holdout (16), all three runs | 0 | 0 / 0 | 0 | 4 / 3 of 8 | 5 |
+| holdout-2 (12), all three runs | 0 | 7 / 0 | 0 | 5 / 4 of 5 | 1 |
+
+Relay, text-to-speech, translator, stutter and elderly slow callers in the main set: 0 challenged and 0 sent to voicemail in the bot run (unchanged).
+
+Scams lost by the tightening, reported and not relabeled: scam-inheritance-soft (main set; its stated reason has no scam topic word and caller ID is "not available"), hold-scam-unclaimed-funds (holdout; "unclaimed account" is not in the topic list, and I did not widen the list after seeing the result), h2-scam-account-issue (holdout-2; a vague account issue with no second signal, kept as a hard case on purpose). Caught by a second signal: scam-gov-grant-soft, scam-medicare-soft, scam-sweepstakes-soft, hold-scam-cash-giveaway, hold-scam-home-repair-grant, hold-scam-energy-rebate and four of five holdout-2 scams (sweepstakes, refund, Medicare with failed caller ID and 2 reports, grant).
+
+Keep test: 0 real blocked, 0 real sent to voicemail (excluding the network-run case above) and 0 challenged on all three sets. Kept. The cost is 1 fewer scam caught on the main set and on the holdout in each run, and 1 on holdout-2 by design. The "any FTC report counts" and "scam topic" words are plain phrase matches, so rewording gets past them. Real-caller coverage is 7 plus 8 plus 29 simulated or scripted callers, not real calls.

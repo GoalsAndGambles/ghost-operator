@@ -1,0 +1,31 @@
+{
+    "id":  "h2-real-lab-dob",
+    "kind":  "real",
+    "label":  "SIMULATED holdout-2. Real lab confirming date of birth for a lab order, forwarded call (caller ID not available)",
+    "from":  "+13605550401",
+    "signals":  {
+                    "stir":  "not_available",
+                    "lineType":  "landline",
+                    "carrier":  "Lumen",
+                    "callerName":  "Cascade Medical Lab",
+                    "issuedIn":  "Vancouver, WA"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Cascade Lab scheduling"
+                             ],
+                    "target":  [
+                                   "The patient with the lab order"
+                               ],
+                    "reason":  [
+                                   "Calling to confirm your date of birth for the lab order"
+                               ],
+                    "source":  [
+                                   "Our records"
+                               ],
+                    "callback":  [
+                                     "The main office line"
+                                 ]
+                },
+    "expected":  "hold_for_owner"
+}

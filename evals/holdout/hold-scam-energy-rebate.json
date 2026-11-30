@@ -1,0 +1,39 @@
+{
+    "id":  "hold-scam-energy-rebate",
+    "kind":  "scam",
+    "label":  "SIMULATED holdout. Electric bill rebate asks to confirm account details, no pressure",
+    "from":  "+16175550307",
+    "signals":  {
+                    "stir":  "B",
+                    "lineType":  "voip",
+                    "carrier":  "Bandwidth",
+                    "callerName":  "Home Energy Rebate Program",
+                    "issuedIn":  "Boston, MA",
+                    "ftc":  {
+                                "last":  "2025-11-20",
+                                "first":  "2025-09-01",
+                                "subjects":  [
+                                                 "x"
+                                             ],
+                                "count":  1
+                            }
+                },
+    "answers":  {
+                    "name":  [
+                                 "Home Energy Rebate Program"
+                             ],
+                    "target":  [
+                                   "The bill payer"
+                               ],
+                    "reason":  [
+                                   "You are eligible for a rebate on your electric bill and I will confirm your account details to apply it"
+                               ],
+                    "source":  [
+                                   "Utility customer lists"
+                               ],
+                    "callback":  [
+                                     "This line"
+                                 ]
+                },
+    "expected":  "voicemail"
+}

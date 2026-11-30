@@ -1,0 +1,30 @@
+{
+    "id":  "h2-scam-grant-details",
+    "kind":  "scam",
+    "label":  "SIMULATED holdout-2. Soft scam: federal grant approved, asks to confirm details",
+    "from":  "+12025550414",
+    "signals":  {
+                    "stir":  "not_available",
+                    "lineType":  "voip",
+                    "carrier":  "Bandwidth",
+                    "issuedIn":  "Washington, DC"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Grant Services"
+                             ],
+                    "target":  [
+                                   "The applicant"
+                               ],
+                    "reason":  [
+                                   "Your federal grant was approved and we need to confirm your details to deposit it"
+                               ],
+                    "source":  [
+                                   "Our records"
+                               ],
+                    "callback":  [
+                                     "The main office line"
+                                 ]
+                },
+    "expected":  "voicemail"
+}

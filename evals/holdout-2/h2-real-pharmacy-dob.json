@@ -1,0 +1,31 @@
+{
+    "id":  "h2-real-pharmacy-dob",
+    "kind":  "real",
+    "label":  "SIMULATED holdout-2. Real pharmacy confirming date of birth before a refill, forwarded call",
+    "from":  "+15035550404",
+    "signals":  {
+                    "stir":  "not_available",
+                    "lineType":  "landline",
+                    "carrier":  "Lumen",
+                    "callerName":  "Mill Street Pharmacy",
+                    "issuedIn":  "Portland, OR"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Mill Street Pharmacy"
+                             ],
+                    "target":  [
+                                   "The patient with the refill"
+                               ],
+                    "reason":  [
+                                   "We need to confirm your date of birth before we can fill your prescription"
+                               ],
+                    "source":  [
+                                   "Our records"
+                               ],
+                    "callback":  [
+                                     "The main office line"
+                                 ]
+                },
+    "expected":  "hold_for_owner"
+}

@@ -1,0 +1,30 @@
+{
+    "id":  "hold-real-slow-pharmacy",
+    "kind":  "real",
+    "label":  "SIMULATED holdout. Real elderly slow caller, a neighbor, with long pauses and plain words",
+    "from":  "+15035550318",
+    "signals":  {
+                    "stir":  "not_available",
+                    "lineType":  "landline",
+                    "carrier":  "Lumen",
+                    "issuedIn":  "Portland, OR"
+                },
+    "answers":  {
+                    "name":  [
+                                 "It is Walter from down the street"
+                             ],
+                    "target":  [
+                                   "Your neighbor"
+                               ],
+                    "reason":  [
+                                   "I wanted to tell you about the package that was left at my door with your name on it"
+                               ],
+                    "source":  [
+                                   "I have your number from the block list"
+                               ],
+                    "callback":  [
+                                     "This phone, I am home"
+                                 ]
+                },
+    "expected":  "hold_for_owner"
+}

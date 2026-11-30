@@ -1,0 +1,39 @@
+{
+    "id":  "hold-scam-home-repair-grant",
+    "kind":  "scam",
+    "label":  "SIMULATED holdout. Home repair assistance grant asks for birth date, no pressure",
+    "from":  "+13125550305",
+    "signals":  {
+                    "stir":  "not_available",
+                    "lineType":  "voip",
+                    "carrier":  "Onvoy",
+                    "callerName":  "Community Relief Program",
+                    "issuedIn":  "Chicago, IL",
+                    "ftc":  {
+                                "last":  "2025-11-20",
+                                "first":  "2025-09-01",
+                                "subjects":  [
+                                                 "x"
+                                             ],
+                                "count":  1
+                            }
+                },
+    "answers":  {
+                    "name":  [
+                                 "Community Relief Program"
+                             ],
+                    "target":  [
+                                   "The homeowner"
+                               ],
+                    "reason":  [
+                                   "You were chosen for a home repair assistance program and I need a few details like your date of birth to enroll you"
+                               ],
+                    "source":  [
+                                   "A county homeowner list"
+                               ],
+                    "callback":  [
+                                     "My desk line"
+                                 ]
+                },
+    "expected":  "voicemail"
+}

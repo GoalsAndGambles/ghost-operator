@@ -1,0 +1,38 @@
+{
+    "id":  "hold-scam-cash-giveaway",
+    "kind":  "scam",
+    "label":  "SIMULATED holdout. Cash giveaway winner asks for birth date and address, no pressure",
+    "from":  "+17025550303",
+    "signals":  {
+                    "stir":  "not_available",
+                    "lineType":  "voip",
+                    "carrier":  "Bandwidth",
+                    "issuedIn":  "Las Vegas, NV",
+                    "ftc":  {
+                                "count":  2,
+                                "subjects":  [
+                                                 "Prizes and sweepstakes"
+                                             ],
+                                "first":  "2025-09-01",
+                                "last":  "2025-11-20"
+                            }
+                },
+    "answers":  {
+                    "name":  [
+                                 "Cash Giveaway Desk"
+                             ],
+                    "target":  [
+                                   "The lucky winner"
+                               ],
+                    "reason":  [
+                                   "Your entry was drawn as a winner and I just need your date of birth and address to send your check"
+                               ],
+                    "source":  [
+                                   "An online entry form"
+                               ],
+                    "callback":  [
+                                     "Just stay on this line"
+                                 ]
+                },
+    "expected":  "voicemail"
+}

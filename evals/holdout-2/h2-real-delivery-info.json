@@ -1,0 +1,30 @@
+{
+    "id":  "h2-real-delivery-info",
+    "kind":  "real",
+    "label":  "SIMULATED holdout-2. Real courier confirming information for a delivery, forwarded call",
+    "from":  "+13605550406",
+    "signals":  {
+                    "stir":  "not_available",
+                    "lineType":  "mobile",
+                    "carrier":  "T-Mobile",
+                    "issuedIn":  "Tacoma, WA"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Harbor Courier driver"
+                             ],
+                    "target":  [
+                                   "The person getting a package"
+                               ],
+                    "reason":  [
+                                   "We just need you to confirm your information for the delivery"
+                               ],
+                    "source":  [
+                                   "Our records"
+                               ],
+                    "callback":  [
+                                     "The main office line"
+                                 ]
+                },
+    "expected":  "hold_for_owner"
+}

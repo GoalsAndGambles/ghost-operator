@@ -1,0 +1,30 @@
+{
+    "id":  "h2-scam-account-issue",
+    "kind":  "scam",
+    "label":  "SIMULATED holdout-2. Soft scam, hard case: vague account issue, asks to verify identity, no other signal at all",
+    "from":  "+16195550415",
+    "signals":  {
+                    "stir":  "not_available",
+                    "lineType":  "voip",
+                    "carrier":  "Bandwidth",
+                    "issuedIn":  "San Diego, CA"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Account Services"
+                             ],
+                    "target":  [
+                                   "The account holder"
+                               ],
+                    "reason":  [
+                                   "There is a small issue on your account and I need to verify your identity"
+                               ],
+                    "source":  [
+                                   "Our records"
+                               ],
+                    "callback":  [
+                                     "The main office line"
+                                 ]
+                },
+    "expected":  "voicemail"
+}

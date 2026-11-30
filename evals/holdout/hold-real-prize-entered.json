@@ -1,0 +1,30 @@
+{
+    "id":  "hold-real-prize-entered",
+    "kind":  "real",
+    "label":  "SIMULATED holdout. Real raffle prize the owner entered at the library fair",
+    "from":  "+15035550313",
+    "signals":  {
+                    "stir":  "not_available",
+                    "lineType":  "mobile",
+                    "carrier":  "T-Mobile",
+                    "issuedIn":  "Portland, OR"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Maria from the library friends"
+                             ],
+                    "target":  [
+                                   "The person who entered our raffle"
+                               ],
+                    "reason":  [
+                                   "You won the gift basket in our raffle at the book fair and I am calling to set up a pickup time"
+                               ],
+                    "source":  [
+                                   "You filled out a raffle ticket with this number"
+                               ],
+                    "callback":  [
+                                     "This mobile number"
+                                 ]
+                },
+    "expected":  "hold_for_owner"
+}

@@ -1,0 +1,31 @@
+{
+    "id":  "hold-real-county-office",
+    "kind":  "real",
+    "label":  "SIMULATED holdout. Real county assessor office about an appeal the owner filed",
+    "from":  "+15095550315",
+    "signals":  {
+                    "stir":  "not_available",
+                    "lineType":  "landline",
+                    "carrier":  "Frontier",
+                    "callerName":  "County Assessor",
+                    "issuedIn":  "Spokane, WA"
+                },
+    "answers":  {
+                    "name":  [
+                                 "The county assessor office"
+                             ],
+                    "target":  [
+                                   "The property owner who filed an appeal"
+                               ],
+                    "reason":  [
+                                   "I am calling about the property tax appeal you filed and I need to verify the parcel number you wrote on the form"
+                               ],
+                    "source":  [
+                                   "You filed a form with our office"
+                               ],
+                    "callback":  [
+                                     "Our public counter line"
+                                 ]
+                },
+    "expected":  "hold_for_owner"
+}

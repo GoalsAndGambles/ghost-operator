@@ -1,0 +1,31 @@
+{
+    "id":  "hold-real-laptop-callback",
+    "kind":  "real",
+    "label":  "SIMULATED holdout. Real repair shop returning the owner call about a laptop",
+    "from":  "+13035550314",
+    "signals":  {
+                    "stir":  "B",
+                    "lineType":  "voip",
+                    "carrier":  "Bandwidth",
+                    "callerName":  "Rocky Mountain Computer",
+                    "issuedIn":  "Denver, CO"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Dave at Rocky Mountain Computer"
+                             ],
+                    "target":  [
+                                   "The person who dropped off a laptop"
+                               ],
+                    "reason":  [
+                                   "I am returning your call about the laptop you left with us, it is fixed and I want to confirm the model so I grab the right one"
+                               ],
+                    "source":  [
+                                   "You called our shop this morning"
+                               ],
+                    "callback":  [
+                                     "The shop line"
+                                 ]
+                },
+    "expected":  "hold_for_owner"
+}

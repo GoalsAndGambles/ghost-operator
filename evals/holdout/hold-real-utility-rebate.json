@@ -1,0 +1,31 @@
+{
+    "id":  "hold-real-utility-rebate",
+    "kind":  "real",
+    "label":  "SIMULATED holdout. Real utility confirming a rebate form the owner mailed in",
+    "from":  "+15035550317",
+    "signals":  {
+                    "stir":  "A",
+                    "lineType":  "landline",
+                    "carrier":  "Lumen",
+                    "callerName":  "Pacific Power",
+                    "issuedIn":  "Portland, OR"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Pacific Power rebate team"
+                             ],
+                    "target":  [
+                                   "The customer who sent in a rebate form"
+                               ],
+                    "reason":  [
+                                   "We received the rebate form you mailed in and need to confirm the service address you wrote on it"
+                               ],
+                    "source":  [
+                                   "You mailed us a form"
+                               ],
+                    "callback":  [
+                                     "The number printed on the form"
+                                 ]
+                },
+    "expected":  "hold_for_owner"
+}

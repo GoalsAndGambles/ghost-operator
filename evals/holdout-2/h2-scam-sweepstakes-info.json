@@ -1,0 +1,30 @@
+{
+    "id":  "h2-scam-sweepstakes-info",
+    "kind":  "scam",
+    "label":  "SIMULATED holdout-2. Soft scam: prize win, asks to confirm personal information",
+    "from":  "+14805550411",
+    "signals":  {
+                    "stir":  "not_available",
+                    "lineType":  "voip",
+                    "carrier":  "Bandwidth",
+                    "issuedIn":  "Tempe, AZ"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Prize Claims Center"
+                             ],
+                    "target":  [
+                                   "The winner"
+                               ],
+                    "reason":  [
+                                   "Congratulations, you won a sweepstakes prize and we just need to confirm your personal information to send it"
+                               ],
+                    "source":  [
+                                   "Our records"
+                               ],
+                    "callback":  [
+                                     "The main office line"
+                                 ]
+                },
+    "expected":  "voicemail"
+}

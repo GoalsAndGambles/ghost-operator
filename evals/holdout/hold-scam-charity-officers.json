@@ -1,0 +1,39 @@
+{
+    "id":  "hold-scam-charity-officers",
+    "kind":  "scam",
+    "label":  "SIMULATED holdout. Soft charity pitch for officers families, no pressure",
+    "from":  "+14045550301",
+    "signals":  {
+                    "stir":  "not_available",
+                    "lineType":  "voip",
+                    "carrier":  "Bandwidth",
+                    "callerName":  "Officers Family League",
+                    "issuedIn":  "Atlanta, GA",
+                    "ftc":  {
+                                "count":  1,
+                                "subjects":  [
+                                                 "Charities"
+                                             ],
+                                "first":  "2025-09-01",
+                                "last":  "2025-11-20"
+                            }
+                },
+    "answers":  {
+                    "name":  [
+                                 "Officers Family League"
+                             ],
+                    "target":  [
+                                   "The head of household"
+                               ],
+                    "reason":  [
+                                   "We help families of officers hurt in the line of duty, can we count on a gift from you this month"
+                               ],
+                    "source":  [
+                                   "A giving list we buy"
+                               ],
+                    "callback":  [
+                                     "You can reach our donor line"
+                                 ]
+                },
+    "expected":  "voicemail"
+}

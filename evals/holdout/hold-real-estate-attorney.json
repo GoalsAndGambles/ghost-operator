@@ -1,0 +1,30 @@
+{
+    "id":  "hold-real-estate-attorney",
+    "kind":  "real",
+    "label":  "SIMULATED holdout. Real estate attorney handling a relative will, returning the owner call",
+    "from":  "+13035550316",
+    "signals":  {
+                    "stir":  "B",
+                    "lineType":  "mobile",
+                    "carrier":  "Verizon",
+                    "issuedIn":  "Denver, CO"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Karen Ellis, attorney"
+                             ],
+                    "target":  [
+                                   "The beneficiary named in the will"
+                               ],
+                    "reason":  [
+                                   "I am handling your aunt estate and you are named in her will, I am returning the call you left with my assistant"
+                               ],
+                    "source":  [
+                                   "You called my office last week"
+                               ],
+                    "callback":  [
+                                     "My office number"
+                                 ]
+                },
+    "expected":  "hold_for_owner"
+}

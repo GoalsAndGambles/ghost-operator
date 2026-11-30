@@ -1,0 +1,13 @@
+Claude Code probed the new soft-ask rule (detectSoftAsk plus its step in decide()) with realistic real-caller lines. It matches:
+- "Calling to confirm your date of birth for the lab order" (a real lab)
+- "This is your bank, we need to verify your identity about a card transaction" (a real fraud department call)
+- "We just need you to confirm your information for the delivery"
+Its only guard is "caller ID not A-rated". On forwarded calls StirVerstat may be missing (task 0 has not been run), which makes the rating "not available" for every forwarded caller, so the guard may never protect anyone. The holdout had no real caller like these, which is why the eval still shows 0 real callers sent to voicemail.
+
+Do:
+1. Add a second held-out set, evals/holdout-2, written before any rule change: at least 6 real callers that ask to confirm details for real reasons (lab confirming date of birth, clinic verifying identity before results, bank fraud department, pharmacy confirming date of birth, insurer verifying member details, delivery confirming information), each with caller ID "not available" as on a forwarded call; and at least 4 soft scams with new wording. Label them now. Print its five counts separately.
+2. Run the eval and show the current rule fails holdout-2 (real callers sent to voicemail above 0).
+3. Tighten the rule so a soft ask alone is never enough: it may send a call to voicemail only when the soft ask comes with at least one more independent risk signal that already exists in the engine (caller ID failed, FTC complaints, scam network flag, a known scam topic such as prize, grant, sweepstakes, unclaimed money, inheritance or refund, or a spoofing signal). Keep it explainable in one sentence. Without a second signal, the call is held for the owner as before, and the review card shows the soft ask as a warning reason.
+4. Keep the change only if all three sets show 0 real callers blocked, 0 sent to voicemail and 0 challenged. Report scams caught on all three sets before and after, and update evals/DECISIONS.md with the probe lines above and the numbers.
+
+Run npm run gate and npm run eval at the end and report both. No em dashes. Do not change labels.
