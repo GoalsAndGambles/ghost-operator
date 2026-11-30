@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -14,6 +14,8 @@ const T0 = Date.parse('2026-11-30T15:00:00Z');
 const bankResult = loadStallBank();
 const bank = bankResult.ok ? bankResult.bank : { lines: [] };
 const CLIP = bank.lines[0]?.clip ?? 'none';
+const SESSION = 'session-for-tests-0001';
+const CONFIRMED = { sessionId: SESSION, confirmedAt: T0 };
 const OTHER = bank.lines[1]?.clip ?? 'none';
 
 let running: StartedServer | undefined;
@@ -44,13 +46,17 @@ async function boot(opts: { store?: VoiceStore; ownerKey?: string | null; mimicO
 const auth = (key = KEY): Record<string, string> => ({ 'x-owner-key': key, 'content-type': 'audio/wav' });
 const put = (base: string, path: string, body: Uint8Array, key = KEY) => fetch(base + path, { method: 'POST', headers: auth(key), body: body as unknown as BodyInit });
 const consent = (base: string, body: Uint8Array = makeWav({ seconds: 3 }), name = 'Ada Lovelace') => put(base, '/api/owner/voice/consent?name=' + encodeURIComponent(name), body);
-const status = async (base: string) => (await (await fetch(base + '/api/owner/voice', { headers: auth() })).json()) as { consent: { name: string; recordedAt: number } | null; lines: { clip: string; recorded: boolean }[]; mimicMode: boolean };
+const sessionOf = async (base: string) => (await status(base)).consent?.sessionId ?? 'none';
+const clipPath = (id: string, session: string, confirmed = true) => '/api/owner/voice/clip/' + id + '?session=' + encodeURIComponent(session) + (confirmed ? '&confirmed=yes' : '');
+// Saves a clip the way the page does: in the current session, after the owner confirmed it.
+const clip = async (base: string, id: string, body: Uint8Array) => put(base, clipPath(id, await sessionOf(base)), body);
+const status = async (base: string) => (await (await fetch(base + '/api/owner/voice', { headers: auth() })).json()) as { consent: { name: string; recordedAt: number; sessionId: string } | null; lines: { clip: string; recorded: boolean }[]; mimicMode: boolean };
 
 describe('Your voice routes need the owner key (Requirement 12.1)', () => {
   it('refuse every route without the key, with a wrong key, and when the dashboard is off', async () => {
     const { base } = await boot();
     const wav = makeWav();
-    const calls: [string, string][] = [['GET', '/api/owner/voice'], ['POST', '/api/owner/voice/consent?name=Ada'], ['POST', '/api/owner/voice/clip/' + CLIP], ['POST', '/api/owner/voice/delete-all']];
+    const calls: [string, string][] = [['GET', '/api/owner/voice'], ['POST', '/api/owner/voice/consent?name=Ada'], ['POST', clipPath(CLIP, 'x')], ['POST', '/api/owner/voice/delete-all']];
     for (const [method, path] of calls) {
       const none = await fetch(base + path, { method, body: method === 'POST' ? (wav as unknown as BodyInit) : undefined });
       expect(none.status, path).toBe(401);
@@ -96,7 +102,7 @@ describe('consent (Requirement 12.1)', () => {
 
   it('a clip cannot be saved before consent', async () => {
     const { base, voiceStore } = await boot();
-    const r = await put(base, '/api/owner/voice/clip/' + CLIP, makeWav());
+    const r = await clip(base, CLIP, makeWav());
     expect(r.status).toBe(409);
     expect(voiceStore.hasClip(CLIP)).toBe(false);
   });
@@ -106,7 +112,7 @@ describe('clips (Requirement 12.3)', () => {
   it('saves a valid clip for a stall bank clip id and lists it as recorded', async () => {
     const { base } = await boot();
     await consent(base);
-    expect((await put(base, '/api/owner/voice/clip/' + CLIP, makeWav({ seconds: 2 }))).status).toBe(200);
+    expect((await clip(base, CLIP, makeWav({ seconds: 2 }))).status).toBe(200);
     const s = await status(base);
     expect(s.lines.find((l) => l.clip === CLIP)?.recorded).toBe(true);
     expect(s.lines.find((l) => l.clip === OTHER)?.recorded).toBe(false);
@@ -116,7 +122,7 @@ describe('clips (Requirement 12.3)', () => {
   it('refuses webm, junk, an oversize body, a wrong rate and a clip over 8 seconds, and stores nothing', async () => {
     const { base, voiceStore } = await boot();
     await consent(base);
-    const path = '/api/owner/voice/clip/' + CLIP;
+    const path = clipPath(CLIP, await sessionOf(base));
     expect((await put(base, path, fakeWebm())).status).toBe(400);
     expect((await put(base, path, new Uint8Array(3000).map((_, i) => i % 256))).status).toBe(400);
     expect((await put(base, path, makeWav({ rate: 44100 }))).status).toBe(400);
@@ -130,7 +136,7 @@ describe('clips (Requirement 12.3)', () => {
     const { base, voiceStore } = await boot();
     await consent(base);
     for (const id of ['nope', 'clip-unknown', '..%2F..%2Fconsent', '..', 'consent', CLIP + 'x', CLIP.toUpperCase()]) {
-      const r = await put(base, '/api/owner/voice/clip/' + id, makeWav());
+      const r = await clip(base, id, makeWav());
       expect([404, 400], id).toContain(r.status);
     }
     expect(voiceStore.clipIds()).toEqual([]);
@@ -141,7 +147,7 @@ describe('clips (Requirement 12.3)', () => {
     await consent(base);
     const form = new FormData();
     form.append('file', new Blob([makeWav() as unknown as BlobPart]), 'clip.wav');
-    const r = await fetch(base + '/api/owner/voice/clip/' + CLIP, { method: 'POST', headers: { 'x-owner-key': KEY }, body: form });
+    const r = await fetch(base + clipPath(CLIP, await sessionOf(base)), { method: 'POST', headers: { 'x-owner-key': KEY }, body: form });
     expect(r.status).toBe(400);
   });
 });
@@ -153,9 +159,9 @@ describe('delete-all (Requirement 12.4)', () => {
     const store = createFileVoiceStore(dir);
     const { base } = await boot({ store });
     await consent(base);
-    for (const l of bank.lines.slice(0, 4)) expect((await put(base, '/api/owner/voice/clip/' + l.clip, makeWav())).status).toBe(200);
+    for (const l of bank.lines.slice(0, 4)) expect((await clip(base, l.clip, makeWav())).status).toBe(200);
     expect(existsSync(join(dir, 'consent.wav'))).toBe(true);
-    expect(readdirSync(join(dir, 'clips')).length).toBe(4);
+    expect(readdirSync(join(dir, 'clips')).filter((f) => f.endsWith('.wav')).length).toBe(4);
 
     const r = await fetch(base + '/api/owner/voice/delete-all', { method: 'POST', headers: auth() });
     expect(r.status).toBe(200);
@@ -171,7 +177,7 @@ describe('delete-all (Requirement 12.4)', () => {
   it('turns mimic off at once: no clip link is made and an old link stops working', async () => {
     const { base, voiceStore, clock } = await boot();
     await consent(base);
-    await put(base, '/api/owner/voice/clip/' + CLIP, makeWav());
+    await clip(base, CLIP, makeWav());
     const link = signClipPath(SECRET, CLIP, clock.now);
     expect((await fetch(base + link)).status).toBe(200);
     const mimic = createMimicClipUrl({ on: true, store: voiceStore, secret: SECRET, publicBaseUrl: 'https://ghost.example.test', now: () => clock.now });
@@ -185,17 +191,17 @@ describe('delete-all (Requirement 12.4)', () => {
   it('clips recorded again after a delete need a new consent first', async () => {
     const { base } = await boot();
     await consent(base);
-    await put(base, '/api/owner/voice/clip/' + CLIP, makeWav());
+    await clip(base, CLIP, makeWav());
     await fetch(base + '/api/owner/voice/delete-all', { method: 'POST', headers: auth() });
-    expect((await put(base, '/api/owner/voice/clip/' + CLIP, makeWav())).status).toBe(409);
+    expect((await clip(base, CLIP, makeWav())).status).toBe(409);
   });
 
   it('a file store whose consent file is removed counts as no consent, even with clips left', async () => {
     tmp = mkdtempSync(join(tmpdir(), 'ghost-voice-'));
     const dir = join(tmp, 'voice');
     const store = createFileVoiceStore(dir);
-    store.saveConsent({ name: 'Ada', statement: 's', recordedAt: T0, seconds: 1 }, makeWav());
-    expect(store.saveClip(CLIP, makeWav())).toBe(true);
+    store.saveConsent({ name: 'Ada', statement: 's', recordedAt: T0, seconds: 1, sessionId: SESSION }, makeWav());
+    expect(store.saveClip(CLIP, makeWav(), CONFIRMED)).toBe('ok');
     rmSync(join(dir, 'consent.json'));
     expect(store.consent()).toBeUndefined();
     expect(store.hasClip(CLIP)).toBe(false);
@@ -208,7 +214,7 @@ describe('signed clip links (Requirement 12.2)', () => {
     const { base, clock } = await boot();
     await consent(base);
     const wav = makeWav({ seconds: 1.5 });
-    await put(base, '/api/owner/voice/clip/' + CLIP, wav);
+    await clip(base, CLIP, wav);
     const r = await fetch(base + signClipPath(SECRET, CLIP, clock.now));
     expect(r.status).toBe(200);
     expect(r.headers.get('content-type')).toBe('audio/wav');
@@ -222,7 +228,7 @@ describe('signed clip links (Requirement 12.2)', () => {
   it('expire', async () => {
     const { base, clock } = await boot();
     await consent(base);
-    await put(base, '/api/owner/voice/clip/' + CLIP, makeWav());
+    await clip(base, CLIP, makeWav());
     const link = signClipPath(SECRET, CLIP, clock.now);
     clock.now += CLIP_URL_TTL_MS - 1;
     expect((await fetch(base + link)).status).toBe(200);
@@ -233,8 +239,8 @@ describe('signed clip links (Requirement 12.2)', () => {
   it('fail when any part is changed, or signed with another secret, or for another clip', async () => {
     const { base, clock } = await boot();
     await consent(base);
-    await put(base, '/api/owner/voice/clip/' + CLIP, makeWav());
-    await put(base, '/api/owner/voice/clip/' + OTHER, makeWav());
+    await clip(base, CLIP, makeWav());
+    await clip(base, OTHER, makeWav());
     const good = signClipPath(SECRET, CLIP, clock.now);
     const u = new URL(base + good);
     const exp = Number(u.searchParams.get('exp'));
@@ -263,8 +269,8 @@ describe('signed clip links (Requirement 12.2)', () => {
 
   it('the same clip gets a different link each time it is asked for after the clock moves', () => {
     const store = createMemoryVoiceStore();
-    store.saveConsent({ name: 'Ada', statement: 's', recordedAt: T0, seconds: 1 }, makeWav());
-    store.saveClip(CLIP, makeWav());
+    store.saveConsent({ name: 'Ada', statement: 's', recordedAt: T0, seconds: 1, sessionId: SESSION }, makeWav());
+    store.saveClip(CLIP, makeWav(), CONFIRMED);
     const mimic = (now: number) => createMimicClipUrl({ on: true, store, secret: SECRET, publicBaseUrl: 'https://ghost.example.test/', now: () => now })(CLIP);
     const a = mimic(T0);
     const b = mimic(T0 + 1000);
@@ -279,13 +285,112 @@ describe('the mimic gate (Requirement 12.2 and 12.5)', () => {
     const make = (on: boolean, base: string | undefined) => createMimicClipUrl({ on, store, secret: SECRET, publicBaseUrl: base, now: () => T0 });
     const base = 'https://ghost.example.test';
     expect(make(true, base)(CLIP)).toBeUndefined();
-    store.saveConsent({ name: 'Ada', statement: 's', recordedAt: T0, seconds: 1 }, makeWav());
+    store.saveConsent({ name: 'Ada', statement: 's', recordedAt: T0, seconds: 1, sessionId: SESSION }, makeWav());
     expect(make(true, base)(CLIP)).toBeUndefined();
-    store.saveClip(CLIP, makeWav());
+    store.saveClip(CLIP, makeWav(), CONFIRMED);
     expect(make(false, base)(CLIP)).toBeUndefined();
     expect(make(true, undefined)(CLIP)).toBeUndefined();
     expect(make(true, '')(CLIP)).toBeUndefined();
     expect(make(true, base)(OTHER)).toBeUndefined();
     expect(make(true, base)(CLIP)).toBeDefined();
+  });
+});
+
+describe('voice session and confirmation (Requirement 12)', () => {
+  it('refuses a clip with a missing, wrong or old session id, and stores nothing', async () => {
+    const { base, voiceStore } = await boot();
+    await consent(base);
+    const real = await sessionOf(base);
+    expect(real).not.toBe('none');
+    for (const path of ['/api/owner/voice/clip/' + CLIP + '?confirmed=yes', clipPath(CLIP, ''), clipPath(CLIP, 'wrong-session'), clipPath(CLIP, real + 'x'), clipPath(CLIP, real.slice(1))]) {
+      expect((await put(base, path, makeWav())).status, path).toBe(409);
+    }
+    expect(voiceStore.clipIds()).toEqual([]);
+    await consent(base);
+    expect(await sessionOf(base)).not.toBe(real);
+    expect((await put(base, clipPath(CLIP, real), makeWav())).status).toBe(409);
+    expect(voiceStore.clipIds()).toEqual([]);
+  });
+
+  it('refuses a clip the owner did not confirm', async () => {
+    const { base, voiceStore } = await boot();
+    await consent(base);
+    const session = await sessionOf(base);
+    expect((await put(base, clipPath(CLIP, session, false), makeWav())).status).toBe(400);
+    expect((await put(base, clipPath(CLIP, session) .replace('yes', 'no'), makeWav())).status).toBe(400);
+    expect(voiceStore.clipIds()).toEqual([]);
+  });
+
+  it('stores the confirmation time with the clip, and the session id is new for every consent', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'ghost-voice-'));
+    const dir = join(tmp, 'voice');
+    const { base, clock } = await boot({ store: createFileVoiceStore(dir) });
+    await consent(base);
+    clock.now = T0 + 7000;
+    expect((await clip(base, CLIP, makeWav())).status).toBe(200);
+    const meta = JSON.parse(readFileSync(join(dir, 'clips', CLIP + '.json'), 'utf8')) as { sessionId: string; confirmedAt: number };
+    expect(meta.confirmedAt).toBe(T0 + 7000);
+    expect(meta.sessionId).toBe(await sessionOf(base));
+    const ids = new Set<string>();
+    for (let i = 0; i < 5; i++) {
+      await consent(base);
+      ids.add(await sessionOf(base));
+    }
+    expect(ids.size).toBe(5);
+  });
+
+  it('a new consent removes every clip of the old session, in memory and on disk', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'ghost-voice-'));
+    const dir = join(tmp, 'voice');
+    const store = createFileVoiceStore(dir);
+    const { base, clock } = await boot({ store });
+    await consent(base);
+    for (const l of bank.lines.slice(0, 3)) await clip(base, l.clip, makeWav());
+    const link = signClipPath(SECRET, CLIP, clock.now);
+    expect((await fetch(base + link)).status).toBe(200);
+    expect(store.clipIds().length).toBe(3);
+
+    expect((await consent(base, makeWav(), 'Grace Hopper')).status).toBe(200);
+    expect(store.clipIds()).toEqual([]);
+    expect(existsSync(join(dir, 'clips'))).toBe(false);
+    expect((await status(base)).lines.every((l) => !l.recorded)).toBe(true);
+    expect((await fetch(base + link)).status).toBe(404);
+  });
+
+  it('a clip in the right session that was never confirmed is not playable, and a clip file with no session record is not either', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'ghost-voice-'));
+    const dir = join(tmp, 'voice');
+    const store = createFileVoiceStore(dir);
+    store.saveConsent({ name: 'Ada', statement: 's', recordedAt: T0, seconds: 1, sessionId: SESSION }, makeWav());
+    expect(store.saveClip(CLIP, makeWav(), { sessionId: SESSION })).toBe('ok');
+    expect(store.hasClip(CLIP)).toBe(false);
+    expect(store.clip(CLIP)).toBeUndefined();
+    expect(store.clipIds()).toEqual([]);
+    writeFileSync(join(dir, 'clips', OTHER + '.wav'), makeWav());
+    expect(store.hasClip(OTHER)).toBe(false);
+    expect(store.saveClip(OTHER, makeWav(), { sessionId: 'another', confirmedAt: T0 })).toBe('wrong-session');
+    expect(store.saveClip(CLIP, makeWav(), CONFIRMED)).toBe('ok');
+    expect(store.hasClip(CLIP)).toBe(true);
+  });
+
+  it('a consent saved before sessions existed counts as no consent', () => {
+    tmp = mkdtempSync(join(tmpdir(), 'ghost-voice-'));
+    const dir = join(tmp, 'voice');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'consent.json'), JSON.stringify({ name: 'Ada', statement: 's', recordedAt: T0, seconds: 1 }));
+    writeFileSync(join(dir, 'consent.wav'), makeWav());
+    expect(createFileVoiceStore(dir).consent()).toBeUndefined();
+  });
+
+  it('the mimic gate gives no link for an unconfirmed or old-session clip, and a link for a confirmed one', () => {
+    const store = createMemoryVoiceStore();
+    const gate = createMimicClipUrl({ on: true, store, secret: SECRET, publicBaseUrl: 'https://ghost.example.test', now: () => T0 });
+    store.saveConsent({ name: 'Ada', statement: 's', recordedAt: T0, seconds: 1, sessionId: SESSION }, makeWav());
+    store.saveClip(CLIP, makeWav(), { sessionId: SESSION });
+    expect(gate(CLIP)).toBeUndefined();
+    store.saveClip(CLIP, makeWav(), CONFIRMED);
+    expect(gate(CLIP)).toMatch(/\/clips\/.+\.wav\?exp=\d+&sig=/);
+    store.saveConsent({ name: 'Ada', statement: 's', recordedAt: T0, seconds: 1, sessionId: 'newer' }, makeWav());
+    expect(gate(CLIP)).toBeUndefined();
   });
 });

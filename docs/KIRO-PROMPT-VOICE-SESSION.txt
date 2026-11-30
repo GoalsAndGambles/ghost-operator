@@ -1,0 +1,10 @@
+Strengthen the voice mimic consent (task 13 follow-up, Requirement 12). Today the server checks the owner key, that each file is a real non-silent WAV, and the clip id; it does not tie the clips to the consent recording, and the owner never has to listen back. Read src/server/owner-voice.ts, src/server/voice-store.ts, src/web/owner/voice*.ts, src/decoy/consent.ts and the voice tests.
+
+Do:
+1. Voice session: saving a consent starts a voice session with a random id stored with the consent. Every clip save must carry that session id; a clip from another or older session is refused. Recording a new consent deletes all clips from the old session.
+2. Listen and confirm: on the owner page a clip is saved only after the owner plays it back and taps "Yes, that is my voice". The server stores the confirmation time with the clip; a clip with no confirmation is never played on a call.
+3. A clip is played on a call only when MIMIC_MODE is on, the consent exists, the clip belongs to the consent's session and it was confirmed. Otherwise the plain voice, as today.
+4. Say plainly in README.md and on the Your voice tab: this checks consent and the owner's own confirmation; it is not speaker verification, and it does not prove who is speaking.
+5. Tests: a clip with a wrong or missing session id is refused; a new consent removes old clips; an unconfirmed clip never produces Play; a confirmed clip in the right session does; the e2e Your voice test confirms a clip before saving.
+
+Run npm run gate and npm run e2e at the end and report both; add one line to docs/KIRO-LOG.md. No em dashes. No third-party voice service.

@@ -14,7 +14,7 @@ export interface VoiceLineView {
 
 export interface VoiceView {
   readonly mimicMode: boolean;
-  readonly consent: { readonly name: string; readonly statement: string; readonly recordedAt: number } | null;
+  readonly consent: { readonly name: string; readonly statement: string; readonly recordedAt: number; readonly sessionId: string } | null;
   readonly lines: readonly VoiceLineView[];
   readonly limits: { readonly clipSeconds: number; readonly consentSeconds: number };
 }
@@ -24,6 +24,8 @@ export interface VoiceUi {
   readonly recording?: string;
   // Slots recorded in this tab but not saved yet.
   readonly pending: readonly string[];
+  // Pending slots the owner has played back. A clip can be confirmed only after that.
+  readonly listened: readonly string[];
   readonly name: string;
   readonly confirmDelete: boolean;
   readonly message: string;
@@ -44,11 +46,16 @@ function controls(slot: string, ui: VoiceUi, limit: number, saved: boolean): str
     return '<span role="status">Recording, up to ' + String(limit) + ' seconds.</span> <button type="button" class="small primary"' + attr('stop') + '>Stop</button>';
   }
   if (ui.pending.includes(slot)) {
-    return (
-      '<span>Recorded, not saved yet.</span> <button type="button" class="small"' + attr('listen') + '>Listen</button> ' +
-      '<button type="button" class="small primary"' + attr('save') + '>Save</button> ' +
-      '<button type="button" class="small"' + attr('discard') + '>Discard</button>'
-    );
+    const listen = '<button type="button" class="small"' + attr('listen') + '>Listen</button> ';
+    const discard = ' <button type="button" class="small"' + attr('discard') + '>Discard</button>';
+    if (slot === 'consent') {
+      return '<span>Recorded, not saved yet.</span> ' + listen + '<button type="button" class="small primary"' + attr('save') + '>Save</button>' + discard;
+    }
+    // A clip is saved only after the owner has played it back and confirmed it.
+    if (!ui.listened.includes(slot)) {
+      return '<span>Recorded, not saved yet. Listen to it first.</span> ' + listen + discard;
+    }
+    return '<span>Is this your voice?</span> ' + listen + '<button type="button" class="small primary"' + attr('confirm') + '>Yes, that is my voice</button>' + discard;
   }
   const busy = ui.recording !== undefined ? ' disabled' : '';
   return '<button type="button" class="small"' + attr('record') + busy + '>' + (saved ? 'Record again' : 'Record') + '</button>';
@@ -80,7 +87,7 @@ function clipsStep(view: VoiceView, ui: VoiceUi): string {
     .join('');
   const count = view.lines.filter((l) => l.recorded).length;
   return (
-    '<h3>Step 2. Your phrases</h3><p>Read each line aloud as written, using your own voice. ' + String(count) + ' of ' + String(view.lines.length) + ' recorded. ' +
+    '<h3>Step 2. Your phrases</h3><p>Read each line aloud as written, using your own voice. Each clip is saved only after you play it back and tap Yes, that is my voice. ' + String(count) + ' of ' + String(view.lines.length) + ' recorded. ' +
     'A line with no clip is spoken in the plain voice.</p><ul class="clip-list">' + rows + '</ul>'
   );
 }
@@ -102,6 +109,7 @@ export function renderVoice(view: VoiceView, ui: VoiceUi): string {
   return (
     '<h2>Your voice</h2>' +
     '<p>Optional. Only your own voice, only after you record your consent, only on scam calls the decoy takes. You record each phrase live here with the microphone. You can delete everything at any time.</p>' +
+    '<p class="note">This checks your consent and your own confirmation. It is not speaker verification, and it does not prove who is speaking.</p>' +
     mode + consentStep(view, ui) + clipsStep(view, ui) + deleteStep(view, ui) +
     '<p class="error" role="alert">' + escapeHtml(ui.error) + '</p><p class="note" role="status">' + escapeHtml(ui.message) + '</p>'
   );

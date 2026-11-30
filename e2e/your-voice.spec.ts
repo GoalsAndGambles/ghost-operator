@@ -47,7 +47,10 @@ test('Your voice: record consent and one clip with the microphone, then delete e
   await expect(row.getByText('Recording, up to 8 seconds.')).toBeVisible();
   await page.waitForTimeout(2200);
   await row.getByRole('button', { name: 'Stop' }).click();
-  await row.getByRole('button', { name: 'Save' }).click();
+  // Not saved until the owner plays it back and confirms.
+  await expect(row.getByRole('button', { name: 'Yes, that is my voice' })).toHaveCount(0);
+  await row.getByRole('button', { name: 'Listen' }).click();
+  await row.getByRole('button', { name: 'Yes, that is my voice' }).click();
   await expect(row).toContainText('Recorded.');
   await expect(row.getByRole('button', { name: 'Record again' })).toBeVisible();
   expect(existsSync(E2E_VOICE_DIR)).toBe(true);

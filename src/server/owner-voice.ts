@@ -3,17 +3,21 @@
 //
 //   GET  /api/owner/voice               status: consent, the lines and which clips are recorded
 //   POST /api/owner/voice/consent?name= the live-recorded consent, a raw WAV body
-//   POST /api/owner/voice/clip/<id>     one live-recorded clip, a raw WAV body
+//   POST /api/owner/voice/clip/<id>?session=<voice session id>&confirmed=yes
+//                                       one live-recorded clip, a raw WAV body. The session id comes from the status
+//                                       and must be the current consent's. confirmed=yes means the owner played the
+//                                       clip back and tapped "Yes, that is my voice"; without it the clip is refused.
 //   POST /api/owner/voice/delete-all    removes the consent and every clip at once
 //
 // There is no file upload form: the body is the WAV the page just encoded from
 // the microphone, and the server checks it byte by byte (src/decoy/wav.ts).
 
+import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { checkWav, CLIP_MAX_SECONDS, CONSENT_MAX_SECONDS, maxWavBytes, type WavKind } from '../decoy/wav.js';
 import { cleanOwnerName, consentStatement } from '../decoy/consent.js';
 import type { StallBank } from '../decoy/stall.js';
-import { readRawBody, sendJson } from './http-util.js';
+import { keyMatches, readRawBody, sendJson } from './http-util.js';
 import type { VoiceStore } from './voice-store.js';
 
 export interface VoiceRouteDeps {
@@ -36,7 +40,7 @@ export function voiceStatus(deps: VoiceRouteDeps) {
   return {
     ok: true,
     mimicMode: deps.mimicOn,
-    consent: consent === undefined ? null : { name: consent.name, statement: consent.statement, recordedAt: consent.recordedAt, seconds: consent.seconds },
+    consent: consent === undefined ? null : { name: consent.name, statement: consent.statement, recordedAt: consent.recordedAt, seconds: consent.seconds, sessionId: consent.sessionId },
     lines,
     limits: { clipSeconds: CLIP_MAX_SECONDS, consentSeconds: CONSENT_MAX_SECONDS },
   };
@@ -79,7 +83,7 @@ export async function handleVoice(deps: VoiceRouteDeps, req: IncomingMessage, re
     }
     const wav = await readWav(req, res, 'consent');
     if (wav === undefined) return true;
-    deps.voice.saveConsent({ name, statement: consentStatement(name), recordedAt: deps.now(), seconds: wav.seconds }, wav.bytes);
+    deps.voice.saveConsent({ name, statement: consentStatement(name), recordedAt: deps.now(), seconds: wav.seconds, sessionId: randomUUID() }, wav.bytes);
     sendJson(res, 200, voiceStatus(deps));
     return true;
   }
@@ -91,17 +95,27 @@ export async function handleVoice(deps: VoiceRouteDeps, req: IncomingMessage, re
       sendJson(res, 404, { ok: false, error: 'That is not one of the lines to record.' });
       return true;
     }
-    if (deps.voice.consent() === undefined) {
+    const consent = deps.voice.consent();
+    if (consent === undefined) {
       sendJson(res, 409, { ok: false, error: 'Record your consent first.' });
+      return true;
+    }
+    const params = new URL(req.url ?? '/', 'http://localhost').searchParams;
+    const session = params.get('session') ?? '';
+    if (session === '' || !keyMatches(session, consent.sessionId)) {
+      sendJson(res, 409, { ok: false, error: 'This clip is from another voice session. Reload the page, and record it again.' });
+      return true;
+    }
+    if (params.get('confirmed') !== 'yes') {
+      sendJson(res, 400, { ok: false, error: 'Play the clip back and confirm it is your voice before it is saved.' });
       return true;
     }
     const wav = await readWav(req, res, 'clip');
     if (wav === undefined) return true;
-    if (!deps.voice.saveClip(id, wav.bytes)) {
+    if (deps.voice.saveClip(id, wav.bytes, { sessionId: session, confirmedAt: deps.now() }) !== 'ok') {
       sendJson(res, 409, { ok: false, error: 'Record your consent first.' });
       return true;
-    }
-    sendJson(res, 200, voiceStatus(deps));
+    }    sendJson(res, 200, voiceStatus(deps));
     return true;
   }
 

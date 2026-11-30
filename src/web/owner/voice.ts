@@ -21,7 +21,7 @@ async function api(path: string, key: string, method: 'GET' | 'POST', body?: Uin
 
 export function mountVoice(host: HTMLElement, getKey: () => string): void {
   let view: VoiceView | undefined;
-  let ui: VoiceUi = { pending: [], name: '', confirmDelete: false, message: '', error: '' };
+  let ui: VoiceUi = { pending: [], listened: [], name: '', confirmDelete: false, message: '', error: '' };
   const recordings = new Map<string, Recording>();
   let active: ActiveRecorder | undefined;
 
@@ -56,7 +56,7 @@ export function mountVoice(host: HTMLElement, getKey: () => string): void {
       active = await startRecorder(secs, (rec) => {
         active = undefined;
         recordings.set(slot, rec);
-        ui = { ...ui, recording: undefined, pending: [...ui.pending.filter((s) => s !== slot), slot], message: 'Recorded. Listen, then Save.', error: '' };
+        ui = { ...ui, recording: undefined, pending: [...ui.pending.filter((s) => s !== slot), slot], listened: ui.listened.filter((s) => s !== slot), message: slot === 'consent' ? 'Recorded. Listen, then Save.' : 'Recorded. Listen, then confirm it is your voice.', error: '' };
         draw();
       });
       set({ recording: slot, error: '', message: '' });
@@ -68,13 +68,27 @@ export function mountVoice(host: HTMLElement, getKey: () => string): void {
   async function save(slot: string): Promise<void> {
     const rec = recordings.get(slot);
     if (rec === undefined || view === undefined) return;
+    if (slot !== 'consent' && !ui.listened.includes(slot)) return;
     const secs = slot === 'consent' ? view.limits.consentSeconds : view.limits.clipSeconds;
     const wav = encodeWav(rec.samples, rec.rate, secs);
-    const path = slot === 'consent' ? '/api/owner/voice/consent?name=' + encodeURIComponent(ui.name.trim()) : '/api/owner/voice/clip/' + encodeURIComponent(slot);
+    const session = view.consent?.sessionId;
+    if (slot !== 'consent' && session === undefined) {
+      set({ error: 'Save your consent first.', message: '' });
+      return;
+    }
+    const path =
+      slot === 'consent'
+        ? '/api/owner/voice/consent?name=' + encodeURIComponent(ui.name.trim())
+        : '/api/owner/voice/clip/' + encodeURIComponent(slot) + '?session=' + encodeURIComponent(session ?? '') + '&confirmed=yes';
     const ok = accept(await api(path, getKey(), 'POST', wav));
     if (ok) {
       recordings.delete(slot);
-      ui = { ...ui, pending: ui.pending.filter((s) => s !== slot), error: '', message: slot === 'consent' ? 'Consent saved.' : 'Clip saved.' };
+      ui = { ...ui, pending: ui.pending.filter((s) => s !== slot), listened: ui.listened.filter((s) => s !== slot), error: '', message: slot === 'consent' ? 'Consent saved.' : 'Clip saved.' };
+      if (slot === 'consent') {
+        // A new consent starts a new session and the server removed the old clips: drop clips recorded under the old one.
+        for (const s of ui.pending) recordings.delete(s);
+        ui = { ...ui, pending: [], listened: [] };
+      }
     }
     draw();
   }
@@ -83,7 +97,7 @@ export function mountVoice(host: HTMLElement, getKey: () => string): void {
     const ok = accept(await api('/api/owner/voice/delete-all', getKey(), 'POST'));
     if (ok) {
       recordings.clear();
-      ui = { ...ui, pending: [], name: '', confirmDelete: false, error: '', message: 'Your voice and consent are deleted. Mimic is off.' };
+      ui = { ...ui, pending: [], listened: [], name: '', confirmDelete: false, error: '', message: 'Your voice and consent are deleted. Mimic is off.' };
     }
     draw();
   }
@@ -105,9 +119,10 @@ export function mountVoice(host: HTMLElement, getKey: () => string): void {
         switch (b.dataset['voiceAct']) {
           case 'record': void record(slot); break;
           case 'stop': active?.stop(); break;
-          case 'listen': { const r = recordings.get(slot); if (r !== undefined) playRecording(r); break; }
+          case 'listen': { const r = recordings.get(slot); if (r !== undefined) { playRecording(r); if (slot !== 'consent' && !ui.listened.includes(slot)) set({ listened: [...ui.listened, slot] }); } break; }
+          case 'confirm':
           case 'save': void save(slot); break;
-          case 'discard': recordings.delete(slot); set({ pending: ui.pending.filter((s) => s !== slot), message: '' }); break;
+          case 'discard': recordings.delete(slot); set({ pending: ui.pending.filter((s) => s !== slot), listened: ui.listened.filter((s) => s !== slot), message: '' }); break;
           case 'delete-ask': set({ confirmDelete: true }); break;
           case 'delete-no': set({ confirmDelete: false }); break;
           case 'delete-yes': void deleteAll(); break;

@@ -22,8 +22,8 @@ const WAV = makeWav({ seconds: 1 });
 
 function voiceWith(opts: { consent: boolean; clips: readonly string[] }): VoiceStore {
   const store = createMemoryVoiceStore();
-  if (opts.consent) store.saveConsent({ name: 'Ada Lovelace', statement: 'consent', recordedAt: 1, seconds: 3 }, makeWav({ seconds: 3 }));
-  for (const c of opts.clips) store.saveClip(c, WAV);
+  if (opts.consent) store.saveConsent({ name: 'Ada Lovelace', statement: 'consent', recordedAt: 1, seconds: 3, sessionId: 'sess-1' }, makeWav({ seconds: 3 }));
+  for (const c of opts.clips) store.saveClip(c, WAV, { sessionId: 'sess-1', confirmedAt: 2 });
   return store;
 }
 const allClips = bank.lines.map((l) => l.clip);
@@ -103,6 +103,26 @@ describe('13.2 owner clips play in decoy mode only with consent (Requirements 12
     }
   });
 
+  it('an unconfirmed clip never produces a Play on a live decoy call, in any line', async () => {
+    const store = createMemoryVoiceStore();
+    store.saveConsent({ name: 'Ada Lovelace', statement: 'consent', recordedAt: 1, seconds: 3, sessionId: 'sess-1' }, makeWav({ seconds: 3 }));
+    for (const c of allClips) store.saveClip(c, WAV, { sessionId: 'sess-1' });
+    const { phone, run } = await decoyCall({ mimicOn: true, voiceStore: store });
+    for (const xml of [run.final, await phone.step('decoy-turn', { SpeechResult: 'hello?' }), await phone.step('decoy-turn', {}, { stop: 'time_limit' })]) {
+      expect(playUrls(xml)).toEqual([]);
+      expect(xml).not.toContain('/clips/');
+    }
+  });
+
+  it('a confirmed clip in the consent session plays, and after a new consent the old clips do not', async () => {
+    const store = voiceWith({ consent: true, clips: allClips });
+    const { phone, run } = await decoyCall({ mimicOn: true, voiceStore: store });
+    expect(playUrls(run.final)).toHaveLength(1);
+    store.saveConsent({ name: 'Ada Lovelace', statement: 'consent', recordedAt: 5, seconds: 3, sessionId: 'sess-2' }, makeWav({ seconds: 3 }));
+    const xml = await phone.step('decoy-turn', { SpeechResult: 'still there?' });
+    expect(playUrls(xml)).toEqual([]);
+    expect(spoken(xml).length).toBe(1);
+  });
   it('with no PUBLIC_BASE_URL a clip link cannot be made, so there is no Play', async () => {
     // The voice webhooks need the base URL, so this is covered by the gate function itself.
     const { createMimicClipUrl } = await import('../../src/server/clip-url.js');
