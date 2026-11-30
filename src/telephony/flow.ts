@@ -98,6 +98,9 @@ export interface FlowDeps {
   readonly sessions?: SessionStore;
   // The approved decoy lines. With none, decoy mode cannot start.
   readonly stallBank?: StallBank;
+  // Task 13: the signed link of the owner's clip for a line, or undefined. Asked only inside decoy mode.
+  // It already checks MIMIC_MODE, the consent record and that the clip exists.
+  readonly mimicClipUrl?: (clipId: string) => string | undefined;
   readonly random?: () => number;
   // Run n after ms, and return a function that cancels it. Tests pass a manual one.
   readonly schedule?: (ms: number, fn: () => void) => () => void;
@@ -658,6 +661,13 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     return decoyLineVerbs(s);
   }
 
+  // The owner's own clip when one may be played, the plain synthetic voice otherwise.
+  // Only the decoy calls this, so an owner clip is never played in any other path.
+  function speakLine(line: { readonly clip: string; readonly text: string }): string {
+    const clip = deps.mimicClipUrl?.(line.clip);
+    return clip === undefined ? tw.say(line.text) : tw.play(clip);
+  }
+
   function decoyLineVerbs(s: CallSession): string {
     const bank = deps.stallBank;
     const line = bank === undefined ? undefined : pickStallLine(bank, s.decoyLines, s.decoyTurns, rand, { ownerFacts: ownerFacts() });
@@ -668,7 +678,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     return (
       tw.gather(
         { input: 'speech', timeout: DECOY_LISTEN_SECONDS, speechTimeout: 'auto', action: url('decoy-turn', { callId: s.callId }) },
-        tw.say(line.text),
+        speakLine(line),
       ) + tw.redirect(url('decoy-turn', { callId: s.callId, silent: '1' }))
     );
   }
@@ -700,7 +710,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     s.cancelTimer = undefined;
     if (line !== undefined) s.transcript.push({ speaker: 'operator', text: line.text });
     saveDecoy(s, reason);
-    return (line === undefined ? '' : tw.say(line.text)) + tw.hangup();
+    return (line === undefined ? '' : speakLine(line)) + tw.hangup();
   }
 
   function decoyTurn(query: URLSearchParams, fields: Readonly<Record<string, string>>): string {

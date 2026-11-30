@@ -27,7 +27,7 @@ describe('render.yaml (deploy prep, nothing is deployed)', () => {
   });
 
   it('names the variables the live call path needs', () => {
-    for (const name of ['OWNER_PHONE_NUMBER', 'HOLD_KEYPRESS', 'DECOY_MODE', 'HOLD_MUSIC_URL', 'GHOST_OPERATOR_NUMBER', 'PUBLIC_BASE_URL', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN']) {
+    for (const name of ['OWNER_PHONE_NUMBER', 'HOLD_KEYPRESS', 'DECOY_MODE', 'HOLD_MUSIC_URL', 'MIMIC_MODE', 'VOICE_DATA_DIR', 'GHOST_OPERATOR_NUMBER', 'PUBLIC_BASE_URL', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN']) {
       expect(keys(), name).toContain(name);
     }
   });

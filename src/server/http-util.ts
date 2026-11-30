@@ -114,3 +114,34 @@ export function readFormBody(req: IncomingMessage): Promise<FormResult> {
     req.on('error', () => finish({ ok: false, status: 400, error: 'could not read body' }));
   });
 }
+export type RawBodyResult =
+  | { readonly ok: true; readonly bytes: Uint8Array }
+  | { readonly ok: false; readonly status: 400 | 413; readonly error: string };
+
+// Read a binary body up to maxBytes. A larger body is refused and the request is dropped.
+export function readRawBody(req: IncomingMessage, maxBytes: number): Promise<RawBodyResult> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let done = false;
+    const finish = (r: RawBodyResult): void => {
+      if (!done) {
+        done = true;
+        resolve(r);
+      }
+    };
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        // Answer first, so the sender sees the 413 and not a dropped connection.
+        // Keep discarding for a little, then hang up on a sender that does not stop.
+        finish({ ok: false, status: 413, error: 'That recording is too large.' });
+        if (size > maxBytes * 8) req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => finish({ ok: true, bytes: new Uint8Array(Buffer.concat(chunks)) }));
+    req.on('error', () => finish({ ok: false, status: 400, error: 'could not read body' }));
+  });
+}

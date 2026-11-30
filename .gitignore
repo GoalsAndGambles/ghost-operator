@@ -11,3 +11,6 @@ data/*.json
 # Playwright output
 test-results/
 playwright-report/
+
+# Owner voice consent and clips (task 13). Never commit.
+data/voice/

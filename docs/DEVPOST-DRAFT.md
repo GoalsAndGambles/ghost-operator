@@ -24,7 +24,7 @@ Status as of Nov 29: built and tested in simulation; no real call made yet. Mark
 - **Texts:** links are read as text and never opened. **[built]**
 - **Scam network:** installs share small signals through the Scam Exchange, which has an MCP server. **[built]**
 - **Scam Watch (Kiro Crew):** **[not built: planning docs only]**
-- **Your own voice for the decoy:** **[not built: task 13]**
+- **Your own voice for the decoy, opt-in:** after a spoken consent, you record short phrases live on the owner page and the decoy plays them; delete everything with one button. **[built: task 13; not yet tested on a real phone]**
 
 ## How we built it (the Kiro write-up so far)
 - **Spec-driven development.** One feature spec (`.kiro/specs/ghost-operator`) with EARS requirements ("WHEN ... THE SYSTEM SHALL ..."), a design and a task list. Kiro implemented tasks one at a time, each ending with `npm run gate` (typecheck, tests, build). The first spec draft was written outside Kiro (disclosed below) and then executed in Kiro.
@@ -44,7 +44,7 @@ Status as of Nov 29: built and tested in simulation; no real call made yet. Mark
 - Most scam calls now start inside the US on rented, cycled numbers, so a verified caller ID is not proof of safety (`docs/SCAM-TACTICS.md`).
 
 ## What's next
-A real-phone test on the AT&T line, voice mimic with recorded consent, and the Scam Watch Crew app.
+A real-phone test on the AT&T line and the Scam Watch Crew app.
 
 ## Built with
 Kiro (CLI, spec, steering), TypeScript, Node.js, Vite, Vitest, fast-check. Twilio Voice and Lookup, FTC Do Not Call API, Playwright, the MCP TypeScript SDK. Render (planned deploy).

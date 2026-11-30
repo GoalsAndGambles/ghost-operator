@@ -7,6 +7,8 @@
 //   3202  voice webhooks on with fixture values, so a signed test call can wait on hold (no Twilio, no phone)
 // Simulated data only. No real calls, texts, lookups, emails or pushes.
 
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
 
 export const BARE_PORT = 3201;
@@ -15,6 +17,8 @@ export const VOICE_PORT = 3202;
 export const E2E_TWILIO_TOKEN = 'e2e-twilio-token-fixture';
 export const E2E_OWNER_KEY = 'e2e-owner-key-fixture';
 export const E2E_GHOST_NUMBER = '+14045550199';
+// The Your voice test records into this folder, never into the repo.
+export const E2E_VOICE_DIR = join(tmpdir(), 'ghost-operator-e2e-voice');
 
 const serverCommand = 'node node_modules/tsx/dist/cli.mjs src/server/index.ts';
 
@@ -23,7 +27,7 @@ const BLANK: Record<string, string> = {
   OWNER_KEY: '', OWNER_LINK_SECRET: '', OWNER_DATA_FILE: '', GHOST_OPERATOR_NUMBER: '',
   TWILIO_ACCOUNT_SID: '', TWILIO_AUTH_TOKEN: '', FTC_API_KEY: '', SCAM_WATCH_FEED_URL: '',
   SCAM_WATCH_FEED_FILE: '', PUBLIC_BASE_URL: '', EXCHANGE_DATA_FILE: '', EXCHANGE_INSTALL_KEYS: '',
-  EXCHANGE_PUBLISH_KEY: '', SMS_REPLIES_ENABLED: 'false',
+  EXCHANGE_PUBLISH_KEY: '', SMS_REPLIES_ENABLED: 'false', VOICE_DATA_DIR: '', MIMIC_MODE: '',
 };
 
 export default defineConfig({
@@ -64,7 +68,7 @@ export default defineConfig({
     {
       command: serverCommand,
       url: `http://localhost:${CONFIGURED_PORT}/health`,
-      env: { ...BLANK, PORT: String(CONFIGURED_PORT), OWNER_KEY: E2E_OWNER_KEY, GHOST_OPERATOR_NUMBER: E2E_GHOST_NUMBER },
+      env: { ...BLANK, PORT: String(CONFIGURED_PORT), OWNER_KEY: E2E_OWNER_KEY, GHOST_OPERATOR_NUMBER: E2E_GHOST_NUMBER, VOICE_DATA_DIR: E2E_VOICE_DIR },
       reuseExistingServer: false,
       timeout: 60_000,
     },

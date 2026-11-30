@@ -15,6 +15,8 @@ import { handleDashboard } from './owner-dashboard.js';
 import type { LookupSet } from '../lookup/index.js';
 import type { Brand } from '../engine/sms-flags.js';
 import type { SmsReplyConfig } from '../owner/sms-reply.js';
+import type { StallBank } from '../decoy/stall.js';
+import type { VoiceStore } from './voice-store.js';
 
 export interface OwnerDeps {
   readonly store: OwnerStore;
@@ -31,6 +33,10 @@ export interface OwnerDeps {
   // The VAPID public key (not a secret). Set when push alerts are on (task 6.5).
   readonly vapidPublicKey?: string;
   readonly brands?: readonly Brand[];
+  // Your voice (task 13): the consent and clip store, the stall bank that names the clips, and MIMIC_MODE.
+  readonly voice?: VoiceStore;
+  readonly stallBank?: StallBank;
+  readonly mimicOn?: boolean;
   // Called after the owner's decision is saved, so the live call can act on it (task 5.4).
   // It is not awaited: the owner's page answers at once.
   readonly onDecision?: (callId: string, action: OwnerAction) => Promise<void>;

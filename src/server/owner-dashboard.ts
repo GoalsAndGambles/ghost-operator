@@ -25,6 +25,7 @@ import type { TextLookup } from '../owner/texts.js';
 import { NO_REPLIES, SMS_PENDING_NOTICE, repliesPending } from '../owner/sms-reply.js';
 import type { SmsReplyConfig } from '../owner/sms-reply.js';
 import { clientKey, keyMatches, readJsonBody, sendJson } from './http-util.js';
+import { handleVoice } from './owner-voice.js';
 
 export const MAX_TEXTS_SHOWN = 50;
 // A call still undecided after this long is left over from a restart, not a caller waiting.
@@ -85,6 +86,8 @@ export async function handleDashboard(
   }
   const now = deps.now();
   const state = deps.store.get();
+
+  if (deps.voice !== undefined && (await handleVoice({ voice: deps.voice, stallBank: deps.stallBank, mimicOn: deps.mimicOn === true, now: deps.now }, req, res, path))) return true;
 
   if (req.method === 'GET' && path === '/api/owner/state') {
     sendJson(res, 200, { ok: true, ...dashboardView(state, now, deps.smsConfig) });

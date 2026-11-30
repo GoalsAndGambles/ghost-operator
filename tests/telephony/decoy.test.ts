@@ -198,7 +198,7 @@ describe('12.2 what the decoy says (Requirement 13.4 and 13.5)', () => {
     );
   });
 
-  it('plays a plain synthetic voice (Say), never an owner clip, since mimic mode is not built', async () => {
+  it('plays a plain synthetic voice (Say), never an owner clip, with mimic mode off (the default)', async () => {
     const { phone, run } = await engaged();
     expect(find(run.final, 'Play')).toHaveLength(0);
     expect(find(await phone.step('decoy-turn', { SpeechResult: 'hello?' }), 'Play')).toHaveLength(0);

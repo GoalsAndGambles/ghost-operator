@@ -92,10 +92,10 @@ Draft written outside Kiro on Nov 22, 2026. After approving requirements and des
   - [x] 12.2 Stall bank, decoy loop over speech gathers, 10 minute and daily caps, recording
     - _Requirements: 13.4, 13.6, 13.7_
 
-- [ ] 13. Mimic the owner's voice (opt-in)
-  - [ ] 13.1 Consent recording, live clip recording, delete-all
+- [x] 13. Mimic the owner's voice (opt-in)
+  - [x] 13.1 Consent recording, live clip recording, delete-all
     - _Requirements: 12.1, 12.3, 12.4_
-  - [ ] 13.2 Play owner clips in decoy mode only with consent; plain voice otherwise
+  - [x] 13.2 Play owner clips in decoy mode only with consent; plain voice otherwise
     - _Requirements: 12.2, 12.5_
 
 - [x] 14. Scam network core (pure)

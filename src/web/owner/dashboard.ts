@@ -6,10 +6,11 @@ import { renderReportPanel, wireReportPanel } from './render-report.js';
 import type { ReportDraft, ReportKind } from '../../report/draft.js';
 import { renderCallbacks, renderCodes, renderLists, renderLog, renderPasteResult, renderTexts, type DashboardData } from './render-dashboard.js';
 import type { PasteReview } from '../../owner/texts.js';
+import { mountVoice } from './voice.js';
 import { renderEvidence, renderHotspots, renderRecent, type EvidenceView, type HotspotsView, type RecentView } from './render-network.js';
 
 const KEY_NAME = 'ghost-owner-key';
-type Tab = 'log' | 'texts' | 'lists' | 'callbacks' | 'codes' | 'network';
+type Tab = 'log' | 'texts' | 'lists' | 'callbacks' | 'codes' | 'network' | 'voice';
 const TABS: readonly { id: Tab; label: string }[] = [
   { id: 'log', label: 'Decision log' },
   { id: 'texts', label: 'Texts' },
@@ -17,6 +18,7 @@ const TABS: readonly { id: Tab; label: string }[] = [
   { id: 'callbacks', label: 'Callbacks' },
   { id: 'codes', label: 'Access codes' },
   { id: 'network', label: 'Scam network' },
+  { id: 'voice', label: 'Your voice' },
 ];
 
 interface Api {
@@ -142,7 +144,7 @@ export function mountDashboard(host: HTMLElement): void {
     if (data === undefined) return;
     const d = data;
     const body =
-      tab === 'log' ? renderLog(d.log) : tab === 'texts' ? renderTexts(d) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : tab === 'network' ? renderNetwork() : renderCodes(d);
+      tab === 'log' ? renderLog(d.log) : tab === 'texts' ? renderTexts(d) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : tab === 'network' ? renderNetwork() : tab === 'voice' ? '<div id="voice-host"></div>' : renderCodes(d);
     host.innerHTML =
       '<nav aria-label="Dashboard"><ul class="tabs">' +
       TABS.map((t) => '<li><button type="button" data-tab="' + t.id + '"' + (t.id === tab ? ' aria-current="true"' : '') + '>' + t.label + '</button></li>').join('') +
@@ -154,6 +156,8 @@ export function mountDashboard(host: HTMLElement): void {
         draw();
       }),
     );
+    const voiceHost = host.querySelector<HTMLElement>('#voice-host');
+    if (voiceHost) mountVoice(voiceHost, key);
     host.querySelectorAll<HTMLButtonElement>('[data-open-card]').forEach((b) =>
       b.addEventListener('click', () => {
         void call('/api/owner/card?id=' + encodeURIComponent(b.dataset['openCard'] ?? ''), key()).then((r) => {

@@ -21,7 +21,7 @@ import type { Alerter } from "../owner/alerts.js";
 import { createCapTracker, limitsFromEnv, type CapTracker } from "./caps.js";
 import { createVoiceRoutes } from "./voice-route.js";
 import { createCallFlow } from "../telephony/flow.js";
-import { telephonyConfigFromEnv, type TelephonyConfig } from "../telephony/config.js";
+import { mimicOnFromEnv, telephonyConfigFromEnv, type TelephonyConfig } from "../telephony/config.js";
 import type { SpoofConfig } from "../telephony/lookups.js";
 import { createTwilioRest, type TwilioRest } from "../telephony/rest.js";
 import { loadCarrierTags, loadNanpaTable, loadSpoofWatchList } from "../lookup/spoof-config.js";
@@ -30,6 +30,8 @@ import { loadStallBank } from "../decoy/stall-load.js";
 import type { StallBank } from "../decoy/stall.js";
 import type { NetworkSource } from "../lookup/network.js";
 import { buildAlerterFromEnv } from "./alert-providers.js";
+import { createMemoryVoiceStore, createFileVoiceStore, type VoiceStore } from "./voice-store.js";
+import { createClipRoute, createMimicClipUrl, CLIP_PREFIX } from "./clip-url.js";
 import { createExchange, createExchangeStore, parseInstallKeys, seedSimulated, type Exchange, type ExchangeStore } from "./exchange.js";
 
 export interface HealthResponse {
@@ -120,6 +122,10 @@ export interface AppOptions {
   readonly schedule?: (ms: number, fn: () => void) => () => void;
   // The approved decoy lines (config/stall-bank.json). With none, decoy mode cannot start.
   readonly stallBank?: StallBank;
+  // The owner's consent and voice clips (task 13). With none, an in-memory store is used.
+  readonly voiceStore?: VoiceStore;
+  // MIMIC_MODE=on. Off by default. Clips play only with this on, a consent record and the clip for the line.
+  readonly mimicOn?: boolean;
   // Extra route handlers (the judge simulator registers here). Return true when handled.
   readonly extraRoutes?: readonly ((req: IncomingMessage, res: ServerResponse, path: string) => Promise<boolean>)[];
 }
@@ -156,6 +162,10 @@ export function createRequestHandler(options: AppOptions = {}) {
     ownerNumber: options.telephony?.ownerNumber,
     holdMusicUrl: options.telephony?.holdMusicUrl,
   };
+  const voiceStore = options.voiceStore ?? createMemoryVoiceStore();
+  const mimicClipUrl = createMimicClipUrl({ on: options.mimicOn === true, store: voiceStore, secret: linkSecret, publicBaseUrl: options.publicBaseUrl, now });
+  const clipRoute = createClipRoute({ store: voiceStore, secret: linkSecret, now });
+  const clipLimiter = createRateLimiter(600, 60_000);
   const callFlow = createCallFlow({
     config: telephony,
     store: ownerStore,
@@ -170,6 +180,7 @@ export function createRequestHandler(options: AppOptions = {}) {
     spoof: options.spoof,
     schedule: options.schedule,
     stallBank: options.stallBank,
+    mimicClipUrl,
     rest: options.rest,
     alerter: options.alerter,
   });
@@ -186,6 +197,9 @@ export function createRequestHandler(options: AppOptions = {}) {
     smsConfig: options.smsConfig ?? NO_REPLIES,
     badDomains: options.badDomains,
     vapidPublicKey: options.vapidPublicKey,
+    voice: voiceStore,
+    stallBank: options.stallBank,
+    mimicOn: options.mimicOn === true,
   };
   const staticDir = options.staticDir ?? DEFAULT_STATIC_DIR;
   // The judge simulator is always on and needs no environment variable.
@@ -220,6 +234,14 @@ export function createRequestHandler(options: AppOptions = {}) {
       if (path.startsWith("/exchange/")) {
         if (await exchange.handle(req, res, path)) return;
         sendJson(res, 404, { ok: false, error: "not found" });
+        return;
+      }
+      if (path.startsWith(CLIP_PREFIX)) {
+        if (!clipLimiter.take("clip:" + (req.socket.remoteAddress ?? "unknown"), now())) {
+          sendJson(res, 429, { ok: false, error: "too many requests" });
+          return;
+        }
+        clipRoute(req, res, path);
         return;
       }
       if (path.startsWith("/voice/")) {
@@ -336,6 +358,9 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     rest,
     // A stall bank that fails the checker leaves decoy mode off, and calls are screened as usual.
     stallBank: stallBankResult.ok ? stallBankResult.bank : undefined,
+    // Clips and consent are plain files here. On a host with no persistent disk they are lost on restart.
+    voiceStore: createFileVoiceStore(envValue(env, "VOICE_DATA_DIR") ?? "data/voice"),
+    mimicOn: mimicOnFromEnv(env["MIMIC_MODE"]),
     telephony: {
       holdKeypress: telephony.holdKeypress,
       decoyOn: telephony.decoyOn,

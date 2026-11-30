@@ -13,7 +13,8 @@
 #
 # The free plan has no persistent disk, so data lives in memory and resets on
 # restart, and so do live call sessions. The file path variables (OWNER_DATA_FILE, EXCHANGE_DATA_FILE and the
-# other *_FILE variables) are left out on purpose.
+# other *_FILE variables) are left out on purpose. VOICE_DATA_DIR is named but needs no value:
+# the owner's recorded voice clips and consent are lost on restart on this plan.
 services:
   - type: web
     name: ghost-operator
@@ -41,6 +42,10 @@ services:
       - key: DECOY_MODE
         sync: false
       - key: HOLD_MUSIC_URL
+        sync: false
+      - key: MIMIC_MODE
+        sync: false
+      - key: VOICE_DATA_DIR
         sync: false
       - key: PUBLIC_BASE_URL
         sync: false
