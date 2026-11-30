@@ -90,6 +90,17 @@ export function serveStatic(staticDir: string, urlPath: string, res: ServerRespo
   return true;
 }
 
+// A browser that asks for a page (Accept: text/html) gets the friendly 404 page.
+// Everything else, such as a script or an API client, keeps the JSON 404.
+export function serveNotFoundPage(staticDir: string, accept: string | undefined, res: ServerResponse): boolean {
+  if (accept === undefined || !accept.includes("text/html")) return false;
+  const file = join(resolve(staticDir), "404.html");
+  if (!existsSync(file)) return false;
+  res.writeHead(404, { "content-type": CONTENT_TYPES[".html"] as string, ...SECURITY_HEADERS });
+  res.end(readFileSync(file));
+  return true;
+}
+
 export interface AppOptions {
   readonly store?: OwnerStore;
   readonly linkSecret?: string;
@@ -267,6 +278,7 @@ export function createRequestHandler(options: AppOptions = {}) {
         return;
       }
       if (req.method === "GET" && serveStatic(staticDir, path, res)) return;
+      if (req.method === "GET" && serveNotFoundPage(staticDir, req.headers.accept, res)) return;
       res.writeHead(404, { "content-type": "application/json" });
       res.end(JSON.stringify({ ok: false, error: "not found" }));
     } catch {

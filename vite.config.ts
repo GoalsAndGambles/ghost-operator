@@ -12,6 +12,7 @@ export default defineConfig({
         owner: resolve(__dirname, "owner.html"),
         simulator: resolve(__dirname, "simulator.html"),
         setup: resolve(__dirname, "setup.html"),
+        notfound: resolve(__dirname, "404.html"),
       },
     },
   },
@@ -20,3 +21,4 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
   },
 });
+

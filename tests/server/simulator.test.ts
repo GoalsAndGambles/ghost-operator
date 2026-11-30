@@ -9,7 +9,7 @@ import { startServer, type StartedServer } from '../../src/server/index.js';
 import { createOwnerStore } from '../../src/server/store.js';
 import { addCall, emptyOwnerState } from '../../src/owner/state.js';
 import { buildReviewCard } from '../../src/owner/card.js';
-import { renderDecision, renderStep, renderTextResult } from '../../src/web/simulator/render.js';
+import { renderVerdict, renderStep, renderTextResult } from '../../src/web/simulator/render.js';
 import { NOW, makeCall } from '../helpers/owner-fixtures.js';
 
 const scenario = (id: string): SimCallInput => {
@@ -250,7 +250,7 @@ describe('simulator HTML', () => {
   it('escapes transcript lines, reasons and text results', () => {
     const r = run('hard-scam');
     expect(renderStep({ who: 'caller', text: '<img src=x onerror=1>' })).not.toContain('<img');
-    expect(renderDecision(r)).toContain('Engine decision: Block');
+    expect(renderVerdict(r)).toContain('Engine decision: Block');
     const t = runSimText('<script>alert(1)</script> visit evil.xyz now');
     if (!t.ok) throw new Error('setup');
     const html = renderTextResult(t.value);

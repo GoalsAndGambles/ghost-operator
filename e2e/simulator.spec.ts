@@ -22,6 +22,12 @@ async function play(page: Page, title: string): Promise<void> {
   await page.getByRole('button', { name: title, exact: true }).click();
 }
 
+async function openOwnCaller(page: Page): Promise<void> {
+  await expect(page.locator('#own-caller')).toBeHidden();
+  await page.getByRole('button', { name: 'Make your own caller' }).click();
+  await expect(page.locator('#own-caller')).toBeVisible();
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto(`${BASE}/simulator.html`);
   await expect(page.getByRole('button', { name: 'Caller with a valid access code' })).toBeVisible();
@@ -104,6 +110,7 @@ test('a lookalike delivery text: flags the lookalike domain and opens nothing', 
 });
 
 test('a typed text is reviewed too', async ({ page }) => {
+  await openOwnCaller(page);
   await page.locator('#f-text').fill('Hi, it is Sam from the dentist. See you Tuesday at 3.');
   await page.getByRole('button', { name: 'Review the text' }).click();
   await expect(page.locator('#output [aria-label="Text review"]')).toBeVisible();
@@ -112,6 +119,7 @@ test('a typed text is reviewed too', async ({ page }) => {
 });
 
 test('a typed caller with lookups off falls back to the rules and says what is missing', async ({ page }) => {
+  await openOwnCaller(page);
   await page.locator('#f-number').fill('+14045550177');
   await page.locator('#f-lookups').uncheck();
   await page.locator('#a-reason').fill('I am calling about your appointment next week');
@@ -121,6 +129,7 @@ test('a typed caller with lookups off falls back to the rules and says what is m
 });
 
 test('an empty text shows a clear error, not a crash', async ({ page }) => {
+  await openOwnCaller(page);
   await page.getByRole('button', { name: 'Review the text' }).click();
   await expect(page.locator('#output .error, #output [role="alert"]')).toBeVisible();
 });

@@ -33,3 +33,15 @@ export function masthead(subtitle: string): string {
     '<div><h1>Ghost Operator</h1><p>' + subtitle + '</p></div></header>'
   );
 }
+
+// The ghost with a line to say. The art is decorative (the words carry the meaning).
+// The line is plain text from this code, never from a caller. Escape anything dynamic first.
+export function ghostGuide(line: string): string {
+  const small = operatorSvg.replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true" focusable="false"').replace('class="operator"', 'class="operator ghost-float"');
+  return '<div class="guide">' + small + '<p class="guide-line"><span class="visually-hidden">The ghost operator says: </span>' + line + '</p></div>';
+}
+
+// A lamp with a text label beside it, so the state is never shown by color alone.
+export function lampLabel(stateClass: string, label: string): string {
+  return '<span class="lamp ' + stateClass + '" aria-hidden="true"></span><span class="lamp-text">' + label + '</span>';
+}

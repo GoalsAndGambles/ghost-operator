@@ -2,6 +2,9 @@
 
 import { escapeHtml } from '../owner/render.js';
 import type { SimCallResult, SimStep, SimTextResult } from '../../server/simulator.js';
+import { ghostGuide, lampLabel } from '../shared/art.js';
+import { parseStallBank, pickStallLine, type StallLine } from '../../decoy/stall.js';
+import stallBankJson from '../../../config/stall-bank.json';
 
 export function renderStep(step: SimStep): string {
   const cls = step.who === 'operator' ? 'operator-line' : step.who === 'caller' ? 'caller-line' : 'system-line';
@@ -21,12 +24,45 @@ const ACTION_WORDS: Readonly<Record<string, string>> = {
   hold_for_owner: 'Hold for the owner',
 };
 
-export function renderDecision(result: SimCallResult): string {
+// The one word the judge reads first, and the lamp that goes with it.
+interface Verdict {
+  readonly word: string;
+  readonly css: string;
+  readonly lamp: string;
+  readonly lampText: string;
+}
+
+export function verdictFor(result: SimCallResult): Verdict {
+  const a = result.decision.action;
+  if (a === 'connect') return { word: 'Connected', css: 'verdict-connect', lamp: 'lamp-steady', lampText: 'Lamp lit: plugged in' };
+  if (a === 'hold_for_owner') return { word: 'Held for you', css: 'verdict-hold', lamp: 'lamp-blink-slow', lampText: 'Lamp blinking: waiting on hold' };
+  if (a === 'voicemail') return { word: 'Voicemail', css: 'verdict-voicemail', lamp: 'lamp-dark', lampText: 'Lamp dark: taking a message' };
+  if (a === 'callback') return { word: 'Callback', css: 'verdict-voicemail', lamp: 'lamp-steady', lampText: 'Lamp lit: callback requested' };
+  if (result.signals.stir === 'failed') return { word: 'Blocked', css: 'verdict-block', lamp: 'lamp-cracked', lampText: 'Lamp cracked: caller ID failed verification' };
+  return { word: 'Blocked', css: 'verdict-block', lamp: 'lamp-dark', lampText: 'Lamp dark: cord pulled' };
+}
+
+// What the ghost operator says about the result. Kind to callers, never about victims.
+export function guideLine(result: SimCallResult): string {
+  const a = result.decision.action;
+  if (a === 'block') return 'This one won&rsquo;t be bothering you again.';
+  if (a === 'connect') return 'A friend at the door. Plugging them in.';
+  if (a === 'voicemail') return 'I took a message, politely. Nobody had to hang up.';
+  if (a === 'callback') return 'I wrote down their number. Ring back when it suits you.';
+  if (result.decision.risk === 'low') return 'Someone real is waiting. Your move.';
+  return 'I cannot tell yet, so I kept them on the line. Your move.';
+}
+
+export function renderVerdict(result: SimCallResult): string {
   const d = result.decision;
+  const v = verdictFor(result);
   return (
-    '<section class="panel" aria-label="Engine decision"><h2>Engine decision: ' +
-    escapeHtml(ACTION_WORDS[d.action] ?? d.action) + ' (risk ' + escapeHtml(d.risk) + ')</h2>' +
-    '<p>' + escapeHtml(result.summary) + '</p><h3>Reasons</h3><ul>' +
+    '<section class="panel verdict ' + v.css + '" aria-label="Verdict">' +
+    '<div class="verdict-head">' + lampLabel(v.lamp, escapeHtml(v.lampText)) + '</div>' +
+    '<p class="verdict-word" id="verdict-word">' + escapeHtml(v.word) + '</p>' +
+    ghostGuide(guideLine(result)) +
+    '<h2 class="verdict-sub">Engine decision: ' + escapeHtml(ACTION_WORDS[d.action] ?? d.action) + ' (risk ' + escapeHtml(d.risk) + ')</h2>' +
+    '<p>' + escapeHtml(result.summary) + '</p><h3>Why</h3><ul class="reasons">' +
     d.reasons.map((r) => '<li>' + escapeHtml(r) + '</li>').join('') + '</ul>' +
     (result.missing.length > 0
       ? '<p class="note">Missing signals: ' + escapeHtml(result.missing.join(', ')) + '. The rules ran on what was left.</p>'
@@ -37,11 +73,18 @@ export function renderDecision(result: SimCallResult): string {
   );
 }
 
+// The ghost is thinking while the transcript plays.
+export function renderScreening(): string {
+  return '<section class="panel verdict" aria-label="Screening">' +
+    '<div class="verdict-head">' + lampLabel('lamp-blink-fast', 'Lamp blinking: screening the call') + '</div>' +
+    ghostGuide('Number, please? One moment while I listen.') + '</section>';
+}
 export function renderTextResult(result: SimTextResult): string {
   const r = result.review;
   return (
     '<section class="panel" aria-label="Text review"><h2>' + escapeHtml(result.verdict) + '</h2>' +
     '<p class="banner-sim"><strong>Simulated.</strong> Nothing was sent, opened or fetched.</p>' +
+    ghostGuide('I only read it. I opened nothing, so no link knows you are home.') +
     (r.flags.length > 0
       ? '<h3>Red flags</h3><ul>' + r.flags.map((f) => '<li>' + escapeHtml(f.text) + '</li>').join('') + '</ul>'
       : '<p>No red flags matched.</p>') +
@@ -52,11 +95,34 @@ export function renderTextResult(result: SimTextResult): string {
   );
 }
 
+// Three stall lines from the approved bank, picked by the real picker (which runs
+// the decoy line checker on each line). Fixed random value so the preview is stable.
+export function decoyPreviewLines(): readonly string[] {
+  const loaded = parseStallBank(stallBankJson as unknown);
+  if (!loaded.ok) return [];
+  const used: string[] = [];
+  const out: string[] = [];
+  for (let turn = 0; turn < 3; turn++) {
+    const line: StallLine | undefined = pickStallLine(loaded.bank, used, turn, () => 0.4);
+    if (line === undefined) continue;
+    used.push(line.id);
+    out.push(line.text);
+  }
+  return out;
+}
+
 export function renderDecoyNote(result: SimCallResult): string {
   const d = result.decoy;
+  const lines = d.wouldEngage ? decoyPreviewLines() : [];
   return (
     '<section class="panel" aria-label="Decoy mode"><h2>Decoy mode: ' + (d.wouldEngage ? 'would engage' : 'would not engage') + '</h2>' +
     '<p class="banner-sim"><strong>Simulated.</strong> No call is placed and nothing is played.</p>' +
-    '<p>' + escapeHtml(d.note) + '</p></section>'
+    '<p>' + escapeHtml(d.note) + '</p>' +
+    (lines.length > 0
+      ? '<h3>What the operator would say to the scammer</h3><ol class="stall-preview">' +
+        lines.map((l) => '<li><span class="who">Decoy:</span>' + escapeHtml(l) + '</li>').join('') +
+        '</ol><p class="note">Lines come from the approved stall bank. The decoy never agrees, pays or shares a detail.</p>'
+      : '') +
+    '</section>'
   );
 }

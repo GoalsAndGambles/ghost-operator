@@ -1,16 +1,30 @@
-// Landing page. Links to the judge simulator and the owner desk.
+// Landing page: one screen that says what the product does and starts a hard
+// scam call in the simulator with one tap. Presentation only.
 import './shared/switchboard.css';
-import { masthead } from './shared/art.js';
+import { operatorSvg, lampLabel } from './shared/art.js';
+
+const PLAY_HREF = '/simulator.html?play=hard-scam';
 
 const root = document.getElementById('app');
 if (root) {
-  root.className = 'page';
+  root.className = 'page home';
   root.innerHTML =
-    masthead('The switchboard operator, resurrected') +
-    '<section class="panel"><h2>Try it as a judge</h2>' +
-    '<p>No phone and no login. Play a caller and watch the screening, the decision and the owner review card. Everything there is simulated.</p>' +
-    '<p><a href="/simulator.html">Open the simulator</a></p></section>' +
-    '<section class="panel"><h2>Owner desk</h2>' +
-    '<p>Review links from your alerts open here. The dashboard needs your owner key.</p>' +
-    '<p><a href="/owner.html">Open the owner desk</a></p></section>';
+    '<header class="hero">' +
+    operatorSvg.replace('class="operator"', 'class="operator hero-ghost ghost-float"') +
+    '<p class="hero-say">&ldquo;Number, please?&rdquo;</p>' +
+    '<h1>Ghost Operator</h1>' +
+    '<p class="promise">An AI gatekeeper for your real phone number. Every contact rings normally. Every unknown caller is screened before the phone rings.</p>' +
+    '</header>' +
+    '<ul class="lamps" aria-label="What it does">' +
+    '<li class="lamp-card"><p class="lamp-title">' + lampLabel('lamp-steady', 'Protect') + '</p><p>Unknown callers are screened and held while you decide.</p></li>' +
+    '<li class="lamp-card"><p class="lamp-title">' + lampLabel('lamp-steady', 'Confuse') + '</p><p>On high-confidence scam calls only, a decoy keeps the scammer talking.</p></li>' +
+    '<li class="lamp-card"><p class="lamp-title">' + lampLabel('lamp-steady', 'Report') + '</p><p>A report is ready, tap to file.</p></li>' +
+    '</ul>' +
+    '<p class="play-wrap"><a class="big-play" href="' + PLAY_HREF + '">Play a scam call</a></p>' +
+    '<p class="note center">No phone, no login. Everything in the demo is simulated.</p>' +
+    '<nav class="small-links" aria-label="More pages">' +
+    '<a href="/simulator.html">Pick another caller</a>' +
+    '<a href="/owner.html">Owner desk</a>' +
+    '<a href="/setup.html">Setup</a>' +
+    '</nav>';
 }
