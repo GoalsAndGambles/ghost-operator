@@ -1,0 +1,8 @@
+Use the Figma power and the figma MCP server (already signed in; Starter plan, View seat, about 19 tool calls left this month). Use at most 5 Figma tool calls in total, and stop before a sixth.
+
+Goal: put the judge-facing pages into a Figma file for a design review, so the project has a real use of the Figma power and MCP.
+1. List the figma tools available (this listing is not a tool call) and say which one sends live web UI to Figma, if any.
+2. If such a tool exists, capture the running app (already served at http://localhost:3000): the home page "/" and "/simulator.html?play=hard-scam" after the verdict shows, into a new file in the owner's drafts named "Ghost Operator judge pages". If the tool needs a browser step from the owner, print the exact link and steps and stop.
+3. If no capture tool exists, say so and stop; do not use other tools to fake it.
+4. Write the result (file link, which tools were called, how many calls were used) into docs/KIRO-LOG.md as one line, and fill in the two placeholders in docs/DEVPOST-DRAFT.md under "MCP" and "Kiro powers" with what really happened, in plain words.
+Do not change application code. No em dashes.

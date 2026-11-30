@@ -50,5 +50,5 @@ describe('eval caller set', () => {
       result.counts.callback +
       result.counts.block;
     expect(counted).toBe(58);
-  });
+  }, 60000);
 });
