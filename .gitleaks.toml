@@ -1,0 +1,32 @@
+# Gitleaks config for the secrets scan (npm run secrets, first step of npm run gate).
+# It extends the default rules. Nothing is turned off. Each allowlist below applies only to the generic-api-key rule
+# and needs BOTH the exact path AND the fixture value to match, so the same value elsewhere, or any other secret in
+# these files, is still reported.
+title = "Ghost Operator gitleaks config"
+
+[extend]
+useDefault = true
+
+# Safe: the auth value of a published sample Web Push subscription, used only as a test fixture.
+[[allowlists]]
+description = "Sample push subscription auth value in tests/server/push-routes.test.ts"
+condition = "AND"
+targetRules = ['generic-api-key']
+paths = ['''(^|/)tests/server/push-routes\.test\.ts$''']
+regexes = ['''tBHItJI5svbpez7KI4CCXg''']
+
+# Safe: the same published sample push subscription auth value, used only as a test fixture.
+[[allowlists]]
+description = "Sample push subscription auth value in tests/owner/push.test.ts"
+condition = "AND"
+targetRules = ['generic-api-key']
+paths = ['''(^|/)tests/owner/push\.test\.ts$''']
+regexes = ['''tBHItJI5svbpez7KI4CCXg''']
+
+# Safe: a made-up owner key for the Playwright run against a throwaway local server, never a real key.
+[[allowlists]]
+description = "E2E_OWNER_KEY fixture in playwright.config.ts"
+condition = "AND"
+targetRules = ['generic-api-key']
+paths = ['''(^|/)playwright\.config\.ts$''']
+regexes = ['''e2e-owner-key-fixture''']
