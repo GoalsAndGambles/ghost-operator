@@ -1,0 +1,17 @@
+Design pass for the judge-facing pages. Design is 20% of the Kiroween score: "Does the project deliver a complete, coherent product experience, not just a technical proof of concept? Is the design intuitive, polished, and intentional?" A Kiro UX judge wrote: "Scare me, then make it easy. I want an interface with a little mischief in it, like a ghost that guides me or an error message that makes me laugh. If I smile and still know what to tap next, you've won me over." Another: "Show the project working in the first 10 to 15 seconds." Read .kiro/steering/switchboard-ui.md and product.md, src/web (index, simulator, setup, owner) and the e2e tests.
+
+Problems Claude Code found by using the pages at 800 px wide:
+1. Simulator: after picking a scenario, the verdict is about four screens down, below the whole "Edit the caller" form and the transcript. A judge sees a form, not a result.
+2. Simulator: the scenario buttons are staggered (different heights, captions push them out of line).
+3. Home page (/): two small boxes and nothing else. It does not say what the product does or show it working.
+4. No mischief anywhere: the ghost appears only as a logo.
+
+Do:
+1. Home page: one screen that tells the story in under 10 seconds: name, one-line promise, three lamps for Protect, Confuse, Report, and one big "Play a scam call" button that opens the simulator and auto-plays the hard scam. Keep the owner desk link, smaller.
+2. Simulator layout: scenarios as an even grid of cards (same height, icon or lamp, title, one line). Playing a scenario scrolls to the result and leads with a large verdict panel: the switchboard lamp state, the decision in one word (Connected, Held for you, Voicemail, Blocked), the plain reasons, then the review card, the decoy preview and the report. The transcript plays line by line beside or under it. "Edit the caller" is collapsed by default behind a "Make your own caller" button.
+3. Decoy preview: when decoy mode would engage, show three stall lines the operator would say (from the real stall bank and checker), so the judge sees the scammer being stalled.
+4. Mischief, kept honest and kind: a small ghost operator guide line that changes with the result (for a block, something like "This one won't be bothering you again."; for a held real caller, "Someone real is waiting. Your move."), a friendly 404 page and friendly error messages that still say what to do. Never joke about victims, never mock callers, no em dashes, no "calling from".
+5. Respect prefers-reduced-motion; keep color contrast at WCAG AA in both the page's themes; all buttons keyboard reachable with a visible focus ring; 44 px touch targets; works at 375 px wide.
+6. Update or add e2e tests: home page "Play a scam call" shows the Blocked verdict without scrolling at 1280x800; the scenario grid has equal card heights; the 404 page renders; the reduced-motion setting turns off animation. Keep all existing e2e tests passing.
+
+Rules: do not change engine decisions, eval labels, telephony or API responses; this is presentation only. Run npm run gate (report exit code and tests) and npm run e2e (report the count) at the end, and add one line to docs/KIRO-LOG.md. No em dashes. No new paid services or fonts from hosts other than what the project already uses. Stop and summarize with what changed on each page.

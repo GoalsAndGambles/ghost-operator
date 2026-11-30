@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Gate before done",
+      "description": "PLAN hook 2. Run npm run gate before a task is called done.",
+      "trigger": "Stop",
+      "action": {
+        "type": "agent",
+        "prompt": "Before you finish a task, run npm run gate and do not call the task done if it fails."
+      }
+    }
+  ]
+}

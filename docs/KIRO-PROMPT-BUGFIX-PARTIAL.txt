@@ -1,0 +1,8 @@
+Bugfix, found by the security-reviewer agent. In src/telephony/flow.ts (around lines 392 and 461 to 466), a late partialResultCallback from the previous question can arrive after firstPartialAt is reset for the next question. The next answer then gets a wrong gap or a false talk-over, which can raise a real caller's bot score; Requirement 20.4 says real people must never be pushed toward the challenge by timing artifacts.
+
+Do:
+1. Create a bugfix spec under .kiro/specs (bug, reproduction, expected behavior, current behavior, root cause, fix plan). If you cannot write under .kiro/specs, put the same content at the top of your summary instead.
+2. Write a regression test with signed simulated Twilio requests: a partial for question N arrives after question N+1 was asked; assert the timing for answer N+1 is unchanged by it. Show it failing on the current code.
+3. Fix it: put the question number in the partialResultCallback URL (for example q=<number>), and ignore partials whose number does not match the session's current question. The URL stays signed like every other route.
+4. Show the regression test passing, then run npm run gate and npm run eval and report both.
+No em dashes. Do not change engine rules or eval labels.

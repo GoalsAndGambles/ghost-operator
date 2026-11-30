@@ -22,6 +22,9 @@ import { createRateLimiter, type RateLimiter } from '../server/rate-limit.js';
 import type { LookupSet } from '../lookup/index.js';
 import type { NetworkSource } from '../lookup/network.js';
 import { buildAlert, type Alerter } from '../owner/alerts.js';
+import { runBotCheck, type BotCheckOutput, type BotInput, type Challenge, type RelayExemptList } from '../engine/bot.js';
+import { loadRelayExempt } from '../lookup/bot-config.js';
+import { botAnswersFrom, challengeAnswerFrom, estimatePromptSeconds, timingFor } from './bot-live.js';
 import { codeInputFromDigits, codeInputFromSpeech } from './code-input.js';
 import type { TelephonyConfig } from './config.js';
 import { parseInbound } from './inbound.js';
@@ -60,6 +63,8 @@ export const VOICE_ROUTES = [
   'incoming',
   'code',
   'answer',
+  'partial',
+  'challenge',
   'hold-wait',
   'hold-key',
   'after-queue',
@@ -91,6 +96,10 @@ export interface FlowDeps {
   // How long the end of the interview waits for the lookups (default 3.5 seconds).
   readonly lookupBoundMs?: number;
   readonly spoof?: SpoofConfig;
+  // 911, 711 and relay numbers that skip the voice check (config/relay-exempt.json when not given).
+  readonly relayExempt?: RelayExemptList;
+  // Owner's name, if known, so an answer that names the owner counts as grounded.
+  readonly ownerName?: string;
   readonly rest?: TwilioRest;
   readonly alerter?: Alerter;
   // How many calls one number may make per hour before it goes straight to voicemail.
@@ -142,6 +151,12 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
   const schedule = deps.schedule ?? realSchedule;
   const callLimiter = deps.callLimiter ?? createRateLimiter(CALLS_PER_HOUR, 60 * 60 * 1000);
   const allowLookup = deps.allowLookup ?? ((): boolean => deps.caps.tryConsume('lookups', 1, deps.now()));
+  // If the exempt list cannot be read, the check runs with no exempt numbers. The spoken
+  // relay announcement still exempts a caller (the engine reads it from the answers).
+  const relayExempt: RelayExemptList | undefined = deps.relayExempt ?? (() => {
+    const r = loadRelayExempt();
+    return r.ok ? r.value : undefined;
+  })();
 
   const url = (name: string, params: Readonly<Record<string, string>> = {}): string => {
     const qs = new URLSearchParams(params).toString();
@@ -371,6 +386,11 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
 
   function questionVerbs(s: CallSession, text: string, slot: string): string {
     s.transcript.push({ speaker: 'operator', text });
+    // For the voice check: when this question went out and when Twilio first reports speech after it.
+    s.promptSentAt = deps.now();
+    s.promptSeconds = estimatePromptSeconds(text);
+    s.firstPartialAt = undefined;
+    s.promptSeq += 1;
     // A callback number may be said or typed.
     const keypad = slot === 'callback';
     return (
@@ -381,6 +401,8 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
           timeout: 6,
           speechTimeout: 'auto',
           action: url('answer', { callId: s.callId }),
+          partialResultCallback: url('partial', { callId: s.callId, q: String(s.promptSeq) }),
+          partialResultCallbackMethod: 'POST',
         },
         tw.say(text),
       ) + tw.redirect(url('answer', { callId: s.callId, silent: '1' }))
@@ -426,14 +448,72 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
       s.repeated = true;
       return questionVerbs(s, SORRY_SILENCE + ' ' + pending.text, pending.slot);
     }
-    if (text !== '') s.transcript.push({ speaker: 'caller', text });
+    if (text !== '') {
+      s.transcript.push({ speaker: 'caller', text });
+      const t = timingFor(s.promptSentAt, s.promptSeconds, s.firstPartialAt);
+      if (t !== undefined) s.botTiming[pending.slot] = t;
+    }
     s.slots = recordAnswer(s.slots, pending.slot, text);
     s.pending = undefined;
     return askNext(s);
   }
 
+  // Twilio reports speech while the caller is still talking. Only the first report per question is kept.
+  // The URL carries the prompt number (q). A late report for an earlier prompt is ignored, so it cannot
+  // become the first report of the next question (Requirement 20.4).
+  function partial(query: URLSearchParams): string {
+    const callId = query.get('callId');
+    const s = isCallId(callId) ? sessions.get(callId) : undefined;
+    if (s !== undefined && s.phase === 'interview' && s.firstPartialAt === undefined && query.get('q') === String(s.promptSeq)) {
+      s.firstPartialAt = deps.now();
+    }
+    return '';
+  }
+
+  // --- Voice bot check (Requirement 20) ---
+  // The engine scores, picks the challenge and grades it. This only gathers its input and speaks its output.
+
+  const botInputFor = (s: CallSession): BotInput => ({
+    callId: s.callId,
+    from: s.from,
+    answers: botAnswersFrom(s.slots, s.botTiming),
+    ownerName: deps.ownerName,
+    exempt: relayExempt,
+  });
+
+  function challengeVerbs(s: CallSession, challenge: Challenge): string {
+    s.phase = 'challenge';
+    s.transcript.push({ speaker: 'operator', text: challenge.text });
+    return (
+      tw.gather(
+        { input: 'dtmf speech', numDigits: 1, timeout: 8, speechTimeout: 'auto', action: url('challenge', { callId: s.callId }) },
+        tw.say(challenge.text),
+      ) + tw.redirect(url('challenge', { callId: s.callId, silent: '1' }))
+    );
+  }
+
+  async function challengeStep(query: URLSearchParams, fields: Readonly<Record<string, string>>): Promise<string> {
+    const callId = query.get('callId');
+    const s = isCallId(callId) ? sessions.get(callId) : undefined;
+    if (s === undefined) return voicemailVerbs(undefined, 'Sorry, we lost track of this call.');
+    consumeMinutes(s);
+    if (s.phase !== 'challenge') return resume(s);
+    const answered = challengeAnswerFrom(fields);
+    if (answered.kind === 'keypad') s.transcript.push({ speaker: 'caller', text: '(pressed ' + answered.digit + ')' });
+    else if (answered.kind === 'voice') s.transcript.push({ speaker: 'caller', text: answered.text });
+    const out = runBotCheck({ ...botInputFor(s), challengeAnswer: answered, repeatsUsed: s.botRepeats });
+    // The caller asked to hear it again: the engine keeps it pending, once.
+    if (out.challenge !== undefined) {
+      s.botRepeats += 1;
+      return challengeVerbs(s, out.challenge);
+    }
+    s.phase = 'interview';
+    return finishInterview(s, out);
+  }
+
   // Wait for the lookups (bounded), build the signals, and ask the engine.
-  async function finishInterview(s: CallSession): Promise<string> {
+  // `checked` is the voice check result after a challenge; without it the check runs here.
+  async function finishInterview(s: CallSession, checked?: BotCheckOutput): Promise<string> {
     const now = deps.now();
     const bundle = await boundedBundle(s.lookup, deps.lookupBoundMs ?? DEFAULT_LOOKUP_BOUND_MS);
     const base = liveSignals({
@@ -444,19 +524,42 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
       spoof: deps.spoof,
       answers: answersBySlot(s.slots),
     });
-    const signals: Signals = {
+    const withoutBot: Signals = {
       ...base,
       stated: { text: s.slots.reason?.text ?? '', pressure: detectPressure(allAnswerText(s.slots)) },
       evasive: detectEvasive(s.slots),
     };
+    // Requirement 13.1 to 13.3: only code rules can start the decoy, only with decoy mode on,
+    // and not when the daily minutes cap is used up. A decoy call skips the voice check.
+    const scam = assessScam(withoutBot, cfg.decoyOn && deps.stallBank !== undefined && s.voicemailOnlyWhy === undefined && !deps.caps.isHit('minutes', now));
+    if (scam.highConfidence) {
+      const decision = decideWithCaps(withoutBot, deps.caps, now);
+      s.signals = withoutBot;
+      s.decision = decision;
+      return startDecoy(s, withoutBot, decision);
+    }
+    // Requirement 20: a caller already bound for voicemail by a cap or limit gets no challenge.
+    const out = checked ?? (s.voicemailOnlyWhy === undefined ? runBotCheck(botInputFor(s)) : undefined);
+    // 20.2: in the uncertain middle band, ask the one call-tied question before deciding.
+    if (out?.challenge !== undefined) return challengeVerbs(s, out.challenge);
+    const signals: Signals = out === undefined ? withoutBot : { ...withoutBot, bot: out.result };
     const decision = decideWithCaps(signals, deps.caps, now);
     s.signals = signals;
     s.decision = decision;
-    // Requirement 13.1 to 13.3: only code rules can start the decoy, only with decoy mode on,
-    // and not when the daily minutes cap is used up.
-    const scam = assessScam(signals, cfg.decoyOn && deps.stallBank !== undefined && s.voicemailOnlyWhy === undefined && !deps.caps.isHit('minutes', now));
-    if (scam.highConfidence) return startDecoy(s, signals, decision);
+    // The caller chose voicemail at the challenge: that is their choice, not a score.
+    if (out?.result.challenge === 'chose_voicemail') return sendToVoicemail(s, signals, decision, 'The caller chose voicemail at the short question.');
+    // 20.3: a score that stays high after the challenge goes to voicemail with its reasons (the engine says so).
+    if (out !== undefined && !out.result.exempt && out.result.voicemail && decision.action === 'voicemail') {
+      return sendToVoicemail(s, signals, decision, 'The voice check score stayed high, so the caller went to voicemail. See the score and reasons.');
+    }
     return conclude(s, signals, decision);
+  }
+
+  function sendToVoicemail(s: CallSession, signals: Signals, decision: NonNullable<CallSession['decision']>, note: string): string {
+    s.phase = 'voicemail';
+    s.routeTo = 'voicemail';
+    recordImmediate(s, signals, 'voicemail', decision, note);
+    return voicemailVerbs(s.callId);
   }
 
   function conclude(s: CallSession, signals: Signals, decision: NonNullable<CallSession['decision']>): string {
@@ -977,6 +1080,10 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
           return tw.response(await code(query, fields));
         case 'answer':
           return tw.response(await answer(query, fields));
+        case 'partial':
+          return tw.response(partial(query));
+        case 'challenge':
+          return tw.response(await challengeStep(query, fields));
         case 'hold-wait':
           return tw.response(await holdWait(query));
         case 'hold-key':

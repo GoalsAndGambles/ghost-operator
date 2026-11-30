@@ -1,0 +1,13 @@
+Create the project's Kiro custom agents and hooks. The contest asks to see specs, hooks and steering in /.kiro, and today .kiro/agents is empty and there is no .kiro/hooks. Read docs/agents-draft/*.md (three agent drafts), the "Hook prompts" section of docs/PLAN.md (four hooks), all steering in .kiro/steering, and package.json scripts. This machine is Windows; the shell for hook commands may be cmd or PowerShell, so hook commands must work there (use npm and npx commands, node -e, or a small node script under scripts/hooks/, not bash-only syntax).
+
+Do:
+1. Three workspace custom agents for Kiro CLI in .kiro/agents/: telecom-builder.json, scam-analyst.json and security-reviewer.json, from the drafts. Use the agent config format this Kiro CLI version loads (check with "kiro-cli agent validate --path <file>" for each and report the result). Each gets: a description, a prompt that carries the draft's rules, the steering files and spec as resources, the narrowest tools that do its job (security-reviewer is read-only plus shell for git diff and the gate; it must not write files), and allowed paths matching the draft.
+2. Agent hooks inside those configs, covering the four hook prompts in docs/PLAN.md:
+   - telecom-builder and scam-analyst: a stop hook that runs npm run gate and reports the exit code, so no task ends with a failing gate (PLAN hook 2).
+   - scam-analyst: after a file under src/engine changes, run the engine unit and property tests (PLAN hook 1), as a postToolUse hook on the write tool.
+   - every agent: a postToolUse hook on the write tool that runs a small node script, scripts/hooks/check-text.mjs, which fails on em dashes in changed files and on the phrase "calling from" in src/web or src/owner text (PLAN hook 3). Add a unit test for that script.
+   - security-reviewer: an agentSpawn hook that gives it the current git diff as context (PLAN hook 4 is "before a commit, run the security-reviewer agent on the diff").
+3. Kiro IDE agent hooks in .kiro/hooks/, one file per PLAN hook, in the format the Kiro IDE uses, with the same prompts. Say in docs/KIRO-LOG.md that these IDE hook files are for the IDE and are only proven when the owner opens the project in the Kiro IDE.
+4. A short README section "Kiro agents and hooks" listing each agent, each hook, what triggers it and how to run an agent (kiro-cli chat --agent <name>).
+
+Rules: run npm run gate at the end and report the exit code and test count; add one line to docs/KIRO-LOG.md. No .skip, .only or mocks of the unit under test. No em dashes anywhere. No secrets. Do not change app behavior, engine rules or eval labels. Stop and summarize, including the validate output for each agent.

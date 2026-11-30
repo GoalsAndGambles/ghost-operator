@@ -1,0 +1,11 @@
+Wire the voice bot check into live calls (Requirement 20). Today src/engine/bot.ts scores callers and decide() treats the score as voicemail-only, but the live call path in src/telephony never builds the bot signals or asks the challenge; only the eval and the simulator use it. Read Requirement 20, docs/VOICE-BOT-CHECK.md, src/engine/bot.ts, src/telephony/flow.ts, src/telephony/interview.ts and src/lookup/bot-config.ts.
+
+Do:
+1. Collect the quiet signals from the live interview: the caller's answers (for grounding and repeated scripts), the gap timing between speech gathers that Twilio reports, and talk-over (speech captured while a prompt was still playing, when Twilio reports it). Feed them to the existing bot scoring in src/engine; do not write new scoring rules in src/telephony.
+2. When the score is in the uncertain middle band, ask the one call-tied challenge the engine produces, by voice or keypad, under 10 seconds, repeated once on request, and always offer voicemail (20.2, 20.6).
+3. When the score stays high after the challenge, send the call to voicemail with the reason; never block on the bot score alone, and never tell the caller they are a bot (20.3, 20.8).
+4. Skip the check and the challenge for 911, 711, relay service numbers and calls that announce a relay (20.5), using the exemptions already in the engine.
+5. Put the score and its reasons on the review card and decision log data as a score with reasons, never a verdict (20.7).
+6. Tests with signed simulated Twilio requests: a scripted bot goes to voicemail with a reason, a relay call skips the check, a slow or stuttering real caller with grounded answers is never challenged or sent to voicemail, the challenge accepts a keypad answer and a voice answer, a repeat request repeats once, and no TwiML says the word "bot".
+
+You may write only in src/telephony, src/lookup, config and tests. If the review card text needs a change outside that, list it in your summary instead of making it. Run npm run gate and npm run eval at the end and report both. No em dashes. Do not change engine rules or eval labels.

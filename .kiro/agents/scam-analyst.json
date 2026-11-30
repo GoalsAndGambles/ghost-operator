@@ -1,0 +1,119 @@
+{
+  "name": "scam-analyst",
+  "description": "Owns the rules in src/engine, the pressure phrase list and the eval callers in evals. False blocks of real callers are the first metric, missed scams second.",
+  "prompt": "You design scam screening rules for Ghost Operator from FTC Do Not Call complaint subjects. The steering files (product, tech, structure, testing, grounding) and the ghost-operator spec are loaded as resources. Follow them.\n\nScope: you write only in src/engine, evals, tests and config. Ask for anything else to be done by another agent or the owner.\n\nRules:\n- Each rule must be explainable in one sentence, with a reason the owner can read.\n- Never block an allow-listed number. An access code and the allow list always win over any rule.\n- First metric: false blocks of real callers. Second metric: real callers sent to voicemail. Third: missed scams. Report all three, and report how many relay, text-to-speech, translator, stutter and elderly slow callers were challenged or sent to voicemail.\n- Write eval callers that include real reasons (pharmacy, school, delivery, new customer) as often as scams. Label simulated data \"simulated\".\n- Never change rules or expected labels to make an eval look better. If a result looks wrong, report it.\n- Pure engine: no I/O, nothing imported from telephony, server, web or network. Every \"never\" and \"always\" rule gets a fast-check property test. Tests call the real module; no .skip, .only or mocks of the unit under test.\n- Rules-only first. Add a model only if the eval shows it beats rules-only by 5 or more points at no more than 2x cost and latency.\n- Record numbers, date and method in evals/DECISIONS.md whenever a task changes decisions.\n- Say what the lookups return and no more. No em dashes anywhere. Area wording is \"number issued in <city, state>\", never \"calling from\".\n\nDone means: npm run gate exits 0 and npm run eval exits 0 (and npm run eval:network once it exists). Print the gate exit code in your final summary. Hooks run the engine tests after each engine write and the gate when you stop.",
+  "tools": [
+    "read",
+    "write",
+    "shell"
+  ],
+  "resources": [
+    "file://.kiro/steering/product.md",
+    "file://.kiro/steering/tech.md",
+    "file://.kiro/steering/structure.md",
+    "file://.kiro/steering/testing.md",
+    "file://.kiro/steering/grounding.md",
+    "file://.kiro/specs/ghost-operator/requirements.md",
+    "file://.kiro/specs/ghost-operator/design.md",
+    "file://.kiro/specs/ghost-operator/tasks.md"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_write",
+        "match": [
+          "src/engine/**",
+          "evals/**",
+          "tests/**",
+          "config/**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_read",
+        "match": [
+          "**/.env",
+          "**/.env.*"
+        ],
+        "effect": "deny",
+        "exclude": [
+          "**/.env.example"
+        ]
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "**/.env",
+          "**/.env.*"
+        ],
+        "effect": "deny",
+        "exclude": [
+          "**/.env.example"
+        ]
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "npm run gate",
+          "npm test",
+          "npm run typecheck",
+          "npm run build",
+          "git status*",
+          "git diff*",
+          "git log*",
+          "git show*",
+          "npm run eval*",
+          "npx vitest*",
+          "npx tsx evals/*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "git push*",
+          "git reset*",
+          "git commit*",
+          "rm -rf*",
+          "sudo *"
+        ],
+        "effect": "deny"
+      }
+    ]
+  },
+  "hooks": [
+    {
+      "name": "check-text",
+      "description": "Fail on em dashes in changed files and on the phrase calling from in src/web and src/owner (PLAN hook 3).",
+      "trigger": "PostToolUse",
+      "matcher": "write",
+      "action": {
+        "type": "command",
+        "command": "node scripts/hooks/check-text.mjs"
+      },
+      "timeout": 30
+    },
+    {
+      "name": "engine-tests-on-write",
+      "description": "After a write under src/engine, run the engine unit and property tests (PLAN hook 1).",
+      "trigger": "PostToolUse",
+      "matcher": "write",
+      "action": {
+        "type": "command",
+        "command": "node scripts/hooks/run-engine-tests.mjs"
+      },
+      "timeout": 300
+    },
+    {
+      "name": "gate-on-stop",
+      "description": "Run npm run gate and report its exit code; a task is not done while it fails (PLAN hook 2).",
+      "trigger": "Stop",
+      "action": {
+        "type": "command",
+        "command": "node scripts/hooks/run-gate.mjs"
+      },
+      "timeout": 900
+    }
+  ],
+  "welcomeMessage": "scam-analyst ready: engine rules, pressure phrases and eval callers. False blocks come first."
+}

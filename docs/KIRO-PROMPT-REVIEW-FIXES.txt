@@ -1,0 +1,9 @@
+Apply the other findings from the security-reviewer agent and two gaps telecom-builder reported. Read .kiro/agents/*.json, .kiro/hooks/*.json, scripts/hooks/, src/server/index.ts and src/telephony/flow.ts (FlowDeps.ownerName).
+
+Do:
+1. security-reviewer must be truly read-only. Its shell allow-list uses wildcards (git diff*, git show*, git log*, git status*) that also match "git diff --output=<file>" and possibly chained commands. Replace them with exact commands only: git status, git status --short, git diff HEAD, git diff HEAD --stat, git log --oneline -n 20, git show HEAD, npm run gate. Also deny anything containing --output, ;, &&, | or >. Run "kiro-cli agent validate" on it and report.
+2. The IDE hook review-before-commit fires on every shell call in the CLI and makes agents retry commands. Narrow it to commit commands only if the hook format supports matching the command text; if it does not, change its prompt so it answers in one short line and never asks to re-run the command. Say which one you did and why.
+3. Pass the owner's first name to the live call flow so an answer that names the owner counts as grounded (Requirement 20.1). Read it from an OWNER_NAME environment variable (optional; names only in .env.example and render.yaml, sync: false). With no name set, behave exactly as today. Add a test: with OWNER_NAME set, a caller who names the owner is grounded; without it, nothing changes.
+4. Add one line to docs/KIRO-LOG.md that the security-reviewer agent found these and they were fixed.
+
+Run npm run gate and npm run eval at the end and report both. No em dashes. Do not change engine rules or eval labels.

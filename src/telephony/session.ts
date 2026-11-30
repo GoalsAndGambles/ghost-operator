@@ -7,11 +7,13 @@
 import { randomBytes } from 'node:crypto';
 import type { CallAttemptState, Decision, Signals, SlotAnswer, Slot, StirVerstat } from '../engine/types.js';
 import type { TranscriptTurn } from '../owner/calls.js';
+import type { BotTiming } from './bot-live.js';
 import type { LookupBundle } from './lookups.js';
 
 export type Phase =
   | 'code' // asking for the name or access code
   | 'interview'
+  | 'challenge' // one short question from the voice check, asked only in the uncertain middle band
   | 'hold' // in the queue, the owner and the 45 second rule decide
   | 'connecting' // the owner chose Connect and Ghost Operator is calling them
   | 'bridged'
@@ -42,6 +44,15 @@ export interface CallSession {
   interviewStartedAt?: number;
   pending?: { readonly slot: Slot; readonly text: string };
   repeated: boolean;
+  // Voice check (Requirement 20): when the question now being asked was sent, how long it
+  // takes to say, when Twilio first reported speech after it, and the timing kept per slot.
+  promptSentAt?: number;
+  promptSeconds: number;
+  firstPartialAt?: number;
+  // Counts the prompts sent in the interview. Partial results name the prompt they belong to.
+  promptSeq: number;
+  botTiming: Record<string, BotTiming>;
+  botRepeats: number;
   transcript: TranscriptTurn[];
   lookup: Promise<LookupBundle>;
   signals?: Signals;
@@ -116,6 +127,10 @@ export function createSessionStore(now: () => number): SessionStore {
         slots: {},
         asked: 0,
         repeated: false,
+        promptSeconds: 0,
+        promptSeq: 0,
+        botTiming: {},
+        botRepeats: 0,
         transcript: [],
         callbackRounds: 0,
         decoyLines: [],

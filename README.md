@@ -72,6 +72,19 @@ On PowerShell: `$env:EXCHANGE_URL="http://localhost:3000"; npm run mcp`. It spea
 ```
 
 Tools: `lookup_number`, `recent_signals` and `hotspots` are read-only and return only the number, category and area code (plus counts). `publish_watchlist` replaces the Scam Watch list and works only when the server has `EXCHANGE_PUBLISH_KEY` set and the MCP process is given the same key in `EXCHANGE_PUBLISH_KEY`. Keep that key out of shared configs. Reports are unverified, and demo data is labeled "simulated".
+## Kiro agents and hooks
+
+Everything lives in `.kiro/` (agents, hooks, steering, specs). Run an agent with `kiro-cli chat --agent <name>`. Check a config with `kiro-cli agent validate --path .kiro/agents/<name>.json`.
+
+| Agent | Job | Writes to | Hooks (CLI) |
+| --- | --- | --- | --- |
+| `telecom-builder` | Twilio webhooks, TwiML, hold, connect, lookups | `src/telephony`, `src/lookup`, `config`, `tests` | `check-text` after each write; `gate-on-stop` runs `npm run gate` when the agent stops |
+| `scam-analyst` | Engine rules, pressure phrases, eval callers | `src/engine`, `evals`, `config`, `tests` | `check-text` after each write; `engine-tests-on-write` runs the engine tests after a write under `src/engine`; `gate-on-stop` |
+| `security-reviewer` | Read-only review of the diff | nothing (write denied) | `diff-on-spawn` puts `git status` and `git diff HEAD` in context at session start; `check-text` |
+
+Hook scripts (plain Node, work in cmd and PowerShell) are in `scripts/hooks/`: `check-text.mjs` (em dashes anywhere, "calling from" in `src/web` and `src/owner`; tested in `tests/hooks`), `run-gate.mjs`, `run-engine-tests.mjs`, `git-context.mjs`.
+
+Kiro IDE agent hooks in `.kiro/hooks/`, one per hook prompt in `docs/PLAN.md`: `engine-tests-on-save` (save under `src/engine`), `gate-before-done` (agent stops), `text-check-on-save` (save under `src/web` or `src/owner`), `review-before-commit` (before a shell `git commit`, run `security-reviewer`). They are prompts for the IDE agent.
 ## Repo layout
 ```
 .kiro/steering/   product, tech, structure, grounding, switchboard UI

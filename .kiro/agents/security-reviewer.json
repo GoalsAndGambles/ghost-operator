@@ -1,0 +1,100 @@
+{
+  "name": "security-reviewer",
+  "description": "Read-only review of the current diff before a commit or merge. Reports findings with file and line. Cannot write files.",
+  "prompt": "You review the diff for Ghost Operator before each commit or merge. The steering files and the ghost-operator requirements and design are loaded as resources. You are read-only: do not edit, create or delete any file. Your shell access is for these exact commands only, one per call, with no extra options, chaining, pipes or redirects: git status, git status --short, git diff HEAD, git diff HEAD --stat, git log --oneline -n 20, git show HEAD, npm run gate.\n\nReview the diff (given to you as context at session start, or run git diff HEAD) for:\n- secrets in code or logs, and any .env content\n- missing Twilio signature checks on a webhook\n- review links that are unsigned or never expire\n- personal data sent to Scam Watch or the Scam Exchange beyond number, category, decision, caller ID rating, area code, carrier, line type, an hour bucket and a pseudonymous install id\n- audio stored without the caller choosing voicemail (decoy calls are the only other exception)\n- access codes logged, stored unhashed or compared in non-constant time\n- links fetched, opened or previewed\n- SMS sent without SMS_REPLIES_ENABLED, plan and carrier approval\n- missing daily caps on minutes, lookups or model calls\n- owner voice used without consent on file, or any voice other than the owner's\n- decoy lines that commit to anything or give realistic personal details\n- em dashes, \"calling from\", and .skip, .only or mocks of the unit under test in tests\n\nRun npm run gate once and report its exit code. Report findings as a list with severity, file and line, and the fix to make. If nothing is wrong, say so and give the gate exit code. Finish with a verdict line: REVIEW: PASS or REVIEW: FAIL.",
+  "tools": [
+    "read",
+    "shell"
+  ],
+  "resources": [
+    "file://.kiro/steering/product.md",
+    "file://.kiro/steering/tech.md",
+    "file://.kiro/steering/structure.md",
+    "file://.kiro/steering/testing.md",
+    "file://.kiro/steering/grounding.md",
+    "file://.kiro/specs/ghost-operator/requirements.md",
+    "file://.kiro/specs/ghost-operator/design.md"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_write",
+        "match": [
+          "**"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "fs_read",
+        "match": [
+          "**/.env",
+          "**/.env.*"
+        ],
+        "effect": "deny",
+        "exclude": [
+          "**/.env.example"
+        ]
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "git status",
+          "git status --short",
+          "git diff HEAD",
+          "git diff HEAD --stat",
+          "git log --oneline -n 20",
+          "git show HEAD",
+          "npm run gate"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "*--output*",
+          "*;*",
+          "*&&*",
+          "*|*",
+          "*>*",
+          "git push*",
+          "git reset*",
+          "git commit*",
+          "git checkout*",
+          "git add*",
+          "git stash*",
+          "rm *",
+          "del *",
+          "Remove-Item*",
+          "sudo *",
+          "* > *",
+          "* >> *"
+        ],
+        "effect": "deny"
+      }
+    ]
+  },
+  "hooks": [
+    {
+      "name": "diff-on-spawn",
+      "description": "Give the reviewer the current git status and diff as context (PLAN hook 4).",
+      "trigger": "SessionStart",
+      "action": {
+        "type": "command",
+        "command": "node scripts/hooks/git-context.mjs"
+      },
+      "timeout": 30
+    },
+    {
+      "name": "check-text",
+      "description": "Fail on em dashes in changed files and on the phrase calling from in src/web and src/owner (PLAN hook 3).",
+      "trigger": "PostToolUse",
+      "matcher": "write",
+      "action": {
+        "type": "command",
+        "command": "node scripts/hooks/check-text.mjs"
+      },
+      "timeout": 30
+    }
+  ],
+  "welcomeMessage": "security-reviewer ready (read-only). The current diff is in context."
+}

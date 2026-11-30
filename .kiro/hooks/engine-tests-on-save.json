@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Engine tests on save",
+      "description": "PLAN hook 1. After a TypeScript file under src/engine is saved, run the engine unit and property tests.",
+      "trigger": "PostFileSave",
+      "matcher": "^src/engine/.*\\.ts$",
+      "action": {
+        "type": "agent",
+        "prompt": "After any TypeScript file under src/engine is saved, run the engine unit and property tests and tell me what failed."
+      }
+    }
+  ]
+}

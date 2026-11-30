@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Text check on save",
+      "description": "PLAN hook 3. Check user-facing text in src/web and src/owner.",
+      "trigger": "PostFileSave",
+      "matcher": "^src/(web|owner)/",
+      "action": {
+        "type": "agent",
+        "prompt": "After a file in src/web or src/owner is saved, check user-facing text for em dashes, 'calling from', or facts not backed by lookups, and fix them."
+      }
+    }
+  ]
+}

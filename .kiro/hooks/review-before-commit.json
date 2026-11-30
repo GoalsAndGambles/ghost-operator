@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Security review before commit",
+      "description": "PLAN hook 4. Before a git commit, run the security-reviewer agent on the diff. The matcher can only select the shell tool, so scripts/hooks/commit-review.mjs reads the command from the event and stays silent (exit 0) for anything that is not a git commit.",
+      "trigger": "PreToolUse",
+      "matcher": "shell",
+      "action": {
+        "type": "command",
+        "command": "node scripts/hooks/commit-review.mjs"
+      },
+      "timeout": 10
+    }
+  ]
+}

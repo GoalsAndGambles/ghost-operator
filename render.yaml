@@ -33,6 +33,8 @@ services:
         sync: false
       - key: OWNER_LINK_SECRET
         sync: false
+      - key: OWNER_NAME
+        sync: false
       - key: GHOST_OPERATOR_NUMBER
         sync: false
       - key: OWNER_PHONE_NUMBER

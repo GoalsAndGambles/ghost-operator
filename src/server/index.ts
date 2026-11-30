@@ -126,6 +126,9 @@ export interface AppOptions {
   readonly voiceStore?: VoiceStore;
   // MIMIC_MODE=on. Off by default. Clips play only with this on, a consent record and the clip for the line.
   readonly mimicOn?: boolean;
+  // OWNER_NAME: the owner's first name, so a caller who names the owner counts as grounded in the
+  // voice bot check (Requirement 20.1). Optional. With none, the check works as before.
+  readonly ownerName?: string;
   // Extra route handlers (the judge simulator registers here). Return true when handled.
   readonly extraRoutes?: readonly ((req: IncomingMessage, res: ServerResponse, path: string) => Promise<boolean>)[];
 }
@@ -181,6 +184,7 @@ export function createRequestHandler(options: AppOptions = {}) {
     schedule: options.schedule,
     stallBank: options.stallBank,
     mimicClipUrl,
+    ownerName: options.ownerName,
     rest: options.rest,
     alerter: options.alerter,
   });
@@ -305,6 +309,11 @@ export function envValue(env: Readonly<Record<string, string | undefined>>, name
   return v === undefined || v.trim() === "" ? undefined : v;
 }
 
+// OWNER_NAME, trimmed. A blank or missing value means no owner name.
+export function ownerNameFromEnv(env: Readonly<Record<string, string | undefined>>): string | undefined {
+  return envValue(env, "OWNER_NAME")?.trim();
+}
+
 const entry = argv[1];
 if (entry && import.meta.url === pathToFileURL(entry).href) {
   const env = process.env;
@@ -361,6 +370,7 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     // Clips and consent are plain files here. On a host with no persistent disk they are lost on restart.
     voiceStore: createFileVoiceStore(envValue(env, "VOICE_DATA_DIR") ?? "data/voice"),
     mimicOn: mimicOnFromEnv(env["MIMIC_MODE"]),
+    ownerName: ownerNameFromEnv(env),
     telephony: {
       holdKeypress: telephony.holdKeypress,
       decoyOn: telephony.decoyOn,
