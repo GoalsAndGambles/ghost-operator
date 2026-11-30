@@ -20,11 +20,41 @@ export interface TranscriptTurn {
   readonly text: string;
 }
 
+// 'rules' is an immediate connect or block that never waited for the owner.
+// 'caller' is a voicemail or callback the caller chose from the hold menu.
+export type DecisionSource = 'owner' | 'timeout' | 'rules' | 'caller';
+
 export interface RecordedDecision {
   readonly action: OwnerAction;
   readonly at: number;
-  // 'rules' is an immediate connect or block that never waited for the owner.
-  readonly source: 'owner' | 'timeout' | 'rules';
+  readonly source: DecisionSource;
+}
+
+// What Twilio sent about a real call (Requirement 1.2). Optional parts are left
+// out when Twilio did not send them. The caller ID rating itself is in the signals.
+export interface CallInfo {
+  readonly to: string;
+  readonly callSid: string;
+  readonly forwardedFrom?: string;
+  // The raw StirVerstat value, kept for the audit trail. Absent when Twilio sent none.
+  readonly stirVerstat?: string;
+}
+
+export interface VoicemailInfo {
+  readonly recordingUrl: string;
+  readonly durationSec: number;
+  readonly at: number;
+}
+
+// A decoy call (Requirement 13.7): when it ran, how long, and why it ended.
+export interface DecoyInfo {
+  readonly startedAt: number;
+  readonly endedAt?: number;
+  readonly durationSec: number;
+  readonly turns: number;
+  readonly endReason?: 'time_limit' | 'daily_cap' | 'caller_silent' | 'no_safe_line';
+  readonly recordingUrl?: string;
+  readonly recording: 'started' | 'failed' | 'not_configured';
 }
 
 export interface CallRecord {
@@ -40,6 +70,12 @@ export interface CallRecord {
   readonly decided?: RecordedDecision;
   // Number the caller gave for a callback, if any (task 5 fills it in).
   readonly callbackNumber?: string;
+  readonly telephony?: CallInfo;
+  readonly voicemail?: VoicemailInfo;
+  readonly decoy?: DecoyInfo;
+  // One plain sentence about what happened on the live call that the owner
+  // should know (for example that Connect could not reach them).
+  readonly liveNote?: string;
 }
 
 export function isOwnerAction(value: unknown): value is OwnerAction {
@@ -72,7 +108,7 @@ export function applyDecision(
   call: CallRecord,
   action: OwnerAction,
   now: number,
-  source: 'owner' | 'timeout' | 'rules' = 'owner',
+  source: DecisionSource = 'owner',
 ): ApplyResult {
   if (call.status === 'decided') return { ok: false, reason: 'already_decided' };
   return {

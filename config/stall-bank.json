@@ -1,0 +1,26 @@
+{
+  "note": "Approved decoy lines (Requirement 13.4). Every line must pass the decoy line checker (src/decoy/check.ts): no digits, no dates, no addresses, no names offered as the owner, no agreement words, at most 25 words. The stall bank loader refuses the whole file if one line fails. 'clip' is the id the owner's own recorded clip will have in task 13; until then the plain synthetic voice reads the text. The decoy never answers a question about the owner, never agrees and never promises anything.",
+  "lines": [
+    { "id": "stall-hello", "intent": "stall", "clip": "clip-hello", "text": "Hello? Who is this?" },
+    { "id": "stall-glasses", "intent": "stall", "clip": "clip-glasses", "text": "Oh, hello. Hold on, let me find my glasses." },
+    { "id": "stall-tv", "intent": "stall", "clip": "clip-tv", "text": "One moment, I have to turn the television down." },
+    { "id": "stall-kettle", "intent": "stall", "clip": "clip-kettle", "text": "Hang on, the kettle is whistling." },
+    { "id": "stall-pen", "intent": "stall", "clip": "clip-pen", "text": "Let me get a pen. Where did I put it?" },
+    { "id": "mishear-again", "intent": "mishear", "clip": "clip-again", "text": "Sorry, say that again?" },
+    { "id": "mishear-line", "intent": "mishear", "clip": "clip-line", "text": "I did not catch that. The line is bad." },
+    { "id": "mishear-louder", "intent": "mishear", "clip": "clip-louder", "text": "What was that? Could you speak up a little?" },
+    { "id": "mishear-hearing", "intent": "mishear", "clip": "clip-hearing", "text": "Pardon? My hearing is not what it was." },
+    { "id": "ask-why", "intent": "ask_back", "clip": "clip-why", "text": "Why are you calling me, exactly?" },
+    { "id": "ask-company", "intent": "ask_back", "clip": "clip-company", "text": "Which company did you say you were with?" },
+    { "id": "ask-number", "intent": "ask_back", "clip": "clip-number", "text": "Who gave you this number?" },
+    { "id": "ask-slower", "intent": "ask_back", "clip": "clip-slower", "text": "Can you explain that more slowly?" },
+    { "id": "ask-about", "intent": "ask_back", "clip": "clip-about", "text": "Wait, what is this about again?" },
+    { "id": "ask-bill", "intent": "ask_back", "clip": "clip-bill", "text": "Is this about my cable bill? I am confused." },
+    { "id": "wander-cat", "intent": "wander_off", "clip": "clip-cat", "text": "My cat just knocked something over. Hold on a second." },
+    { "id": "wander-door", "intent": "wander_off", "clip": "clip-door", "text": "Oh dear, someone is at the door. Do not go anywhere." },
+    { "id": "wander-room", "intent": "wander_off", "clip": "clip-room", "text": "I forgot why I came into this room. What were you saying?" },
+    { "id": "wander-garden", "intent": "wander_off", "clip": "clip-garden", "text": "Sorry, I was thinking about my garden. Where were we?" },
+    { "id": "end-door", "intent": "end", "clip": "clip-end-door", "text": "Oh, I have to go now. Somebody is at the door. Goodbye." },
+    { "id": "end-must", "intent": "end", "clip": "clip-end-must", "text": "I am sorry, I really must go. Goodbye now." }
+  ]
+}

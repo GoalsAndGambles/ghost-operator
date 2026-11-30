@@ -5,7 +5,7 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { buildReviewCard } from '../owner/card.js';
-import { isOwnerAction } from '../owner/calls.js';
+import { isOwnerAction, type OwnerAction } from '../owner/calls.js';
 import { verifyReviewToken } from '../owner/links.js';
 import { decideCall } from '../owner/state.js';
 import type { OwnerStore } from './store.js';
@@ -29,6 +29,9 @@ export interface OwnerDeps {
   readonly smsConfig?: SmsReplyConfig;
   readonly badDomains?: ReadonlySet<string>;
   readonly brands?: readonly Brand[];
+  // Called after the owner's decision is saved, so the live call can act on it (task 5.4).
+  // It is not awaited: the owner's page answers at once.
+  readonly onDecision?: (callId: string, action: OwnerAction) => Promise<void>;
 }
 
 // Returns true when the request was handled here.
@@ -83,6 +86,9 @@ export async function handleOwnerRoute(
         return true;
       }
       deps.store.set(result.state);
+      if (deps.onDecision !== undefined) {
+        void deps.onDecision(verified.callId, action).catch(() => undefined);
+      }
       sendJson(res, 200, { ok: true, card: buildReviewCard(result.call, deps.now()) });
       return true;
     }

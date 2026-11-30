@@ -40,16 +40,16 @@ Draft written outside Kiro on Nov 22, 2026. After approving requirements and des
   - [x] 4.4 Scam Watch watch-list feed reader
     - _Requirements: 5.6_
 
-- [ ] 5. Telephony
-  - [ ] 5.1 Incoming webhook: signature check, screening and recording notice, name or code prompt
+- [x] 5. Telephony
+  - [x] 5.1 Incoming webhook: signature check, screening and recording notice, name or code prompt
     - _Requirements: 1.1, 1.2, 1.4, 3.1_
-  - [ ] 5.2 Screening interview over speech gathers
+  - [x] 5.2 Screening interview over speech gathers
     - _Requirements: 4.1 to 4.7_
-  - [ ] 5.3 Hold queue with music and keypress options
+  - [x] 5.3 Hold queue with music and keypress options
     - _Requirements: 6.1, 6.6_
-  - [ ] 5.4 Connect with whisper, voicemail, callback confirm, goodbye
+  - [x] 5.4 Connect with whisper, voicemail, callback confirm, goodbye
     - _Requirements: 6.3, 6.4, 7.1, 7.2_
-  - [ ] 5.5 45 second timeout rule
+  - [x] 5.5 45 second timeout rule
     - _Requirements: 6.5_
 
 - [x] 6. Owner page and alerts
@@ -86,7 +86,7 @@ Draft written outside Kiro on Nov 22, 2026. After approving requirements and des
 - [ ] 12. Confuse scammers (decoy mode)
   - [x] 12.1 High-confidence scam rule and decoy line checker (pure) with property tests
     - _Requirements: 13.1, 13.2, 13.3, 13.5_
-  - [ ] 12.2 Stall bank, decoy loop over speech gathers, 10 minute and daily caps, recording
+  - [x] 12.2 Stall bank, decoy loop over speech gathers, 10 minute and daily caps, recording
     - _Requirements: 13.4, 13.6, 13.7_
 
 - [ ] 13. Mimic the owner's voice (opt-in)

@@ -13,15 +13,23 @@ describe('render.yaml (deploy prep, nothing is deployed)', () => {
     expect(yaml.match(/^\s+- type: /gm)).toHaveLength(1);
     expect(yaml).toMatch(/^\s+- type: web$/m);
     expect(yaml).toMatch(/^\s+plan: free$/m);
-    expect(yaml).toMatch(/^\s+buildCommand: npm ci && npm run build$/m);
+    expect(yaml).toMatch(/^\s+buildCommand: npm ci && npm run gate$/m);
     expect(yaml).toMatch(/^\s+startCommand: npm start$/m);
     expect(yaml).toMatch(/^\s+healthCheckPath: \/health$/m);
     expect(yaml).toMatch(/^\s+autoDeployTrigger: "off"$/m);
   });
 
-  it('keeps the gate as a pre-deploy line that is off on the free plan', () => {
-    expect(yaml).toMatch(/^\s+# preDeployCommand: npm run gate$/m);
+  it('runs the gate as the build command, because the free plan has no pre-deploy step', () => {
+    expect(yaml).toMatch(/^\s+buildCommand: npm ci && npm run gate$/m);
+    expect(pkg.scripts['gate']).toContain('npm run build');
     expect(yaml).not.toMatch(/^\s+preDeployCommand:/m);
+    expect(yaml).toMatch(/pre-deploy command only on paid/);
+  });
+
+  it('names the variables the live call path needs', () => {
+    for (const name of ['OWNER_PHONE_NUMBER', 'HOLD_KEYPRESS', 'DECOY_MODE', 'HOLD_MUSIC_URL', 'GHOST_OPERATOR_NUMBER', 'PUBLIC_BASE_URL', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN']) {
+      expect(keys(), name).toContain(name);
+    }
   });
 
   it('lists variable names only, each set in the dashboard, with no value anywhere', () => {

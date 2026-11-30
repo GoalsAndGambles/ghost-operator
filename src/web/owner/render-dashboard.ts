@@ -35,7 +35,7 @@ export function renderLog(log: readonly LogEntry[]): string {
         (e) =>
           '<li><div><strong>' + escapeHtml(ACTION_LABEL[e.action] ?? e.action) + '</strong> for ' + escapeHtml(e.number) +
           '<br><span class="note">' + escapeHtml(when(e.decidedAt)) + ', ' +
-          (e.decidedBy === 'owner' ? 'you decided' : e.decidedBy === 'rules' ? 'decided right away by the rules' : 'decided by the 45 second rule') +
+          (e.decidedBy === 'owner' ? 'you decided' : e.decidedBy === 'rules' ? 'decided right away by the rules' : e.decidedBy === 'caller' ? 'chosen by the caller' : 'decided by the 45 second rule') +
           '. Suggested: ' + escapeHtml(e.recommended.replace('_', ' ')) + ' (risk ' + escapeHtml(e.risk) + ').' +
           (e.codeName ? ' Access code used: ' + escapeHtml(e.codeName) + '.' : '') +
           '</span><br><span class="note">' + e.reasons.map(escapeHtml).join(' ') + '</span></div>' +

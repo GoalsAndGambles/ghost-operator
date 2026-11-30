@@ -83,10 +83,21 @@ export interface IngestResult {
 // ordinary words in a text are never counted as wrong guesses.
 const CODE_RE = /\bcode\s*[:=]?\s*([A-Za-z0-9]{4,12})\b/i;
 
+// Every `code <value>` is read, then every copy of every value is removed,
+// whatever its case and wherever it sits. The first value is the one checked
+// and counted as a try.
 export function redactCode(body: string): { readonly text: string; readonly value?: string } {
-  const m = CODE_RE.exec(body);
-  if (m === null || m[1] === undefined) return { text: body };
-  return { text: body.replace(CODE_RE, 'code [removed]'), value: m[1] };
+  const values = [...body.matchAll(new RegExp(CODE_RE.source, 'gi'))].map((m) => m[1]).filter((v): v is string => v !== undefined);
+  const first = values[0];
+  if (first === undefined) return { text: body };
+  const MARK = '\u0000';
+  const copies = new RegExp([...new Set(values.map((v) => v.toLowerCase()))].sort((a, b) => b.length - a.length).join('|'), 'gi');
+  const text = body
+    .replace(/\u0000/g, '')
+    .replace(copies, MARK)
+    .replace(/\bcode\s*[:=]?\s*\u0000/gi, 'code ' + MARK)
+    .replace(/\u0000/g, '[removed]');
+  return { text, value: first };
 }
 
 function ftcFlag(who: string, facts: NumberLookupFacts): SmsFlag | undefined {
@@ -265,3 +276,5 @@ export function reviewPasted(
     ],
   };
 }
+
+

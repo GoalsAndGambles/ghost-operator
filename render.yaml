@@ -6,10 +6,13 @@
 #
 # The judge simulator needs no environment variables. Every variable below is
 # optional, and none has a value here. Each is marked sync: false, which means
-# "set it in the Render dashboard". Never put a value in this file.
+# "set it in the Render dashboard". Never put a value in this file. The phone
+# variables (TWILIO_AUTH_TOKEN, PUBLIC_BASE_URL, GHOST_OPERATOR_NUMBER,
+# OWNER_PHONE_NUMBER and, for Connect and call redirects, TWILIO_ACCOUNT_SID)
+# turn the voice webhooks on.
 #
 # The free plan has no persistent disk, so data lives in memory and resets on
-# restart. The file path variables (OWNER_DATA_FILE, EXCHANGE_DATA_FILE and the
+# restart, and so do live call sessions. The file path variables (OWNER_DATA_FILE, EXCHANGE_DATA_FILE and the
 # other *_FILE variables) are left out on purpose.
 services:
   - type: web
@@ -17,12 +20,11 @@ services:
     runtime: node
     plan: free
     autoDeployTrigger: "off"
-    buildCommand: npm ci && npm run build
-    # The gate (typecheck, tests, build) as a pre-deploy step. Render offers a
-    # pre-deploy command only on paid web services, so on the free plan it is
-    # left off. Run "npm run gate" locally before every push. On a paid plan,
-    # remove the "#" below.
-    # preDeployCommand: npm run gate
+    # The gate (typecheck, tests, build) runs as the build command. Render offers a
+    # pre-deploy command only on paid web services, so on the free plan the build
+    # is where it can run. If the gate fails, the build fails and nothing is
+    # deployed. The gate already includes the build.
+    buildCommand: npm ci && npm run gate
     startCommand: npm start
     healthCheckPath: /health
     envVars:
@@ -31,6 +33,14 @@ services:
       - key: OWNER_LINK_SECRET
         sync: false
       - key: GHOST_OPERATOR_NUMBER
+        sync: false
+      - key: OWNER_PHONE_NUMBER
+        sync: false
+      - key: HOLD_KEYPRESS
+        sync: false
+      - key: DECOY_MODE
+        sync: false
+      - key: HOLD_MUSIC_URL
         sync: false
       - key: PUBLIC_BASE_URL
         sync: false

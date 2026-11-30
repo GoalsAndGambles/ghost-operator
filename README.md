@@ -5,12 +5,13 @@
 ## Status
 Built and tested: the decision engine (rules, reasons, grounding check), lookups (each off unless its key is set), access codes and the screening question bank, the owner page (review card, decision log, allow and block lists, access codes, report drafts, scam network hotspots and evidence packs), the setup wizard, text screening (links are read as text and never opened), the judge simulator, safety caps, report drafts, spoofing signals, the voice bot check, the scam network (signals, scoring, hotspots), the Scam Exchange routes and its MCP server. See `docs/STATUS.md` and `docs/KIRO-LOG.md` for the history.
 
+**Telephony and live decoy: built, not yet tested on a real phone.** The Twilio voice webhooks (`/voice/*`), the screening interview, the hold queue, Connect with a whisper, voicemail, callback, the 45 second rule and the decoy over live calls are built and tested with signed simulated Twilio requests. No real call has been made. Task 0 (the real-phone spike) has not been run, so two settings still depend on it: `HOLD_KEYPRESS` (whether a key press inside the hold queue works; default `during`, use `before` if it does not) and whether `StirVerstat` and `ForwardedFrom` arrive on forwarded calls (when `StirVerstat` is missing the caller ID rating is "not available", never passed or failed).
+
 **Not built yet:**
-- Telephony (task 5): no Twilio webhooks, hold queue, connect and whisper, or voicemail. Ghost Operator cannot answer a real phone call yet. Everything about calls works in the judge simulator only.
-- Decoy mode over live calls (task 12.2): the high-confidence rule and the decoy line checker exist, and the simulator shows whether the decoy would engage. Nothing is dialed or played.
-- Mimic the owner's voice (task 13): no consent recording, clips or playback.
+- Mimic the owner's voice (task 13): no consent recording, clips or playback. The decoy uses a plain synthetic voice.
 - Task 0 (the real-phone spike) has not been run.
 
+**Phone variables** (all optional, set in the host's dashboard, never in a file): `TWILIO_AUTH_TOKEN` and `PUBLIC_BASE_URL` turn the voice webhooks on (Twilio calls `PUBLIC_BASE_URL/voice/incoming`); `GHOST_OPERATOR_NUMBER` and `OWNER_PHONE_NUMBER` (E.164, for example +14045550111) let Connect call you; `TWILIO_ACCOUNT_SID` lets the server move live calls and place the Connect call; `HOLD_KEYPRESS` is `during` or `before`; `DECOY_MODE=on` turns decoy mode on; `HOLD_MUSIC_URL` is an optional https audio link for hold. Caps: `CAP_MINUTES_PER_DAY`, `CAP_LOOKUPS_PER_DAY`.
 ## Run it
 Needs Node 20 or newer. No keys, accounts or environment variables are needed for the simulator.
 

@@ -34,10 +34,11 @@ import type {
   LineType,
   NumberAttemptState,
   Signals,
+  InterviewState,
   Slot,
-  SlotAnswer,
   StirVerstat,
 } from '../engine/index.js';
+import { recordAnswer } from '../telephony/interview.js';
 import { reviewText as reviewSms, type SmsReview } from '../engine/sms-flags.js';
 import type { CallRecord, TranscriptTurn } from '../owner/calls.js';
 import { buildReport, isReportWorthy, type ReportDraft } from '../report/draft.js';
@@ -222,19 +223,15 @@ export function runSimCall(input: SimCallInput, now: number, callId?: string): S
 
   if (!validCode) {
     // Screening interview from the approved bank (Requirements 4.1, 4.2, 4.5).
-    const state: Partial<Record<Slot, SlotAnswer>> = {};
+    let state: InterviewState = {};
     let total = 0;
     while (total < MAX_QUESTIONS) {
       const next = pickNextQuestion(state, defaultBank, total, 0);
       if (next === null) break;
       steps.push({ who: 'operator', text: next.text });
-      const prev = state[next.slot];
       const text = input.answers[next.slot] ?? '';
-      state[next.slot] = {
-        text,
-        followupsAsked: prev === undefined || !prev.asked ? 0 : prev.followupsAsked + 1,
-        asked: true,
-      };
+      // The same answer recording the live call path uses (src/telephony/interview.ts).
+      state = recordAnswer(state, next.slot, text);
       steps.push({ who: 'caller', text: text === '' ? '(says nothing)' : text });
       total += 1;
     }

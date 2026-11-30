@@ -1,0 +1,25 @@
+Continue the ghost-operator spec with task 5 (telephony), then 12.2 (decoy over live calls), then one deploy fix. Read .kiro/specs/ghost-operator/requirements.md (Requirements 1, 3, 4, 6, 7, 11 and 13), design.md and tasks.md (including task 0), all steering in .kiro/steering, and docs/PHONE-TEST.md.
+
+State now: everything except tasks 0, 5, 12.2 and 13 is done; npm run gate passes with 551 tests; npm run eval and npm run e2e pass. The owner has not run the real-phone test (task 0) yet, so two things are unknown, and both must be handled behind settings, not guessed:
+- Whether a key press during hold works (Gather inside the Enqueue waitUrl). Setting HOLD_KEYPRESS with values "during" (default) or "before": with "before", the caller gets the keypad menu before being placed on hold.
+- Whether StirVerstat and ForwardedFrom arrive on forwarded calls. When StirVerstat is missing, the caller ID signal is "not available" (never treated as passed or failed); when ForwardedFrom is missing, the call still works.
+
+Do, one subtask at a time:
+1. 5.1 incoming call webhook: Twilio signature check (reuse src/server/twilio-signature.ts), the recording and screening notice, then "May I have your name, or your access code?".
+2. 5.2 screening interview over speech gathers, using the existing question bank and engine; lookups through the existing adapters and guardedLookup, bounded so a slow lookup never stalls the call.
+3. 5.3 hold queue with music and the keypress options, following HOLD_KEYPRESS.
+4. 5.4 connect with a whisper to the owner, voicemail, callback confirm, goodbye; the owner's decision from the review card now acts on the live call.
+5. 5.5 the 45 second rule: no owner decision in 45 seconds means voicemail (or what the requirements say), using the existing timeoutAction.
+6. 12.2 decoy over live speech gathers, only for high-confidence scams and only when decoy mode is on: stall bank, every line passes the existing decoy line checker, 10 minute and daily caps, recording notice.
+7. Wire the existing daily caps and lookup guards into the live call path.
+8. render.yaml: Render's free plan has no pre-deploy step, so make the gate run on deploy as the build command: "npm ci && npm run gate" (the gate already builds). Keep the existing comments accurate.
+
+Tests: drive the webhooks with signed simulated Twilio requests in tests (a test helper that signs like Twilio does), and check the TwiML returned at each step, both HOLD_KEYPRESS values, and calls with and without StirVerstat and ForwardedFrom. No real calls and no real Twilio API calls; no keys needed. Update the simulator only if it now shares code with the live path; it must still work with no environment variables.
+
+Rules:
+- Same as before: after each subtask run npm run gate, give the exit code and test count, and add one line to docs/KIRO-LOG.md. After step 8, run npm run eval and npm run e2e and report both.
+- No secrets, no real calls, texts, lookups, emails or pushes. Do not deploy, do not change any account or phone number.
+- No .skip, .only, empty tests or mocks of the unit under test. No em dashes in any file or message.
+- Do not change engine rules or eval labels just to make something pass; report disagreements.
+- In README.md, telephony moves from "not built" to "built, not yet tested on a real phone" (task 0 still decides HOLD_KEYPRESS). Do not claim it works on a real phone.
+- Stop after step 8 and summarize: what a real call would do step by step, the exact env vars the owner sets to go live, and what only the real-phone test can confirm.

@@ -8,7 +8,7 @@
 
 import { createCode, hashCode, constantTimeHashEqual, revokeCode } from '../engine/codes.js';
 import type { CodeRecord, ListMatch } from '../engine/types.js';
-import type { OwnerAction } from './calls.js';
+import type { DecisionSource, OwnerAction } from './calls.js';
 import type { OwnerState } from './state.js';
 import { isReportWorthy } from '../report/draft.js';
 import type { ReportKind } from '../report/draft.js';
@@ -134,7 +134,7 @@ export interface LogEntry {
   readonly receivedAt: number;
   readonly decidedAt: number;
   readonly action: OwnerAction;
-  readonly decidedBy: 'owner' | 'timeout' | 'rules';
+  readonly decidedBy: DecisionSource;
   readonly recommended: string;
   readonly risk: string;
   readonly reasons: readonly string[];

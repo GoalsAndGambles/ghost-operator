@@ -110,9 +110,14 @@ describe('dispatchReply is the only code that calls a sender', () => {
       }
     };
     walk(root);
+    expect(files.some((f) => f.replace(/\\/g, '/').endsWith('src/telephony/rest.ts'))).toBe(true);
     for (const f of files) {
       const src = readFileSync(f, 'utf8');
-      expect(src, f).not.toMatch(/api\.twilio\.com|Messages\.json|messages\.create|\/Messages/);
+      // The Twilio Calls API is used by the live call path (task 5), only through src/telephony/rest.ts.
+      // That file may not touch any messaging endpoint, and no other file may name the API host.
+      const isCallsAdapter = f.replace(/\\/g, '/').endsWith('src/telephony/rest.ts');
+      if (!isCallsAdapter) expect(src, f).not.toMatch(/api\.twilio\.com/);
+      expect(src, f).not.toMatch(/Messages\.json|messages\.create|\/Messages/);
       if (!f.endsWith('sms-reply.ts')) expect(src, f).not.toMatch(/\bsender\.send\(|smsSender\.send\(/);
     }
   });

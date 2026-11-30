@@ -1,0 +1,13 @@
+Bugfix, using a Kiro bugfix spec: an access code can be stored in a received text.
+
+Found by Claude Code re-running npm run gate after task 5. The property test in tests/owner/texts.test.ts, "property: an access code value never appears in stored texts or counters", fails on some random inputs. It passed on your run and fails about 1 run in 2 when looped. Reproduce it every time with fast-check seed 99131481 and path "10:22". The counterexample is ["length","","length"]: the access code is "length" and the text contains it twice. The stored body was " code [removed] length", so the second copy of the code was kept.
+
+Do:
+1. Create a bugfix spec under .kiro/specs (bug description, the reproduction above, expected behavior: every occurrence of an access code is removed from anything stored or counted, whatever its case and wherever it appears, current behavior, root cause, fix plan).
+2. Add a deterministic regression test with that exact input that fails on the current code; show it failing.
+3. Fix the redaction so all occurrences are removed; show the regression test and the property test passing.
+4. Check every other place that redacts access codes (calls, voicemail notes, logs, decision log, review cards) for the same first-occurrence-only bug, and add a test for each one you change.
+5. Run the property test in a loop of at least 20 runs and report that it passed every time; then run npm run gate, npm run eval and npm run e2e and report all three.
+6. Add a line to docs/KIRO-LOG.md (bugfix spec mode) and note it in the write-up questions there under spec-driven development.
+
+Rules: no .skip, .only, weakened assertions or narrowed generators to make it pass; the property stays as strict as it is. No em dashes. No secrets, no real calls or texts, no deploy. Stop and summarize when done.

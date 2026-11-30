@@ -1,0 +1,989 @@
+// The live call flow (task 5). Twilio posts to /voice/<route>; the server
+// route (src/server/voice-route.ts) checks the signature and hands the fields
+// here. Each handler returns TwiML as a string. This module never decides on
+// its own: every decision comes from the engine (decide, checkCode,
+// assessScam), and it only turns that into spoken lines and Twilio actions.
+//
+// Settings behind which the two open questions of task 0 are handled:
+//   HOLD_KEYPRESS     where the keypad menu goes (see config.ts)
+//   StirVerstat       missing means caller ID "not available" (inbound.ts)
+//   ForwardedFrom     optional, only recorded (inbound.ts)
+
+import { assessScam, checkCode, decide, defaultBank, detectEvasive, detectPressure, freshNumberState, pickNextQuestion } from '../engine/index.js';
+import { pickEndLine, pickStallLine, type StallBank } from '../decoy/stall.js';
+import type { CodeCheckResult, NumberAttemptState, Signals } from '../engine/index.js';
+import { HOLD_LIMIT_MS, timeoutAction, type CallInfo, type CallRecord, type OwnerAction } from '../owner/calls.js';
+import { decideWithCaps } from '../server/safety.js';
+import { listMatchFor, normalizeNumber } from '../owner/lists.js';
+import { addCall, decideCall, setCallbackNumber } from '../owner/state.js';
+import type { OwnerStore } from '../server/store.js';
+import type { CapTracker } from '../server/caps.js';
+import { createRateLimiter, type RateLimiter } from '../server/rate-limit.js';
+import type { LookupSet } from '../lookup/index.js';
+import type { NetworkSource } from '../lookup/network.js';
+import { buildAlert, type Alerter } from '../owner/alerts.js';
+import { codeInputFromDigits, codeInputFromSpeech } from './code-input.js';
+import type { TelephonyConfig } from './config.js';
+import { parseInbound } from './inbound.js';
+import { allAnswerText, answersBySlot, callbackNumberFrom, recordAnswer } from './interview.js';
+import { boundedBundle, liveSignals, startLookups, type SpoofConfig } from './lookups.js';
+import type { TwilioRest } from './rest.js';
+import { createSessionStore, isCallId, type CallSession, type SessionStore } from './session.js';
+import { whisperText } from './whisper.js';
+import * as tw from './twiml.js';
+
+export const RECORDING_NOTICE = 'This call is screened by an automated assistant and may be recorded.';
+export const NAME_OR_CODE_PROMPT = 'Thanks for calling. May I have your name, or your access code?';
+export const OWNER_RING_SECONDS = 20;
+
+export const SORRY_SILENCE = 'Sorry, I did not hear you.';
+// A lookup that is still running this long after the interview ends is treated as missing.
+export const DEFAULT_LOOKUP_BOUND_MS = 3500;
+
+export const HOLD_INTRO = 'Thank you. Please hold while I find the owner.';
+export const HOLD_OPTIONS = 'Press 1 to leave a voicemail, or press 2 to request a callback.';
+export const HOLD_MENU = HOLD_OPTIONS + ' Or stay on the line.';
+// Each hold loop is short, so the owner's decision and the 45 second rule are noticed quickly.
+export const HOLD_LOOP_SECONDS = 10;
+export const MENU_SECONDS = 5;
+
+// Requirement 13.6: a decoy call lasts at most 10 minutes. A timer ends it at exactly 10
+// minutes (by REST), and each turn ends it a little early so the goodbye is spoken in time.
+export const DECOY_MAX_MS = 10 * 60 * 1000;
+export const DECOY_SOFT_STOP_MS = DECOY_MAX_MS - 20_000;
+export const DECOY_LISTEN_SECONDS = 8;
+export const DECOY_MAX_SILENT_TURNS = 3;
+
+export const VOICE_ROUTES = [
+  'decoy-turn',
+  'decoy-recording',
+  'incoming',
+  'code',
+  'answer',
+  'hold-wait',
+  'hold-key',
+  'after-queue',
+  'route',
+  'voicemail-done',
+  'callback-confirm',
+  'owner-whisper',
+  'owner-accept',
+  'owner-status',
+  'dial-done',
+] as const;
+export type VoiceRoute = (typeof VOICE_ROUTES)[number];
+
+export function isVoiceRoute(name: string): name is VoiceRoute {
+  return (VOICE_ROUTES as readonly string[]).includes(name);
+}
+
+export interface FlowDeps {
+  readonly config: TelephonyConfig;
+  readonly store: OwnerStore;
+  readonly now: () => number;
+  readonly caps: CapTracker;
+  // Needed to sign the owner's review link.
+  readonly linkSecret: string;
+  readonly lookups?: LookupSet;
+  readonly networkSource?: NetworkSource;
+  readonly allowLookup?: () => boolean;
+  readonly lookupTimeoutMs?: number;
+  // How long the end of the interview waits for the lookups (default 3.5 seconds).
+  readonly lookupBoundMs?: number;
+  readonly spoof?: SpoofConfig;
+  readonly rest?: TwilioRest;
+  readonly alerter?: Alerter;
+  // How many calls one number may make per hour before it goes straight to voicemail.
+  readonly callLimiter?: RateLimiter;
+  readonly sessions?: SessionStore;
+  // The approved decoy lines. With none, decoy mode cannot start.
+  readonly stallBank?: StallBank;
+  readonly random?: () => number;
+  // Run n after ms, and return a function that cancels it. Tests pass a manual one.
+  readonly schedule?: (ms: number, fn: () => void) => () => void;
+}
+
+// The real timer. It never keeps the process alive by itself.
+export function realSchedule(ms: number, fn: () => void): () => void {
+  const t = setTimeout(fn, ms);
+  t.unref();
+  return () => clearTimeout(t);
+}
+
+export interface CallFlow {
+  // Returns a complete TwiML document.
+  handle(route: VoiceRoute, query: URLSearchParams, fields: Readonly<Record<string, string>>): Promise<string>;
+  // The owner's decision on the review card was saved. Act on the live caller (Requirement 6.3 and 6.4).
+  onOwnerDecision(callId: string, action: OwnerAction): Promise<void>;
+}
+
+const MAX_NUMBER_STATES = 5000;
+export const CALLS_PER_HOUR = 10;
+
+// A recording link is kept only if it is an https link on twilio.com.
+function isTwilioHttps(value: string): boolean {
+  try {
+    const u = new URL(value);
+    return u.protocol === 'https:' && (u.hostname === 'twilio.com' || u.hostname.endsWith('.twilio.com'));
+  } catch {
+    return false;
+  }
+}
+
+export function createCallFlow(deps: FlowDeps): CallFlow {
+  const cfg = deps.config;
+  const base = (cfg.publicBaseUrl ?? '').replace(/\/+$/, '');
+  const sessions = deps.sessions ?? createSessionStore(deps.now);
+  // Wrong-code counts per number, kept for 24 hours by the engine (Requirement 3.4).
+  const numberStates = new Map<string, NumberAttemptState>();
+  const schedule = deps.schedule ?? realSchedule;
+  const callLimiter = deps.callLimiter ?? createRateLimiter(CALLS_PER_HOUR, 60 * 60 * 1000);
+  const allowLookup = deps.allowLookup ?? ((): boolean => deps.caps.tryConsume('lookups', 1, deps.now()));
+
+  const url = (name: string, params: Readonly<Record<string, string>> = {}): string => {
+    const qs = new URLSearchParams(params).toString();
+    return base + '/voice/' + name + (qs === '' ? '' : '?' + qs);
+  };
+
+  // --- Records ---
+
+  const callInfo = (s: CallSession): CallInfo => ({
+    to: s.to,
+    callSid: s.callSid,
+    forwardedFrom: s.forwardedFrom,
+    stirVerstat: s.stirVerstat,
+  });
+
+  // Every spoken line is also kept in the transcript (Requirement 4.7).
+  function say(s: CallSession, text: string): string {
+    s.transcript.push({ speaker: 'operator', text });
+    return tw.say(text);
+  }
+
+  function patchCall(callId: string, change: (c: CallRecord) => CallRecord): void {
+    const state = deps.store.get();
+    const call = state.calls[callId];
+    if (call === undefined) return;
+    deps.store.set({ ...state, calls: { ...state.calls, [callId]: change(call) } });
+  }
+
+  function callbackFromSlots(s: CallSession): string | undefined {
+    const said = s.slots.callback?.text;
+    return said === undefined ? undefined : callbackNumberFrom(said);
+  }
+
+  // A call that was decided without holding the caller (list, code, rules).
+  function recordImmediate(
+    s: CallSession,
+    signals: Signals,
+    action: 'connect' | 'block' | 'voicemail',
+    recommendation = decide(signals),
+    liveNote?: string,
+  ): void {
+    s.signals = signals;
+    const call: CallRecord = {
+      id: s.callId,
+      simulated: false,
+      receivedAt: s.startedAt,
+      holdStartedAt: s.startedAt,
+      signals,
+      recommendation,
+      transcript: [...s.transcript],
+      status: 'decided',
+      decided: { action, at: deps.now(), source: 'rules' },
+      callbackNumber: callbackFromSlots(s),
+      telephony: callInfo(s),
+      liveNote,
+    };
+    deps.store.set(addCall(deps.store.get(), call));
+  }
+
+  // --- Spoken pieces (each returns TwiML verbs, not a whole document) ---
+
+  function goodbyeBlocked(s: CallSession): string {
+    s.phase = 'blocked';
+    return say(s, 'We cannot take your call. Goodbye.') + tw.hangup();
+  }
+
+  // Voicemail: up to 2 minutes (Requirement 7.1). Only a caller who is sent
+  // here is recorded, and the notice at the start of the call covered it.
+  function voicemailVerbs(callId: string | undefined, lead?: string): string {
+    return (
+      tw.say((lead === undefined ? '' : lead + ' ') + 'Please leave your message after the tone. You have up to two minutes. Press pound when you are done.') +
+      tw.record({
+        maxLength: 120,
+        finishOnKey: '#',
+        playBeep: 'true',
+        action: url('voicemail-done', callId === undefined ? {} : { callId }),
+      }) +
+      tw.say('We did not get a message. Goodbye.') +
+      tw.hangup()
+    );
+  }
+
+  // Connect now, for an allow-listed number or a valid access code. The owner's
+  // phone rings from the Ghost Operator number (saved in their contacts) and a
+  // whisper plays first. If they do not take it, the caller goes to voicemail.
+  function connectNowVerbs(s: CallSession): string {
+    if (cfg.ownerNumber === undefined || cfg.ghostNumber === undefined) {
+      return voicemailVerbs(s.callId, 'The owner cannot be reached right now.');
+    }
+    s.phase = 'connecting';
+    return (
+      say(s, 'Connecting you now.') +
+      tw.dial(
+        { callerId: cfg.ghostNumber, timeout: OWNER_RING_SECONDS, action: url('dial-done', { callId: s.callId }) },
+        tw.number(cfg.ownerNumber, { url: url('owner-whisper', { callId: s.callId, mode: 'direct' }) }),
+      )
+    );
+  }
+
+  function codePromptVerbs(s: CallSession, lead?: string): string {
+    const text = lead ?? NAME_OR_CODE_PROMPT;
+    s.transcript.push({ speaker: 'operator', text });
+    return (
+      tw.gather(
+        { input: 'dtmf speech', finishOnKey: '#', timeout: 6, speechTimeout: 'auto', action: url('code', { callId: s.callId }) },
+        tw.say(text),
+      ) + tw.redirect(url('code', { callId: s.callId, silent: '1' }))
+    );
+  }
+
+  // --- 5.1 Incoming call ---
+
+  async function incoming(fields: Readonly<Record<string, string>>): Promise<string> {
+    const parsed = parseInbound(fields);
+    if (!parsed.ok) return tw.say('Sorry, this call cannot be taken. Goodbye.') + tw.hangup();
+    const c = parsed.call;
+    const now = deps.now();
+    const s = sessions.create({
+      callSid: c.callSid,
+      from: c.from,
+      to: c.to,
+      forwardedFrom: c.forwardedFrom,
+      stirVerstat: c.stirVerstat,
+      stir: c.stir,
+      startedAt: now,
+      lookup: startLookups(
+        { lookups: deps.lookups, networkSource: deps.networkSource, allowLookup, timeoutMs: deps.lookupTimeoutMs },
+        c.from,
+        now,
+      ),
+    });
+    // Requirement 1.4: every caller hears the notice before any question.
+    const notice = say(s, RECORDING_NOTICE);
+    const list = listMatchFor(deps.store.get(), c.from);
+    const listSignals: Signals = { from: c.from, stir: c.stir, listMatch: list };
+
+    // Requirement 5.2: a block-listed number ends politely and is logged.
+    if (list === 'block') {
+      const bye = goodbyeBlocked(s);
+      recordImmediate(s, listSignals, 'block');
+      return notice + bye;
+    }
+    // Requirement 5.1: an allow-listed number connects without holding.
+    if (list === 'allow') {
+      recordImmediate(s, listSignals, 'connect');
+      return notice + connectNowVerbs(s);
+    }
+    // Requirement 11.1: a spent minutes cap, or a number that keeps calling, means no interview and no hold.
+    // The code prompt stays, so a valid access code still connects (grounding rule 2).
+    if (deps.caps.isHit('minutes', now)) s.voicemailOnlyWhy = 'The daily minutes cap was reached, so the caller went straight to voicemail.';
+    else if (!callLimiter.take('from:' + c.from, now)) s.voicemailOnlyWhy = 'This number called more than ' + CALLS_PER_HOUR + ' times in an hour, so the caller went straight to voicemail.';
+    return notice + codePromptVerbs(s);
+  }
+
+  // --- 3.1 to 3.4 Access code ---
+
+  function numberStateFor(from: string): NumberAttemptState {
+    if (numberStates.size >= MAX_NUMBER_STATES && !numberStates.has(from)) {
+      const oldest = numberStates.keys().next();
+      if (oldest.done !== true) numberStates.delete(oldest.value);
+    }
+    return numberStates.get(from) ?? freshNumberState;
+  }
+
+  async function code(query: URLSearchParams, fields: Readonly<Record<string, string>>): Promise<string> {
+    const callId = query.get('callId');
+    const s = isCallId(callId) ? sessions.get(callId) : undefined;
+    if (s === undefined) return voicemailVerbs(undefined, 'Sorry, we lost track of this call.');
+    consumeMinutes(s);
+    if (s.phase !== 'code') return voicemailVerbs(s.callId);
+    const digits = (fields['Digits'] ?? '').trim();
+    const speech = (fields['SpeechResult'] ?? '').trim();
+    const input = digits !== '' ? codeInputFromDigits(digits) : speech !== '' ? codeInputFromSpeech(speech) : null;
+
+    if (input !== null) {
+      const numberState = numberStateFor(s.from);
+      const codes = deps.store.get().codes;
+      const now = deps.now();
+      let first: CodeCheckResult | undefined;
+      let valid: CodeCheckResult | undefined;
+      for (const candidate of input.candidates) {
+        const r = checkCode({ input: candidate, codes, callState: s.codeState, numberState, now });
+        first ??= r;
+        if (r.outcome.outcome === 'valid') {
+          valid = r;
+          break;
+        }
+      }
+      const result = valid ?? first;
+      if (result !== undefined) {
+        // A lone word that is not a code is never counted as a wrong try.
+        if (valid !== undefined || input.counts) {
+          s.codeState = result.callState;
+          numberStates.set(s.from, result.numberState);
+        }
+        const outcome = result.outcome.outcome;
+        // The code itself is never put in the transcript (Requirement 3.5).
+        if (outcome === 'valid' && valid !== undefined) return validCode(s, valid);
+        if (input.counts) {
+          if (outcome === 'call_locked' || outcome === 'number_locked') {
+            return startInterview(s, 'I cannot take any more codes on this call.');
+          }
+          return codePromptVerbs(s, 'That code did not work. Please try again, or say your name.');
+        }
+      }
+    }
+    // Silence at the first prompt: ask once more, then move on (Requirement 4.3).
+    if (digits === '' && speech === '' && s.codeSilences === 0) {
+      s.codeSilences = 1;
+      return codePromptVerbs(s, SORRY_SILENCE + ' ' + NAME_OR_CODE_PROMPT);
+    }
+    // Not a code. A spoken answer is the caller's name (Requirement 4.1).
+    return startInterview(s, undefined, digits === '' && speech !== '' ? speech : undefined);
+  }
+
+  function validCode(s: CallSession, result: CodeCheckResult): string {
+    const outcome = result.outcome;
+    if (outcome.outcome !== 'valid') return voicemailVerbs(s.callId);
+    s.accessCodeName = outcome.name;
+    const signals: Signals = { from: s.from, stir: s.stir, accessCode: { valid: true, name: outcome.name } };
+    // Requirement 3.2: connect without more screening, and log which code was used (its name, never its value).
+    recordImmediate(s, signals, 'connect');
+    return connectNowVerbs(s);
+  }
+
+  // --- 5.2 Screening interview (Requirement 4) ---
+
+  function questionVerbs(s: CallSession, text: string, slot: string): string {
+    s.transcript.push({ speaker: 'operator', text });
+    // A callback number may be said or typed.
+    const keypad = slot === 'callback';
+    return (
+      tw.gather(
+        {
+          input: keypad ? 'dtmf speech' : 'speech',
+          finishOnKey: keypad ? '#' : undefined,
+          timeout: 6,
+          speechTimeout: 'auto',
+          action: url('answer', { callId: s.callId }),
+        },
+        tw.say(text),
+      ) + tw.redirect(url('answer', { callId: s.callId, silent: '1' }))
+    );
+  }
+
+  async function startInterview(s: CallSession, lead?: string, firstAnswer?: string): Promise<string> {
+    s.phase = 'interview';
+    if (s.voicemailOnlyWhy !== undefined) return finishInterview(s);
+    s.interviewStartedAt = deps.now();
+    if (firstAnswer !== undefined) {
+      const said = firstAnswer.replace(/[\u2014\u2013]/g, ' ').trim().slice(0, 300);
+      s.transcript.push({ speaker: 'caller', text: said });
+      s.slots = recordAnswer(s.slots, 'name', said);
+      s.asked = 1;
+    }
+    return askNext(s, lead);
+  }
+
+  // The engine picks the next question from the approved bank, or says the
+  // interview is over (6 questions or 90 seconds, Requirement 4.2).
+  async function askNext(s: CallSession, lead?: string): Promise<string> {
+    const elapsed = deps.now() - (s.interviewStartedAt ?? s.startedAt);
+    const next = pickNextQuestion(s.slots, defaultBank, s.asked, elapsed);
+    if (next === null) return finishInterview(s);
+    s.pending = { slot: next.slot, text: next.text };
+    s.asked += 1;
+    s.repeated = false;
+    return questionVerbs(s, (lead === undefined ? '' : lead + ' ') + next.text, next.slot);
+  }
+
+  async function answer(query: URLSearchParams, fields: Readonly<Record<string, string>>): Promise<string> {
+    const callId = query.get('callId');
+    const s = isCallId(callId) ? sessions.get(callId) : undefined;
+    if (s === undefined) return voicemailVerbs(undefined, 'Sorry, we lost track of this call.');
+    consumeMinutes(s);
+    if (s.phase !== 'interview') return resume(s);
+    const pending = s.pending;
+    if (pending === undefined) return askNext(s);
+    const text = ((fields['Digits'] ?? '') !== '' ? fields['Digits'] ?? '' : fields['SpeechResult'] ?? '').replace(/[\u2014\u2013]/g, ' ').trim().slice(0, 300);
+    // Requirement 4.3: after 6 seconds of silence, ask once more, then move on.
+    if (text === '' && !s.repeated) {
+      s.repeated = true;
+      return questionVerbs(s, SORRY_SILENCE + ' ' + pending.text, pending.slot);
+    }
+    if (text !== '') s.transcript.push({ speaker: 'caller', text });
+    s.slots = recordAnswer(s.slots, pending.slot, text);
+    s.pending = undefined;
+    return askNext(s);
+  }
+
+  // Wait for the lookups (bounded), build the signals, and ask the engine.
+  async function finishInterview(s: CallSession): Promise<string> {
+    const now = deps.now();
+    const bundle = await boundedBundle(s.lookup, deps.lookupBoundMs ?? DEFAULT_LOOKUP_BOUND_MS);
+    const base = liveSignals({
+      from: s.from,
+      stir: s.stir,
+      bundle,
+      ownerNumber: cfg.ownerNumber,
+      spoof: deps.spoof,
+      answers: answersBySlot(s.slots),
+    });
+    const signals: Signals = {
+      ...base,
+      stated: { text: s.slots.reason?.text ?? '', pressure: detectPressure(allAnswerText(s.slots)) },
+      evasive: detectEvasive(s.slots),
+    };
+    const decision = decideWithCaps(signals, deps.caps, now);
+    s.signals = signals;
+    s.decision = decision;
+    // Requirement 13.1 to 13.3: only code rules can start the decoy, only with decoy mode on,
+    // and not when the daily minutes cap is used up.
+    const scam = assessScam(signals, cfg.decoyOn && deps.stallBank !== undefined && s.voicemailOnlyWhy === undefined && !deps.caps.isHit('minutes', now));
+    if (scam.highConfidence) return startDecoy(s, signals, decision);
+    return conclude(s, signals, decision);
+  }
+
+  function conclude(s: CallSession, signals: Signals, decision: NonNullable<CallSession['decision']>): string {
+    if (decision.action === 'block') {
+      recordImmediate(s, signals, 'block', decision);
+      return goodbyeBlocked(s);
+    }
+    if (decision.action === 'connect') {
+      recordImmediate(s, signals, 'connect', decision);
+      return connectNowVerbs(s);
+    }
+    // Holding costs paid minutes, so with a cap or a limit reached the caller goes to voicemail instead.
+    const why = s.voicemailOnlyWhy ?? (deps.caps.isHit('minutes', deps.now()) ? 'The daily minutes cap was reached, so the caller went straight to voicemail.' : undefined);
+    if (why !== undefined) {
+      s.phase = 'voicemail';
+      s.routeTo = 'voicemail';
+      recordImmediate(s, signals, 'voicemail', decision, why);
+      return voicemailVerbs(s.callId);
+    }
+    return holdVerbs(s);
+  }
+
+  // --- 5.3 Hold queue (Requirement 6.1 and 6.6) ---
+
+  // Tell the owner a caller is waiting. The alert holds only a signed link: no
+  // number, name or words (alerts.ts). A failed alert changes nothing, because
+  // the 45 second rule still applies.
+  function alertOwner(s: CallSession): void {
+    if (deps.alerter === undefined || base === '') return;
+    try {
+      const alert = buildAlert({ callId: s.callId, baseUrl: base, secret: deps.linkSecret, now: deps.now() });
+      void deps.alerter.alert(alert).catch(() => undefined);
+    } catch {
+      // A link secret that is too short cannot sign a link. The call still holds.
+    }
+  }
+
+  // Put the caller on hold. With HOLD_KEYPRESS=before the keypad menu plays
+  // first and the hold music has no keypad; with "during" (the default) the
+  // keypad is inside the hold loop (task 0 decides which one works on a real call).
+  function holdVerbs(s: CallSession): string {
+    createHeldRecord(s);
+    s.phase = 'hold';
+    s.holdStartedAt = deps.now();
+    // Requirement 6.5: with no decision after 45 seconds, the rules decide.
+    s.cancelTimer = schedule(HOLD_LIMIT_MS, () => void applyTimeout(s));
+    alertOwner(s);
+    const menu = cfg.holdKeypress === 'before' ? menuVerbs(s) : '';
+    return say(s, HOLD_INTRO) + menu + enqueueVerbs(s);
+  }
+
+  function menuVerbs(s: CallSession): string {
+    s.transcript.push({ speaker: 'operator', text: HOLD_MENU });
+    return tw.gather(
+      { numDigits: 1, timeout: MENU_SECONDS, action: url('hold-key', { callId: s.callId, menu: '1' }) },
+      tw.say(HOLD_MENU),
+    );
+  }
+
+  function enqueueVerbs(s: CallSession): string {
+    return tw.enqueue(s.callId, {
+      waitUrl: url('hold-wait', { callId: s.callId }),
+      action: url('after-queue', { callId: s.callId }),
+    });
+  }
+
+  // What the caller hears while waiting: music if HOLD_MUSIC_URL is set, else a spoken line.
+  function holdSound(): string {
+    return cfg.holdMusicUrl !== undefined ? tw.play(cfg.holdMusicUrl) : tw.pause(2);
+  }
+
+  // Twilio asks for this again and again while the caller is in the queue.
+  async function holdWait(query: URLSearchParams): Promise<string> {
+    const callId = query.get('callId');
+    const s = isCallId(callId) ? sessions.get(callId) : undefined;
+    // Leaving the queue sends the call to the queue's action URL, which finds the right next step.
+    if (s === undefined) return tw.leave();
+    consumeMinutes(s);
+    // The timer may be lost (a restart, a slow server). The clock here is the backstop for the 45 second rule.
+    if (s.phase === 'hold' && s.holdStartedAt !== undefined && deps.now() - s.holdStartedAt >= HOLD_LIMIT_MS) await applyTimeout(s);
+    // Connecting or bridged: keep waiting, a bridge may be starting. Never leave the queue then.
+    if (s.phase !== 'hold' && s.phase !== 'connecting' && s.phase !== 'bridged') return tw.leave();
+    if (s.phase === 'hold' && s.routeTo !== undefined) return tw.leave();
+    const again = tw.redirect(url('hold-wait', { callId: s.callId }));
+    if (cfg.holdKeypress === 'during') {
+      // The keypad inside the hold loop: Requirement 6.6, unconfirmed by Twilio's docs (task 0).
+      return (
+        tw.gather(
+          { numDigits: 1, timeout: HOLD_LOOP_SECONDS, action: url('hold-key', { callId: s.callId }) },
+          tw.say('Please hold. ' + HOLD_OPTIONS),
+          holdSound(),
+        ) + again
+      );
+    }
+    return tw.say('Please continue to hold.') + holdSound() + tw.pause(HOLD_LOOP_SECONDS) + again;
+  }
+
+  // Press 1 for voicemail, 2 for a callback (Requirement 6.6). Inside the queue
+  // the caller is told to leave it, and the queue's action URL does the rest.
+  function holdKey(query: URLSearchParams, fields: Readonly<Record<string, string>>): string {
+    const callId = query.get('callId');
+    const s = isCallId(callId) ? sessions.get(callId) : undefined;
+    if (s === undefined) return voicemailVerbs(undefined, 'Sorry, we lost track of this call.');
+    const inMenu = query.get('menu') === '1';
+    const digit = (fields['Digits'] ?? '').trim();
+    const stay = inMenu ? enqueueVerbs(s) : tw.redirect(url('hold-wait', { callId: s.callId }));
+    // Already moved on (the owner or the 45 second rule got there first): follow that.
+    if (s.routeTo !== undefined) return leaveOrRoute(s, inMenu);
+    if (s.phase !== 'hold') return stay;
+    if (digit !== '1' && digit !== '2') return stay;
+    s.transcript.push({ speaker: 'caller', text: digit === '1' ? '(pressed 1 for voicemail)' : '(pressed 2 for a callback)' });
+    if (!chooseRoute(s, digit === '1' ? 'voicemail' : 'callback', 'caller')) return stay;
+    return leaveOrRoute(s, inMenu);
+  }
+
+  function leaveOrRoute(s: CallSession, inMenu: boolean): string {
+    return inMenu ? routeVerbs(s) : tw.leave();
+  }
+
+  // Record where the caller goes next. The first decision wins (applyDecision),
+  // so a late key press cannot undo what the owner already chose.
+  function chooseRoute(s: CallSession, action: 'voicemail' | 'callback' | 'block', source: 'caller' | 'owner' | 'timeout'): boolean {
+    const r = decideCall(deps.store.get(), s.callId, action, deps.now(), source);
+    // Someone decided first (the owner tapped just before). Their decision stands and moves the caller.
+    if (!r.ok) return false;
+    deps.store.set(r.state);
+    s.cancelTimer?.();
+    s.cancelTimer = undefined;
+    s.phase = action === 'block' ? 'blocked' : action;
+    s.routeTo = action;
+    return true;
+  }
+
+  // Where the caller leg goes once it has left the queue, or was moved out of it.
+  function routeVerbs(s: CallSession): string {
+    switch (s.routeTo) {
+      case 'callback':
+        return callbackVerbs(s);
+      case 'block':
+        return goodbyeBlocked(s);
+      case 'voicemail':
+        return voicemailVerbs(s.callId);
+      default:
+        return s.phase === 'bridged' ? tw.hangup() : voicemailVerbs(s.callId);
+    }
+  }
+
+  // --- 12.2 Decoy over live speech gathers (Requirement 13) ---
+
+  const rand = deps.random ?? Math.random;
+  const ownerFacts = (): string[] => [cfg.ownerNumber, cfg.ghostNumber].filter((x): x is string => x !== undefined);
+
+  // Use the minutes since the last webhook of this call against the daily minutes
+  // cap. False means the cap does not have room for them.
+  function consumeMinutes(s: CallSession): boolean {
+    const n = deps.now();
+    const dt = Math.min(Math.max(0, n - s.lastTouchAt), 120_000);
+    s.lastTouchAt = n;
+    return dt === 0 ? true : deps.caps.tryConsume('minutes', dt / 60000, n);
+  }
+
+  function startDecoy(s: CallSession, signals: Signals, decision: NonNullable<CallSession['decision']>): string {
+    const now = deps.now();
+    s.phase = 'decoy';
+    s.decoyStartedAt = now;
+    const call: CallRecord = {
+      id: s.callId,
+      simulated: false,
+      receivedAt: s.startedAt,
+      holdStartedAt: now,
+      signals,
+      recommendation: decision,
+      transcript: [...s.transcript],
+      status: 'decided',
+      // The decoy takes the place of the block.
+      decided: { action: 'block', at: now, source: 'rules' },
+      callbackNumber: callbackFromSlots(s),
+      telephony: callInfo(s),
+      decoy: { startedAt: now, durationSec: 0, turns: 0, recording: deps.rest === undefined ? 'not_configured' : 'started' },
+    };
+    deps.store.set(addCall(deps.store.get(), call));
+    // Only decoy calls are recorded, as report evidence (Requirement 11.2). The notice at the start of the call covered it.
+    if (deps.rest !== undefined) {
+      deps.rest.startRecording(s.callSid, url('decoy-recording', { callId: s.callId })).catch(() => {
+        patchCall(s.callId, (c) => (c.decoy === undefined ? c : { ...c, decoy: { ...c.decoy, recording: 'failed' } }));
+      });
+      // Hard stop at 10 minutes even if the caller never stops talking.
+      s.cancelTimer = schedule(DECOY_MAX_MS, () => {
+        if (s.phase !== 'decoy' || deps.rest === undefined) return;
+        deps.rest.redirectCall(s.callSid, url('decoy-turn', { callId: s.callId, stop: 'time_limit' })).catch(() => undefined);
+      });
+    }
+    return decoyLineVerbs(s);
+  }
+
+  function decoyLineVerbs(s: CallSession): string {
+    const bank = deps.stallBank;
+    const line = bank === undefined ? undefined : pickStallLine(bank, s.decoyLines, s.decoyTurns, rand, { ownerFacts: ownerFacts() });
+    if (line === undefined) return endDecoy(s, 'no_safe_line');
+    s.decoyLines.push(line.id);
+    s.decoyTurns += 1;
+    s.transcript.push({ speaker: 'operator', text: line.text });
+    return (
+      tw.gather(
+        { input: 'speech', timeout: DECOY_LISTEN_SECONDS, speechTimeout: 'auto', action: url('decoy-turn', { callId: s.callId }) },
+        tw.say(line.text),
+      ) + tw.redirect(url('decoy-turn', { callId: s.callId, silent: '1' }))
+    );
+  }
+
+  function saveDecoy(s: CallSession, reason?: NonNullable<CallRecord['decoy']>['endReason']): void {
+    const now = deps.now();
+    patchCall(s.callId, (c) =>
+      c.decoy === undefined
+        ? c
+        : {
+            ...c,
+            transcript: [...s.transcript],
+            decoy: {
+              ...c.decoy,
+              durationSec: Math.max(0, Math.round((now - c.decoy.startedAt) / 1000)),
+              turns: s.decoyTurns,
+              ...(reason === undefined ? {} : { endedAt: now, endReason: reason }),
+            },
+          },
+    );
+  }
+
+  // End politely with a bank line, and save the transcript and duration (Requirement 13.7).
+  function endDecoy(s: CallSession, reason: NonNullable<NonNullable<CallRecord['decoy']>['endReason']>): string {
+    const bank = deps.stallBank;
+    const line = bank === undefined ? undefined : pickEndLine(bank, rand, { ownerFacts: ownerFacts() });
+    s.phase = 'ended';
+    s.cancelTimer?.();
+    s.cancelTimer = undefined;
+    if (line !== undefined) s.transcript.push({ speaker: 'operator', text: line.text });
+    saveDecoy(s, reason);
+    return (line === undefined ? '' : tw.say(line.text)) + tw.hangup();
+  }
+
+  function decoyTurn(query: URLSearchParams, fields: Readonly<Record<string, string>>): string {
+    const callId = query.get('callId');
+    const s = isCallId(callId) ? sessions.get(callId) : undefined;
+    if (s === undefined || s.phase !== 'decoy') return tw.hangup();
+    const stop = query.get('stop');
+    if (stop === 'time_limit') {
+      consumeMinutes(s);
+      return endDecoy(s, 'time_limit');
+    }
+    const said = (fields['SpeechResult'] ?? '').replace(/[\u2014\u2013]/g, ' ').trim().slice(0, 300);
+    if (said !== '') s.transcript.push({ speaker: 'caller', text: said });
+    s.decoySilent = said === '' ? s.decoySilent + 1 : 0;
+    // Requirement 13.6: the daily cap and the 10 minute limit end the call politely.
+    if (!consumeMinutes(s)) return endDecoy(s, 'daily_cap');
+    if (deps.now() - (s.decoyStartedAt ?? s.startedAt) >= DECOY_SOFT_STOP_MS) return endDecoy(s, 'time_limit');
+    if (s.decoySilent >= DECOY_MAX_SILENT_TURNS) return endDecoy(s, 'caller_silent');
+    const verbs = decoyLineVerbs(s);
+    // Saved after the line is chosen, so the stored turn count and transcript are current.
+    saveDecoy(s);
+    return verbs;
+  }
+
+  function decoyRecording(query: URLSearchParams, fields: Readonly<Record<string, string>>): string {
+    const callId = query.get('callId');
+    const recordingUrl = fields['RecordingUrl'] ?? '';
+    if (isCallId(callId) && isTwilioHttps(recordingUrl)) {
+      patchCall(callId, (c) => (c.decoy === undefined ? c : { ...c, decoy: { ...c.decoy, recordingUrl } }));
+    }
+    return '';
+  }
+
+  // --- 5.4 Callback confirm, Connect with a whisper, goodbye ---
+
+  // Read the number back (Requirement 7.2). Press 1 if right, or type another number.
+  function callbackVerbs(s: CallSession, correction = false): string {
+    const number = s.callbackNumber ?? callbackFromSlots(s) ?? s.from;
+    s.callbackNumber = number;
+    const text =
+      (correction ? 'Thank you. ' : '') +
+      'We will ask the owner to call you back at ' +
+      tw.speakDigits(number) +
+      '. Press 1 if that is right, or type a different number followed by pound.';
+    s.transcript.push({ speaker: 'operator', text });
+    return (
+      tw.gather(
+        { input: 'dtmf', finishOnKey: '#', timeout: 8, action: url('callback-confirm', { callId: s.callId }) },
+        tw.say(text),
+      ) + tw.redirect(url('callback-confirm', { callId: s.callId, silent: '1' }))
+    );
+  }
+
+  function callbackConfirm(query: URLSearchParams, fields: Readonly<Record<string, string>>): string {
+    const callId = query.get('callId');
+    const s = isCallId(callId) ? sessions.get(callId) : undefined;
+    if (s === undefined) return tw.say('Thank you. Goodbye.') + tw.hangup();
+    const digits = (fields['Digits'] ?? '').trim();
+    const typed = digits === '' || digits === '1' ? null : normalizeNumber(digits);
+    // One correction is allowed; the second answer is final (silence also counts as yes).
+    if (typed !== null && s.callbackRounds < 1) {
+      s.callbackRounds += 1;
+      s.callbackNumber = typed;
+      return callbackVerbs(s, true);
+    }
+    const final = s.callbackNumber ?? s.from;
+    deps.store.set(setCallbackNumber(deps.store.get(), s.callId, final));
+    return say(s, 'Thank you. The owner will call you back. Goodbye.') + tw.hangup();
+  }
+
+  // The caller leg moves to a new step by REST, so the owner's choice acts within 2 seconds.
+  // If REST is not set up or fails, the hold loop notices the new phase and the
+  // caller leaves the queue at the next loop (at most 10 seconds).
+  async function redirectCaller(s: CallSession): Promise<void> {
+    if (deps.rest === undefined) return;
+    try {
+      await deps.rest.redirectCall(s.callSid, url('route', { callId: s.callId }));
+    } catch {
+      // The hold loop is the fallback.
+    }
+  }
+
+  async function onOwnerDecision(callId: string, action: OwnerAction): Promise<void> {
+    const s = sessions.get(callId);
+    // Only a caller still waiting in the queue is moved. A caller who already chose voicemail is left alone.
+    if (s === undefined || s.phase !== 'hold') return;
+    s.cancelTimer?.();
+    s.cancelTimer = undefined;
+    if (action === 'connect') {
+      await startConnect(s);
+      return;
+    }
+    s.phase = action === 'block' ? 'blocked' : action;
+    s.routeTo = action;
+    await redirectCaller(s);
+  }
+
+  // Requirement 6.5: no owner decision in 45 seconds. The recommendation applies,
+  // except that connect becomes voicemail (timeoutAction in owner/calls.ts).
+  async function applyTimeout(s: CallSession): Promise<void> {
+    if (s.phase !== 'hold') return;
+    const call = deps.store.get().calls[s.callId];
+    if (call === undefined || call.status === 'decided') return;
+    const chosen = timeoutAction(call.recommendation.action);
+    // timeoutAction never returns connect; this keeps it that way even if it changed.
+    const action = chosen === 'connect' ? 'voicemail' : chosen;
+    if (!chooseRoute(s, action, 'timeout')) return;
+    await redirectCaller(s);
+  }
+
+  // Connect: call the owner from the Ghost Operator number, whisper, and bridge
+  // when they press 1. The caller keeps hearing hold music meanwhile.
+  async function startConnect(s: CallSession): Promise<void> {
+    s.phase = 'connecting';
+    if (cfg.ownerNumber === undefined || cfg.ghostNumber === undefined || deps.rest === undefined) {
+      await connectFailed(s, 'Connect could not call your phone because the owner number or the Twilio keys are not set up, so the caller was sent to voicemail.');
+      return;
+    }
+    try {
+      await deps.rest.createCall({
+        to: cfg.ownerNumber,
+        from: cfg.ghostNumber,
+        url: url('owner-whisper', { callId: s.callId, mode: 'queue' }),
+        statusCallback: url('owner-status', { callId: s.callId }),
+        timeoutSec: OWNER_RING_SECONDS,
+      });
+    } catch {
+      await connectFailed(s, 'Connect could not reach your phone, so the caller was sent to voicemail.');
+    }
+  }
+
+  // Requirement design "Error handling": a failed Connect sends the caller to voicemail and tells the owner on the card.
+  async function connectFailed(s: CallSession, note: string): Promise<void> {
+    if (s.phase === 'bridged') return;
+    s.phase = 'voicemail';
+    s.routeTo = 'voicemail';
+    patchCall(s.callId, (c) => ({ ...c, liveNote: note }));
+    await redirectCaller(s);
+  }
+
+  function ownerWhisper(query: URLSearchParams): string {
+    const callId = query.get('callId');
+    const mode = query.get('mode') === 'queue' ? 'queue' : 'direct';
+    const s = isCallId(callId) ? sessions.get(callId) : undefined;
+    if (s === undefined) return tw.say('Ghost Operator lost track of this call. Goodbye.') + tw.hangup();
+    const sentence = whisperText(s.signals ?? { from: s.from, stir: s.stir });
+    return (
+      tw.gather(
+        { numDigits: 1, timeout: 8, action: url('owner-accept', { callId: s.callId, mode }) },
+        tw.say('Ghost Operator. ' + sentence + ' Press 1 to take the call.'),
+      ) +
+      tw.say('No key was pressed. Goodbye.') +
+      tw.hangup()
+    );
+  }
+
+  function ownerAccept(query: URLSearchParams, fields: Readonly<Record<string, string>>): string {
+    const callId = query.get('callId');
+    const mode = query.get('mode') === 'queue' ? 'queue' : 'direct';
+    const s = isCallId(callId) ? sessions.get(callId) : undefined;
+    if (s === undefined) return tw.hangup();
+    if ((fields['Digits'] ?? '').trim() !== '1') {
+      // The owner declined. The status callback (queue mode) or the dial action (direct mode) sends the caller to voicemail.
+      return tw.say('Okay. The caller will be sent to voicemail.') + tw.hangup();
+    }
+    s.phase = 'bridged';
+    // Queue mode pulls the waiting caller out of the queue. Direct mode lets the bridge continue.
+    return mode === 'queue' ? tw.dial({}, tw.queue(s.callId)) : '';
+  }
+
+  // Status of the call to the owner. If it ended and the owner never took it, the caller goes to voicemail.
+  async function ownerStatus(query: URLSearchParams, fields: Readonly<Record<string, string>>): Promise<string> {
+    const callId = query.get('callId');
+    const s = isCallId(callId) ? sessions.get(callId) : undefined;
+    const status = fields['CallStatus'] ?? '';
+    const ended = ['completed', 'no-answer', 'busy', 'failed', 'canceled'].includes(status);
+    if (s !== undefined && ended && s.phase === 'connecting') {
+      await connectFailed(s, status === 'completed' ? 'You did not press 1, so the caller was sent to voicemail.' : 'Your phone did not answer (' + status + '), so the caller was sent to voicemail.');
+    }
+    return '';
+  }
+
+  // The direct connect (allow list or access code) ended.
+  function dialDone(query: URLSearchParams, fields: Readonly<Record<string, string>>): string {
+    const callId = query.get('callId');
+    const s = isCallId(callId) ? sessions.get(callId) : undefined;
+    if (s === undefined) return tw.hangup();
+    // The bridged minutes count against the daily cap too.
+    const secs = Number(fields['DialCallDuration'] ?? '0');
+    if (Number.isFinite(secs) && secs > 0) deps.caps.tryConsume('minutes', secs / 60, deps.now());
+    s.lastTouchAt = deps.now();
+    // Only a call the owner accepted (pressed 1) counts as connected. A call the owner hung up on during the whisper may also read as completed.
+    if ((fields['DialCallStatus'] ?? '') === 'completed' && s.phase === 'bridged') {
+      s.phase = 'ended';
+      return tw.hangup();
+    }
+    // Never drop the caller: the owner did not take it, so offer voicemail.
+    s.phase = 'voicemail';
+    s.routeTo = 'voicemail';
+    patchCall(s.callId, (c) => ({ ...c, liveNote: 'You did not take the call, so the caller was offered voicemail.' }));
+    return voicemailVerbs(s.callId, 'The owner is not available right now.');
+  }
+
+  function routeNow(query: URLSearchParams): string {
+    const callId = query.get('callId');
+    const s = isCallId(callId) ? sessions.get(callId) : undefined;
+    if (s === undefined) return voicemailVerbs(undefined, 'Sorry, we lost track of this call.');
+    return routeVerbs(s);
+  }
+  function afterQueue(query: URLSearchParams, fields: Readonly<Record<string, string>>): string {
+    const callId = query.get('callId');
+    const s = isCallId(callId) ? sessions.get(callId) : undefined;
+    if (s === undefined) return voicemailVerbs(undefined, 'Sorry, we lost track of this call.');
+    consumeMinutes(s);
+    const result = fields['QueueResult'] ?? '';
+    if (result === 'bridged') return tw.hangup();
+    if (result === 'hangup') return '';
+    return routeVerbs(s);
+  }
+  function createHeldRecord(s: CallSession): void {
+    const signals = s.signals;
+    const decision = s.decision;
+    if (signals === undefined || decision === undefined) return;
+    const call: CallRecord = {
+      id: s.callId,
+      simulated: false,
+      receivedAt: s.startedAt,
+      holdStartedAt: deps.now(),
+      signals,
+      recommendation: decision,
+      transcript: [...s.transcript],
+      status: 'on_hold',
+      callbackNumber: callbackFromSlots(s),
+      telephony: callInfo(s),
+    };
+    deps.store.set(addCall(deps.store.get(), call));
+  }
+
+  // A webhook arrived for a step the call is no longer on. Never drop the caller.
+  function resume(s: CallSession): string {
+    return voicemailVerbs(s.callId);
+  }
+  function voicemailDone(query: URLSearchParams, fields: Readonly<Record<string, string>>): string {
+    const callId = query.get('callId');
+    const recordingUrl = fields['RecordingUrl'] ?? '';
+    const duration = Number(fields['RecordingDuration'] ?? '0');
+    if (isCallId(callId) && isTwilioHttps(recordingUrl)) {
+      patchCall(callId, (c) => ({
+        ...c,
+        voicemail: { recordingUrl, durationSec: Number.isFinite(duration) ? Math.max(0, Math.round(duration)) : 0, at: deps.now() },
+      }));
+    }
+    return tw.say('Thank you. Goodbye.') + tw.hangup();
+  }
+
+  // --- Entry point ---
+
+  return {
+    async handle(route, query, fields) {
+      switch (route) {
+        case 'incoming':
+          return tw.response(await incoming(fields));
+        case 'code':
+          return tw.response(await code(query, fields));
+        case 'answer':
+          return tw.response(await answer(query, fields));
+        case 'hold-wait':
+          return tw.response(await holdWait(query));
+        case 'hold-key':
+          return tw.response(holdKey(query, fields));
+        case 'after-queue':
+          return tw.response(afterQueue(query, fields));
+        case 'decoy-turn':
+          return tw.response(decoyTurn(query, fields));
+        case 'decoy-recording':
+          return tw.response(decoyRecording(query, fields));
+        case 'route':
+          return tw.response(routeNow(query));
+        case 'callback-confirm':
+          return tw.response(callbackConfirm(query, fields));
+        case 'owner-whisper':
+          return tw.response(ownerWhisper(query));
+        case 'owner-accept':
+          return tw.response(ownerAccept(query, fields));
+        case 'owner-status':
+          return tw.response(await ownerStatus(query, fields));
+        case 'dial-done':
+          return tw.response(dialDone(query, fields));
+        case 'voicemail-done':
+          return tw.response(voicemailDone(query, fields));
+      }
+    },
+    onOwnerDecision,
+  };
+}

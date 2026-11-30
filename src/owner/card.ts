@@ -70,14 +70,25 @@ export function outcomeText(call: CallRecord): string | undefined {
       ? 'You chose'
       : call.decided.source === 'rules'
         ? 'The rules decided right away, without holding the caller:'
-        : 'No answer in 45 seconds, so the rules chose';
+        : call.decided.source === 'caller'
+          ? 'The caller chose'
+          : 'No answer in 45 seconds, so the rules chose';
   const labels: Readonly<Record<OwnerAction, string>> = {
     connect: 'Connect',
     voicemail: 'Voicemail',
     callback: 'Callback',
     block: 'Block',
   };
-  return by + ' ' + labels[call.decided.action] + '.';
+  const notes: string[] = [by + ' ' + labels[call.decided.action] + '.'];
+  if (call.decoy !== undefined) {
+    const secs = call.decoy.durationSec;
+    notes.push('Decoy mode kept the caller talking for ' + secs + (secs === 1 ? ' second.' : ' seconds.') + ' A report draft is ready.');
+  }
+  if (call.voicemail !== undefined) {
+    notes.push('The caller left a voicemail of ' + call.voicemail.durationSec + (call.voicemail.durationSec === 1 ? ' second.' : ' seconds.'));
+  }
+  if (call.liveNote !== undefined) notes.push(plain(call.liveNote));
+  return notes.join(' ');
 }
 
 export function buildReviewCard(call: CallRecord, now: number): ReviewCard {

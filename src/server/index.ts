@@ -1,6 +1,5 @@
 // HTTP server entry. It serves the health route, the owner API, the judge
-// simulator API and the built pages from dist/. Twilio webhooks (task 5) are
-// not here yet.
+// simulator API, the Twilio voice and text webhooks and the built pages from dist/.
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -19,7 +18,17 @@ import { createLookupsFromEnv, type LookupSet } from "../lookup/index.js";
 import { loadBadDomains } from "../lookup/domain-list.js";
 import { NO_REPLIES, smsReplyConfigFromEnv, type SmsReplyConfig, type SmsSender } from "../owner/sms-reply.js";
 import type { Alerter } from "../owner/alerts.js";
-import { createCapTracker, limitsFromEnv } from "./caps.js";
+import { createCapTracker, limitsFromEnv, type CapTracker } from "./caps.js";
+import { createVoiceRoutes } from "./voice-route.js";
+import { createCallFlow } from "../telephony/flow.js";
+import { telephonyConfigFromEnv, type TelephonyConfig } from "../telephony/config.js";
+import type { SpoofConfig } from "../telephony/lookups.js";
+import { createTwilioRest, type TwilioRest } from "../telephony/rest.js";
+import { loadCarrierTags, loadNanpaTable, loadSpoofWatchList } from "../lookup/spoof-config.js";
+import { normalizeNumber } from "../owner/lists.js";
+import { loadStallBank } from "../decoy/stall-load.js";
+import type { StallBank } from "../decoy/stall.js";
+import type { NetworkSource } from "../lookup/network.js";
 import { createExchange, createExchangeStore, parseInstallKeys, seedSimulated, type Exchange, type ExchangeStore } from "./exchange.js";
 
 export interface HealthResponse {
@@ -97,6 +106,17 @@ export interface AppOptions {
   readonly badDomains?: ReadonlySet<string>;
   // Scam Exchange (task 16). With none given, an in-memory Exchange with simulated demo data is used.
   readonly exchange?: Exchange;
+  // Voice calls (task 5). The webhooks are off until TWILIO_AUTH_TOKEN and PUBLIC_BASE_URL are set.
+  // Settings other than those two (HOLD_KEYPRESS, DECOY_MODE, OWNER_PHONE_NUMBER, HOLD_MUSIC_URL).
+  readonly telephony?: Partial<Pick<TelephonyConfig, 'holdKeypress' | 'decoyOn' | 'ownerNumber' | 'holdMusicUrl'>>;
+  readonly rest?: TwilioRest;
+  readonly caps?: CapTracker;
+  readonly spoof?: SpoofConfig;
+  readonly networkSource?: NetworkSource;
+  readonly lookupTimeoutMs?: number;
+  readonly schedule?: (ms: number, fn: () => void) => () => void;
+  // The approved decoy lines (config/stall-bank.json). With none, decoy mode cannot start.
+  readonly stallBank?: StallBank;
   // Extra route handlers (the judge simulator registers here). Return true when handled.
   readonly extraRoutes?: readonly ((req: IncomingMessage, res: ServerResponse, path: string) => Promise<boolean>)[];
 }
@@ -119,10 +139,42 @@ const DEFAULT_STATIC_DIR = fileURLToPath(new URL("../../dist", import.meta.url))
 
 export function createRequestHandler(options: AppOptions = {}) {
   const now = options.now ?? Date.now;
+  const ownerStore = options.store ?? createOwnerStore();
+  // With no secret set, links only work until the process restarts.
+  const linkSecret = options.linkSecret ?? randomBytes(32).toString("hex");
+  const exchange = options.exchange ?? defaultExchange(now, options.ownerKey);
+  const caps = options.caps ?? createCapTracker();
+  const telephony: TelephonyConfig = {
+    authToken: options.twilioAuthToken,
+    publicBaseUrl: options.publicBaseUrl,
+    ghostNumber: options.ghostNumber === undefined ? undefined : (normalizeNumber(options.ghostNumber) ?? undefined),
+    holdKeypress: options.telephony?.holdKeypress ?? "during",
+    decoyOn: options.telephony?.decoyOn ?? false,
+    ownerNumber: options.telephony?.ownerNumber,
+    holdMusicUrl: options.telephony?.holdMusicUrl,
+  };
+  const callFlow = createCallFlow({
+    config: telephony,
+    store: ownerStore,
+    now,
+    caps,
+    linkSecret,
+    lookups: options.lookups,
+    // The Scam Exchange is asked in this process, so there is no network hop (Requirement 15.3).
+    networkSource: options.networkSource ?? (async (number) => exchange.numberView(number)),
+    allowLookup: options.allowLookup,
+    lookupTimeoutMs: options.lookupTimeoutMs,
+    spoof: options.spoof,
+    schedule: options.schedule,
+    stallBank: options.stallBank,
+    rest: options.rest,
+    alerter: options.alerter,
+  });
   const deps: OwnerDeps = {
-    store: options.store ?? createOwnerStore(),
-    // With no secret set, links only work until the process restarts.
-    linkSecret: options.linkSecret ?? randomBytes(32).toString("hex"),
+    store: ownerStore,
+    linkSecret,
+    // The owner's decision on the review card acts on the live call.
+    onDecision: (callId, action) => callFlow.onOwnerDecision(callId, action),
     ownerKey: options.ownerKey,
     now,
     limiter: createRateLimiter(60, 60_000),
@@ -146,8 +198,13 @@ export function createRequestHandler(options: AppOptions = {}) {
     alerter: options.alerter,
     badDomains: options.badDomains,
   });
-  const exchange = options.exchange ?? defaultExchange(now, options.ownerKey);
-  const extra = [createSimRoutes(createRateLimiter(30, 60_000), now), createSetupRoutes(options.ghostNumber), ...(options.extraRoutes ?? [])];
+  const voiceRoutes = createVoiceRoutes({
+    flow: callFlow,
+    limiter: createRateLimiter(600, 60_000),
+    now,
+    authToken: options.twilioAuthToken,
+    publicBaseUrl: options.publicBaseUrl,
+  });  const extra = [createSimRoutes(createRateLimiter(30, 60_000), now), createSetupRoutes(options.ghostNumber), ...(options.extraRoutes ?? [])];
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     try {
@@ -158,6 +215,11 @@ export function createRequestHandler(options: AppOptions = {}) {
       }
       if (path.startsWith("/exchange/")) {
         if (await exchange.handle(req, res, path)) return;
+        sendJson(res, 404, { ok: false, error: "not found" });
+        return;
+      }
+      if (path.startsWith("/voice/")) {
+        if (await voiceRoutes(req, res, path)) return;
         sendJson(res, 404, { ok: false, error: "not found" });
         return;
       }
@@ -226,6 +288,20 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
   const exchangeStore = createExchangeStore(exchangeFile);
   // Demo data is loaded when the Exchange is in memory only, or when asked for.
   if (exchangeFile === undefined || env["EXCHANGE_SEED_SIMULATED"] === "true") seedSimulated(exchangeStore, Date.now());
+  const telephony = telephonyConfigFromEnv(env);
+  const accountSid = envValue(env, "TWILIO_ACCOUNT_SID");
+  const authToken = envValue(env, "TWILIO_AUTH_TOKEN");
+  let rest: TwilioRest | undefined;
+  try {
+    rest = accountSid !== undefined && authToken !== undefined ? createTwilioRest({ accountSid, authToken }) : undefined;
+  } catch {
+    // A bad account id leaves the live Connect and redirect actions off. Calls still fall back to voicemail.
+    rest = undefined;
+  }
+  const stallBankResult = loadStallBank();
+  const watch = loadSpoofWatchList();
+  const nanpa = loadNanpaTable();
+  const carrierTags = loadCarrierTags();
   const exchange = createExchange({
     store: exchangeStore,
     now: Date.now,
@@ -247,6 +323,21 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     smsConfig: smsReplyConfigFromEnv(env),
     lookups: createLookupsFromEnv(env),
     allowLookup: () => caps.tryConsume("lookups", 1, Date.now()),
+    caps,
+    rest,
+    // A stall bank that fails the checker leaves decoy mode off, and calls are screened as usual.
+    stallBank: stallBankResult.ok ? stallBankResult.bank : undefined,
+    telephony: {
+      holdKeypress: telephony.holdKeypress,
+      decoyOn: telephony.decoyOn,
+      ownerNumber: telephony.ownerNumber,
+      holdMusicUrl: telephony.holdMusicUrl,
+    },
+    spoof: {
+      watch: watch.ok ? watch.value : undefined,
+      nanpa: nanpa.ok ? nanpa.value : undefined,
+      carrierTags: carrierTags.ok ? carrierTags.value : undefined,
+    },
     badDomains: badDomains.ok ? badDomains.value : undefined,
   }).then(({ port }) => {
     console.log(`ghost-operator listening on http://localhost:${port}`);

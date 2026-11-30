@@ -5,7 +5,7 @@
 // Type-only engine imports keep this bundle-safe.
 
 import type { CodeRecord } from '../engine/types.js';
-import type { CallRecord, OwnerAction } from './calls.js';
+import type { CallRecord, DecisionSource, OwnerAction } from './calls.js';
 import { applyDecision } from './calls.js';
 import type { ReportKind } from '../report/draft.js';
 import type { TextRecord, TextState } from './texts.js';
@@ -59,7 +59,7 @@ export function decideCall(
   callId: string,
   action: OwnerAction,
   now: number,
-  source: 'owner' | 'timeout' | 'rules' = 'owner',
+  source: DecisionSource = 'owner',
 ): DecideResult {
   const call = state.calls[callId];
   if (call === undefined) return { ok: false, reason: 'not_found' };
@@ -84,5 +84,17 @@ export function decideCall(
     ok: true,
     call: applied.call,
     state: { ...state, calls: { ...state.calls, [callId]: applied.call }, callbacks },
+  };
+}
+
+// The caller confirmed (or corrected) their callback number (Requirement 7.2).
+// It updates the call and, if the callback is already listed, the list entry.
+export function setCallbackNumber(state: OwnerState, callId: string, number: string): OwnerState {
+  const call = state.calls[callId];
+  if (call === undefined) return state;
+  return {
+    ...state,
+    calls: { ...state.calls, [callId]: { ...call, callbackNumber: number } },
+    callbacks: state.callbacks.map((c) => (c.callId === callId ? { ...c, number } : c)),
   };
 }

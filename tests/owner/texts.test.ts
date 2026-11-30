@@ -195,3 +195,28 @@ describe('text screening properties', () => {
     );
   });
 });
+
+describe('bugfix: every copy of an access code is removed (bugfix-code-redaction)', () => {
+  it('regression: seed 99131481 path 10:22, the code twice in one text', () => {
+    const r = ingestText(withCode('length'), text(' code: length length'), ctx);
+    expect(r.record.body).toBe(' code [removed] [removed]');
+    expect(JSON.stringify(r.state.texts)).not.toContain('length');
+    expect(JSON.stringify(r.state.textState)).not.toContain('length');
+    expect(redactCode(' code length length').text).not.toContain('length');
+  });
+
+  it('removes copies in any case and inside other words', () => {
+    const out = redactCode('code Maple1947 and MAPLE1947 or maple1947x').text;
+    expect(out.toLowerCase()).not.toContain('maple1947');
+  });
+
+  it('removes the value of a second "code" word too, and still reports the first value', () => {
+    const out = redactCode('code abcd1234 then code: wxyz9876');
+    expect(out.value).toBe('abcd1234');
+    expect(out.text).not.toMatch(/abcd1234|wxyz9876/i);
+  });
+
+  it('pasted text is cleaned the same way', () => {
+    expect(JSON.stringify(reviewPasted('code maple1947 maple1947 MAPLE1947', []))).not.toMatch(/maple1947/i);
+  });
+});
