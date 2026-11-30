@@ -13,6 +13,7 @@ Write a line or two after each session. Put screenshots in `docs/kiro-shots/`. T
 - 2026-11-22 (late night): a Claude Code research subagent studied attacks on software updates and patches; Claude Code wrote docs/UPDATE-SECURITY.md (plan only, nothing set up). No application code.
 - 2026-11-22 (late night): while Kiro was out of credits, Claude Code wrote docs/PHONE-TEST.md (no-code Twilio TwiML Bin test for task 0), docs/CALLER-SCRIPTS.md (plain-text eval scenarios for Kiro to convert), docs/DEVPOST-DRAFT.md, and ran gitleaks 8.30.1 over the full history of both repos: no leaks found. No application code.
 - 2026-11-23: Claude Code added a dated countdown to Dec 4 and a check of the Devpost draft against the official rules page to docs/STATUS.md, and wrote docs/KIRO-RESUME.md and docs/KIRO-RESUME-PROMPT.txt (the prompt for Kiro to resume at task 14.1). No application code.
+- 2026-11-29: Claude Code checked whether Kiro can build again: kiro-cli 3.5.0 is logged in with the owner's GitHub account, and a one-line headless prompt with no tools returned "The monthly usage limit has been reached". The Kiroween credits are not redeemed on this login yet, so task 14.1 has not resumed. No application code.
 
 ## Sessions
 | Date | Kiro surface (IDE, CLI, Web, Crew) | Mode (spec, vibe, bugfix) | What happened | What Kiro got right or wrong | Screenshot |
