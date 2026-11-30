@@ -36,7 +36,9 @@ export function renderLog(log: readonly LogEntry[]): string {
           '. Suggested: ' + escapeHtml(e.recommended.replace('_', ' ')) + ' (risk ' + escapeHtml(e.risk) + ').' +
           (e.codeName ? ' Access code used: ' + escapeHtml(e.codeName) + '.' : '') +
           '</span><br><span class="note">' + e.reasons.map(escapeHtml).join(' ') + '</span></div>' +
-          '<button type="button" class="small" data-open-card="' + escapeHtml(e.callId) + '">Open card</button></li>',
+          '<span class="row">' +
+          (e.reportReady ? '<button type="button" class="small" data-open-report="' + escapeHtml(e.callId) + '">' + (e.filed.ftc !== undefined || e.filed.dnc !== undefined ? 'Report (marked filed)' : 'Report ready, tap to file') + '</button>' : '') +
+          '<button type="button" class="small" data-open-card="' + escapeHtml(e.callId) + '">Open card</button></span></li>',
       )
       .join('') +
     '</ul>'

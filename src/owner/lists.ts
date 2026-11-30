@@ -10,6 +10,8 @@ import { createCode, hashCode, constantTimeHashEqual, revokeCode } from '../engi
 import type { CodeRecord, ListMatch } from '../engine/types.js';
 import type { OwnerAction } from './calls.js';
 import type { OwnerState } from './state.js';
+import { isReportWorthy } from '../report/draft.js';
+import type { ReportKind } from '../report/draft.js';
 
 export type ListName = 'allow' | 'block';
 
@@ -138,6 +140,10 @@ export interface LogEntry {
   readonly reasons: readonly string[];
   // The name of the access code used, never its value.
   readonly codeName?: string;
+  // A report draft can be offered for this call (task 11).
+  readonly reportReady: boolean;
+  // When the owner marked each report as filed. Ghost Operator files nothing itself.
+  readonly filed: Readonly<Partial<Record<ReportKind, number>>>;
 }
 
 // Newest first. Calls still on hold are not in the log yet.
@@ -156,6 +162,8 @@ export function decisionLog(state: OwnerState): LogEntry[] {
       risk: call.recommendation.risk,
       reasons: call.recommendation.reasons,
       codeName: call.signals.accessCode?.name,
+      reportReady: isReportWorthy(call),
+      filed: state.reportsFiled[call.id] ?? {},
     });
   }
   return entries.sort((a, b) => b.decidedAt - a.decidedAt);

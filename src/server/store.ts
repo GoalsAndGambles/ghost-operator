@@ -30,7 +30,11 @@ export function createOwnerStore(file?: string): OwnerStore {
   if (file !== undefined && existsSync(file)) {
     try {
       const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
-      if (isOwnerState(parsed)) state = parsed;
+      if (isOwnerState(parsed)) {
+        // Files saved before reports existed have no reportsFiled field.
+        const filed = (parsed as Partial<OwnerState>).reportsFiled;
+        state = { ...parsed, reportsFiled: typeof filed === 'object' && filed !== null ? filed : {} };
+      }
     } catch {
       // A damaged file starts empty rather than crashing the server.
       state = emptyOwnerState;

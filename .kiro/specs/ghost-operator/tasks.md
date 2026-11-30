@@ -60,7 +60,7 @@ Draft written outside Kiro on Nov 22, 2026. After approving requirements and des
   - [x] 6.3 Decision log, allow and block lists, callback list, access code manager
     - _Requirements: 7.3, 3.6_
 
-- [ ] 7. Setup wizard
+- [x] 7. Setup wizard
   - Forwarding codes, undo codes, save-contact step, test call
   - _Requirements: 8.1, 8.2, 8.3_
 
@@ -77,14 +77,14 @@ Draft written outside Kiro on Nov 22, 2026. After approving requirements and des
   - Daily caps, rules-only fallback, community sharing limited to number, category and area code
   - _Requirements: 11.1, 11.2, 11.3_
 
-- [ ] 11. Report scammers
-  - [ ] 11.1 Report draft builder (pure) and property tests
+- [x] 11. Report scammers
+  - [x] 11.1 Report draft builder (pure) and property tests
     - _Requirements: 14.1, 14.3_
-  - [ ] 11.2 "Report ready, tap to file" on the owner page: copy text, open FTC or Do Not Call page, mark filed
+  - [x] 11.2 "Report ready, tap to file" on the owner page: copy text, open FTC or Do Not Call page, mark filed
     - _Requirements: 14.2, 14.3, 14.4_
 
 - [ ] 12. Confuse scammers (decoy mode)
-  - [ ] 12.1 High-confidence scam rule and decoy line checker (pure) with property tests
+  - [x] 12.1 High-confidence scam rule and decoy line checker (pure) with property tests
     - _Requirements: 13.1, 13.2, 13.3, 13.5_
   - [ ] 12.2 Stall bank, decoy loop over speech gathers, 10 minute and daily caps, recording
     - _Requirements: 13.4, 13.6, 13.7_

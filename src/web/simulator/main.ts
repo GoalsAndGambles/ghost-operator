@@ -9,7 +9,8 @@ import { buildReviewCard } from '../../owner/card.js';
 import { applyDecision, timeoutAction, HOLD_LIMIT_MS, isOwnerAction, type CallRecord } from '../../owner/calls.js';
 import type { SimCallInput, SimCallResult, SimTextResult } from '../../server/simulator.js';
 import type { SimScenario } from '../../server/sim-scenarios.js';
-import { renderDecision, renderStep, renderTextResult } from './render.js';
+import { renderDecision, renderDecoyNote, renderStep, renderTextResult } from './render.js';
+import { renderReportPanel, wireReportPanel } from '../owner/render-report.js';
 
 const root = document.getElementById('sim-app');
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -160,14 +161,23 @@ async function playCall(): Promise<void> {
   const out = $('output');
   out.innerHTML =
     '<section class="panel"><h2>3. The call</h2><p class="banner-sim"><strong>Simulated call.</strong></p><ul class="chat" id="chat" aria-label="Call transcript"></ul></section>' +
-    '<div id="decision"></div><section class="panel" id="owner-card"></section>';
+    '<div id="decision"></div><div id="decoy"></div><div id="report"></div><section class="panel" id="owner-card"></section>';
   $('decision').hidden = true;
+  $('decoy').hidden = true;
+  $('report').hidden = true;
   $('owner-card').hidden = true;
   const chat = $('chat');
   const finish = (): void => {
     if (myRun !== runId) return;
     $('decision').innerHTML = renderDecision(result);
     $('decision').hidden = false;
+    $('decoy').innerHTML = renderDecoyNote(result);
+    $('decoy').hidden = false;
+    if (result.report !== undefined) {
+      $('report').innerHTML = renderReportPanel(result.report, {}, { allowMarkFiled: false });
+      wireReportPanel($('report'));
+      $('report').hidden = false;
+    }
     $('owner-card').hidden = false;
     mountCard($('owner-card'), result.call, myRun);
   };

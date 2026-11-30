@@ -13,6 +13,8 @@ import {
   revokeAccessCode,
 } from '../owner/lists.js';
 import type { OwnerState } from '../owner/state.js';
+import { isReportKind, markReportFiled } from '../owner/reports.js';
+import { buildReport, isReportWorthy } from '../report/draft.js';
 import type { OwnerDeps } from './owner-routes.js';
 import { clientKey, keyMatches, readJsonBody, sendJson } from './http-util.js';
 
@@ -68,8 +70,22 @@ export async function handleDashboard(
     return true;
   }
 
-  if (req.method !== 'POST') {
-    sendJson(res, 404, { ok: false, error: 'not found' });
+  if (req.method === 'GET' && path === '/api/owner/report') {
+    const q = new URL(req.url ?? '/', 'http://localhost').searchParams;
+    const call = state.calls[q.get('id') ?? ''];
+    if (call === undefined) {
+      sendJson(res, 404, { ok: false, error: 'call not found' });
+      return true;
+    }
+    if (!isReportWorthy(call)) {
+      sendJson(res, 404, { ok: false, error: 'There is nothing to report for this call.' });
+      return true;
+    }
+    sendJson(res, 200, { ok: true, draft: buildReport(call, q.get('tz') ?? undefined), filed: state.reportsFiled[call.id] ?? {} });
+    return true;
+  }
+
+  if (req.method !== 'POST') {    sendJson(res, 404, { ok: false, error: 'not found' });
     return true;
   }
   const body = await readJsonBody(req);
@@ -125,8 +141,18 @@ export async function handleDashboard(
     case '/api/owner/callbacks/remove':
       finish(removeCallback(state, str(b['id'])));
       return true;
-    default:
-      sendJson(res, 404, { ok: false, error: 'not found' });
+    case '/api/owner/report/filed': {
+      const kind = b['kind'];
+      if (!isReportKind(kind)) {
+        fail('kind must be ftc or dnc');
+        return true;
+      }
+      const r = markReportFiled(state, str(b['id']), kind, now);
+      if (!r.ok) sendJson(res, r.reason === 'not_found' ? 404 : 400, { ok: false, error: 'That report cannot be marked.' });
+      else finish(r.state);
+      return true;
+    }
+    default:      sendJson(res, 404, { ok: false, error: 'not found' });
       return true;
   }
 }

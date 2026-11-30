@@ -11,6 +11,7 @@ export default defineConfig({
         index: resolve(__dirname, "index.html"),
         owner: resolve(__dirname, "owner.html"),
         simulator: resolve(__dirname, "simulator.html"),
+        setup: resolve(__dirname, "setup.html"),
       },
     },
   },

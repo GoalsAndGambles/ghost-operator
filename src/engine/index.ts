@@ -52,3 +52,5 @@ export type { PressurePattern } from './pressure.js';
 export { buildReviewText, checkReview } from './review.js';
 export { defaultBank } from './default-bank.js';
 export { isVagueAnswer, normalize, stripDashes } from './text.js';
+export { assessScam, isHighConfidenceScam } from './scam.js';
+export type { ScamAssessment, ScamBasis } from './scam.js';

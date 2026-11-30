@@ -1,0 +1,17 @@
+Continue the ghost-operator spec with tasks 7, 11 and 12.1, in that order. Read .kiro/specs/ghost-operator/requirements.md (Requirements 8, 13 and 14), design.md and tasks.md, and all steering in .kiro/steering (switchboard-ui.md for the look, testing.md for tests, grounding rules for any text shown to the owner).
+
+State now: tasks 1 to 3, 6, 9, 10 and 14 are done; npm run gate passes with 261 tests; npm run eval passes. The judge simulator is at /simulator.html and the owner desk at /owner.html. Telephony (task 5) is not built yet: do not build or change telephony, and do not do 12.2 (it needs live calls).
+
+Do, one subtask at a time:
+1. 7 setup wizard: a page that walks the owner through call forwarding (the conditional no-answer code, for example *61*<Ghost Operator number># on AT&T, and the undo code #61#), saving the Ghost Operator number as a contact, turning on silence unknown callers, and a test-call step. The number comes from configuration, never hard-coded. Say plainly that codes vary by carrier and that the wizard cannot check the phone itself.
+2. 11.1 report draft builder (pure) with property tests: builds an FTC complaint and a Do Not Call complaint draft from facts in the call record only (number, time, what the caller said, lookups), with no invented facts.
+3. 11.2 "Report ready, tap to file" on the owner page: copy the text, open the official FTC or Do Not Call page in a new tab, mark as filed. Never submit anything automatically and never claim a report was filed for the owner; there is no public filing API.
+4. 12.1 high-confidence scam rule and decoy line checker (pure) with property tests: decoy only on high-confidence scams; decoy lines never share realistic personal details (no real-looking names, addresses, account, card or ID numbers).
+5. Add the report draft and, for a high-confidence scam, the "decoy would engage" note to the judge simulator's result, so judges can see both.
+
+Rules:
+- Same as before: after each subtask run npm run gate, give the exit code and test count, and add one line to docs/KIRO-LOG.md. Mark a subtask done only when the gate exits 0.
+- No secrets, no real calls, texts, emails, pushes or filings. Do not deploy and do not change any account.
+- No .skip, .only, empty tests or mocks of the unit under test. No em dashes in any file or message.
+- Do not change engine rules or eval labels just to make something pass; report disagreements.
+- Stop after step 5 and summarize what works and how to see it in the simulator and the owner desk.

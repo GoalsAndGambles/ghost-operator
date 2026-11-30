@@ -13,6 +13,7 @@ import { createRateLimiter } from "./rate-limit.js";
 import { createOwnerStore, type OwnerStore } from "./store.js";
 import { sendJson } from "./http-util.js";
 import { createSimRoutes } from "./simulator.js";
+import { createSetupRoutes } from "./setup-route.js";
 
 export interface HealthResponse {
   readonly ok: true;
@@ -75,6 +76,8 @@ export interface AppOptions {
   readonly linkSecret?: string;
   readonly ownerKey?: string;
   readonly now?: () => number;
+  // The Ghost Operator phone number shown in the setup wizard (GHOST_OPERATOR_NUMBER).
+  readonly ghostNumber?: string;
   readonly staticDir?: string;
   // Extra route handlers (the judge simulator registers here). Return true when handled.
   readonly extraRoutes?: readonly ((req: IncomingMessage, res: ServerResponse, path: string) => Promise<boolean>)[];
@@ -94,7 +97,7 @@ export function createRequestHandler(options: AppOptions = {}) {
   };
   const staticDir = options.staticDir ?? DEFAULT_STATIC_DIR;
   // The judge simulator is always on and needs no environment variable.
-  const extra = [createSimRoutes(createRateLimiter(30, 60_000), now), ...(options.extraRoutes ?? [])];
+  const extra = [createSimRoutes(createRateLimiter(30, 60_000), now), createSetupRoutes(options.ghostNumber), ...(options.extraRoutes ?? [])];
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     try {
@@ -155,6 +158,7 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     store: createOwnerStore(env["OWNER_DATA_FILE"] ?? "data/owner.json"),
     linkSecret: env["OWNER_LINK_SECRET"],
     ownerKey: env["OWNER_KEY"],
+    ghostNumber: env["GHOST_OPERATOR_NUMBER"],
   }).then(({ port }) => {
     console.log(`ghost-operator listening on http://localhost:${port}`);
   });

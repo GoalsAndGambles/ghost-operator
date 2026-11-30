@@ -16,6 +16,7 @@ import {
   MAX_QUESTIONS,
   buildReviewText,
   checkCode,
+  assessScam,
   checkReview,
   createCode,
   decide,
@@ -39,6 +40,7 @@ import type {
 } from '../engine/index.js';
 import { reviewText as reviewSms, type SmsReview } from '../engine/sms-flags.js';
 import type { CallRecord, TranscriptTurn } from '../owner/calls.js';
+import { buildReport, isReportWorthy, type ReportDraft } from '../report/draft.js';
 import { normalizeNumber } from '../owner/lists.js';
 import { DEMO_CODE, DEMO_CODE_NAME, SIM_SCENARIOS } from './sim-scenarios.js';
 import { clientKey, readJsonBody, sendJson } from './http-util.js';
@@ -85,6 +87,16 @@ export interface SimCallResult {
   readonly reviewTextChecked: boolean;
   readonly call: CallRecord;
   readonly summary: string;
+  // Report draft for the owner to file, when the call is worth reporting (task 11).
+  readonly report?: ReportDraft;
+  // What decoy mode would do if the owner had it on (task 12.1). Nothing is called or played.
+  readonly decoy: SimDecoyNote;
+}
+
+export interface SimDecoyNote {
+  readonly wouldEngage: boolean;
+  readonly why: string;
+  readonly note: string;
 }
 
 // The demo code store lives for the life of the process. The code is public.
@@ -279,7 +291,17 @@ export function runSimCall(input: SimCallInput, now: number, callId?: string): S
       ? { action: decision.action === 'connect' ? 'connect' : 'block', at: now, source: 'rules' }
       : undefined,
   };
-  return { simulated: true, steps, decision, signals, missing, reviewText: text, reviewTextChecked: checked, call, summary };
+  // Decoy mode is judged as if the owner had turned it on. Rules decide; no model is involved.
+  const scam = assessScam(signals, true);
+  const decoy: SimDecoyNote = {
+    wouldEngage: scam.highConfidence,
+    why: scam.why,
+    note: scam.highConfidence
+      ? 'Decoy would engage (simulated, decoy mode assumed on): ' + scam.why + ' A decoy keeps the scammer talking for at most 10 minutes, never agrees to anything and never shares personal details. Then a report draft is prepared. No call is placed here.'
+      : 'Decoy would not engage: ' + scam.why,
+  };
+  const report = isReportWorthy(call) ? buildReport(call, 'UTC') : undefined;
+  return { simulated: true, steps, decision, signals, missing, reviewText: text, reviewTextChecked: checked, call, summary, report, decoy };
 }
 
 export interface SimTextResult {

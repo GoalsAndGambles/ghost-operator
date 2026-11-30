@@ -51,3 +51,12 @@ export function renderTextResult(result: SimTextResult): string {
     '<h3>What to do</h3><ul>' + result.advice.map((a) => '<li>' + escapeHtml(a) + '</li>').join('') + '</ul></section>'
   );
 }
+
+export function renderDecoyNote(result: SimCallResult): string {
+  const d = result.decoy;
+  return (
+    '<section class="panel" aria-label="Decoy mode"><h2>Decoy mode: ' + (d.wouldEngage ? 'would engage' : 'would not engage') + '</h2>' +
+    '<p class="banner-sim"><strong>Simulated.</strong> No call is placed and nothing is played.</p>' +
+    '<p>' + escapeHtml(d.note) + '</p></section>'
+  );
+}

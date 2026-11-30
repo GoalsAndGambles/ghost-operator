@@ -151,7 +151,7 @@ describe('dashboard HTML', () => {
   it('escapes numbers, names and reasons', () => {
     const html =
       renderLog([
-        { callId: '"><b>', number: '<i>', receivedAt: NOW, decidedAt: NOW, action: 'block', decidedBy: 'owner', recommended: 'block', risk: 'high', reasons: ['<script>'], codeName: '<u>' },
+        { callId: '"><b>', number: '<i>', receivedAt: NOW, decidedAt: NOW, action: 'block', decidedBy: 'owner', recommended: 'block', risk: 'high', reasons: ['<script>'], codeName: '<u>', reportReady: true, filed: {} },
       ]) +
       renderLists({ log: [], allow: ['<a>'], block: [], callbacks: [], codes: [] }) +
       renderCallbacks({ log: [], allow: [], block: [], callbacks: [{ id: '<x>', callId: 'c', number: '<n>', requestedAt: NOW }], codes: [] });

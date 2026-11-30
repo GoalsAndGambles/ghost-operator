@@ -186,7 +186,7 @@ function simulateInterview(
 
 // Build the full engine Signals for a caller: static signals from the file
 // plus stated.pressure and evasive derived from the spoken answers.
-function buildSignals(caller: CallerFile, network?: NetworkFlag): Signals {
+export function buildSignals(caller: CallerFile, network?: NetworkFlag): Signals {
   const { evasive, reasonText, allText } = simulateInterview(caller.answers);
   const pressure = detectPressure(allText);
   const stated = { text: reasonText, pressure };

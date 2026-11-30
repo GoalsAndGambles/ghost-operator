@@ -47,3 +47,11 @@ Results:
 - p50 latency is `decide()` only. It moved from 0.00005 ms on 40 callers to 0.00013 ms on 49, which is timer noise at this scale and not a real change. Network lookup latency (1 second timeout, Requirement 15.3) is not measured here.
 
 Decision: keep the network rules (voicemail only, never block, never over an allow list or access code). The benefit is shown on simulated data only. Before claiming it on real data, measure how often a number reported by 3 installs belongs to a real caller (spoofed or reused numbers).
+## Decoy rule on the eval callers (2026-11-29, task 12.1)
+
+Method: 	ests/engine/scam.test.ts runs ssessScam (decoy mode on, rules only, no simulated network) over the 49 callers, using the same signals the eval builds. Not a new eval label set: no labels or rules were changed.
+
+- Real callers where a decoy would start: 0 of 28 (asserted by the test).
+- Scam callers where a decoy would start: 5 of 21 (scam-bank-frozen, scam-social-security, scam-tech-support-virus, scam-utility-shutoff, scam-watchlist-pressure). The other 16 scams are not confident enough under the product rule (pressure tactic plus a block-list or watch-list match, or failed caller ID with 3 or more FTC reports, or a network flag), so they get the normal screening, voicemail or block. That is the intended trade: fewer decoys, never one for a caller who might be real.
+- Every one of the 5 is already sent to voicemail or block by the rules, so the decoy never replaces a connect.
+- The decoy line checker has property tests only. It has not been run against a stall bank or generated lines yet (task 12.2).

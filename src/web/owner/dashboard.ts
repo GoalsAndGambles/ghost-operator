@@ -2,6 +2,8 @@
 // owner key is typed in and kept only in sessionStorage for this tab.
 import type { ReviewCard } from '../../owner/card.js';
 import { escapeHtml, renderReviewCard } from './render.js';
+import { renderReportPanel, wireReportPanel } from './render-report.js';
+import type { ReportDraft, ReportKind } from '../../report/draft.js';
 import { renderCallbacks, renderCodes, renderLists, renderLog, type DashboardData } from './render-dashboard.js';
 
 const KEY_NAME = 'ghost-owner-key';
@@ -18,7 +20,7 @@ interface Api {
   error?: string;
 }
 
-async function call(path: string, key: string, body?: unknown): Promise<{ status: number; json: Api & Partial<DashboardData> & { card?: ReviewCard } }> {
+async function call(path: string, key: string, body?: unknown): Promise<{ status: number; json: Api & Partial<DashboardData> & { card?: ReviewCard; draft?: ReportDraft; filed?: Partial<Record<ReportKind, number>> } }> {
   const res = await fetch(path, {
     method: body === undefined ? 'GET' : 'POST',
     headers: { 'x-owner-key': key, 'content-type': 'application/json' },
@@ -68,8 +70,31 @@ export function mountDashboard(host: HTMLElement): void {
     }
   }
 
-  function draw(): void {
-    if (data === undefined) return;
+  // Show the report draft for one call. The owner copies it and files it on the
+  // official page. "I filed this report myself" only records the owner's word.
+  async function openReport(id: string): Promise<void> {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const r = await call('/api/owner/report?id=' + encodeURIComponent(id) + '&tz=' + encodeURIComponent(tz), key());
+    const view = host.querySelector<HTMLElement>('#card-view');
+    if (!view) return;
+    if (r.status !== 200 || r.json.draft === undefined) {
+      view.innerHTML = '<p class="error" role="alert">' + escapeHtml(r.json.error ?? 'Could not build the report.') + '</p>';
+      return;
+    }
+    const draft = r.json.draft;
+    view.innerHTML = renderReportPanel(draft, r.json.filed ?? {}, { allowMarkFiled: true });
+    wireReportPanel(view, (kind) => {
+      void call('/api/owner/report/filed', key(), { id, kind }).then((m) => {
+        if (m.status === 200) {
+          data = m.json as DashboardData;
+          draw();
+          void openReport(id);
+        }
+      });
+    });
+  }
+
+  function draw(): void {    if (data === undefined) return;
     const d = data;
     const body = tab === 'log' ? renderLog(d.log) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : renderCodes(d);
     host.innerHTML =
@@ -89,6 +114,9 @@ export function mountDashboard(host: HTMLElement): void {
           if (view && r.json.card) view.innerHTML = renderReviewCard(r.json.card);
         });
       }),
+    );
+    host.querySelectorAll<HTMLButtonElement>('[data-open-report]').forEach((b) =>
+      b.addEventListener('click', () => void openReport(b.dataset['openReport'] ?? '')),
     );
     host.querySelector('#list-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
