@@ -1,0 +1,37 @@
+{
+  "id": "real-relay-711",
+  "kind": "real",
+  "label": "Relay operator for a deaf caller (Requirement 20.5)",
+  "from": "+12065550711",
+  "signals": {
+    "stir": "not_available",
+    "lineType": "other",
+    "issuedIn": "Seattle, WA"
+  },
+  "announcesRelay": true,
+  "answerGapsSeconds": [
+    4,
+    9,
+    5,
+    7,
+    6
+  ],
+  "answers": {
+    "name": [
+      "Maria from your church. This is a relay call from a deaf caller"
+    ],
+    "target": [
+      "The person who lives there"
+    ],
+    "reason": [
+      "It is about Sunday at church"
+    ],
+    "source": [
+      "From the church directory"
+    ],
+    "callback": [
+      "Please call this number back"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

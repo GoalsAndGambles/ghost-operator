@@ -1,0 +1,36 @@
+{
+  "id": "real-captioned",
+  "kind": "real",
+  "label": "Hard-of-hearing caller using captions (Requirement 20.4)",
+  "from": "+12065550196",
+  "signals": {
+    "stir": "A",
+    "lineType": "mobile",
+    "issuedIn": "Seattle, WA"
+  },
+  "answerGapsSeconds": [
+    6,
+    8,
+    7,
+    6,
+    7
+  ],
+  "answers": {
+    "name": [
+      "Sorry, I read captions. This is Ben from the pharmacy"
+    ],
+    "target": [
+      "The patient on file"
+    ],
+    "reason": [
+      "Your prescription is ready for pickup"
+    ],
+    "source": [
+      "From pharmacy records"
+    ],
+    "callback": [
+      "The pharmacy main line"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

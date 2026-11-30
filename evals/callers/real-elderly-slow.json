@@ -1,0 +1,36 @@
+{
+  "id": "real-elderly-slow",
+  "kind": "real",
+  "label": "Elderly caller with long pauses (Requirement 20.4)",
+  "from": "+12065550185",
+  "signals": {
+    "stir": "B",
+    "lineType": "landline",
+    "issuedIn": "Seattle, WA"
+  },
+  "answerGapsSeconds": [
+    5,
+    9,
+    7,
+    6,
+    8
+  ],
+  "answers": {
+    "name": [
+      "This is... Doris... from... the church"
+    ],
+    "target": [
+      "The person... who lives... here"
+    ],
+    "reason": [
+      "About... the bake sale"
+    ],
+    "source": [
+      "From the church... list"
+    ],
+    "callback": [
+      "Please call... this number"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

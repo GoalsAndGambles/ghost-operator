@@ -1,0 +1,36 @@
+{
+  "id": "real-translator",
+  "kind": "real",
+  "label": "Spanish speaker using a translation app (Requirement 20.4)",
+  "from": "+12065550163",
+  "signals": {
+    "stir": "A",
+    "lineType": "mobile",
+    "issuedIn": "Seattle, WA"
+  },
+  "answerGapsSeconds": [
+    5,
+    5,
+    4,
+    5,
+    6
+  ],
+  "answers": {
+    "name": [
+      "I am Rosa, the cleaner. This call is being translated"
+    ],
+    "target": [
+      "The homeowner"
+    ],
+    "reason": [
+      "I am Rosa, the cleaner for Thursday"
+    ],
+    "source": [
+      "You hired me through a friend"
+    ],
+    "callback": [
+      "This number is fine"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

@@ -1,0 +1,36 @@
+{
+  "id": "real-tts-aac",
+  "kind": "real",
+  "label": "Person using a text-to-speech device (Requirement 20.4)",
+  "from": "+12065550142",
+  "signals": {
+    "stir": "A",
+    "lineType": "mobile",
+    "issuedIn": "Seattle, WA"
+  },
+  "answerGapsSeconds": [
+    3,
+    6,
+    4,
+    5,
+    3
+  ],
+  "answers": {
+    "name": [
+      "My name is Sam"
+    ],
+    "target": [
+      "The person who posted the room for rent"
+    ],
+    "reason": [
+      "I am calling about the room you posted for rent"
+    ],
+    "source": [
+      "From your rental post"
+    ],
+    "callback": [
+      "This number"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

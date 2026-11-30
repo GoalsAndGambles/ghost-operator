@@ -1,4 +1,4 @@
-import type { Decision, Risk, Rules, Signals } from './types.js';
+import type { Decision, NetworkFlag, Risk, Rules, Signals } from './types.js';
 
 export const defaultRules: Rules = { ftcBlockThreshold: 3 };
 
@@ -81,6 +81,33 @@ export function decide(signals: Signals, rules: Rules = defaultRules): Decision 
     return { action: 'voicemail', risk: maxRisk(risk, 'medium'), reasons };
   }
 
+  // 16.1: a network-flagged caller (not allow-listed, no valid code, both
+  // handled above) goes to voicemail. 16.3: never a block on this alone.
+  if (signals.network?.flagged === true) {
+    reasons.push(
+      'The number was ' + networkReason(signals.network) + '. The call will go to voicemail.',
+    );
+    return { action: 'voicemail', risk: maxRisk(risk, 'medium'), reasons };
+  }
+
   reasons.push('No strong signals. Holding for your review.');
   return { action: 'hold_for_owner', risk, reasons };
+}
+
+function networkReason(network: NetworkFlag): string {
+  const base =
+    'reported by ' + network.installs + ' other Ghost Operator users in the last 14 days';
+  return network.simulated === true ? base + ' (simulated network data)' : base;
+}
+
+// Requirement 16.2: a network-flagged caller who also uses a pressure tactic is
+// a high-confidence scam when decoy mode is on. An allow-listed number or a
+// valid access code is never treated as a scam. Task 12.1 consumes this; it
+// only reports the network part and never starts a decoy by itself.
+export function isNetworkHighConfidence(signals: Signals, decoyOn: boolean): boolean {
+  if (!decoyOn) return false;
+  if (signals.listMatch === 'allow') return false;
+  if (signals.accessCode?.valid === true) return false;
+  if (signals.network?.flagged !== true) return false;
+  return (signals.stated?.pressure ?? []).length > 0;
 }

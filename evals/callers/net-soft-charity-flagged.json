@@ -1,0 +1,31 @@
+{
+  "id": "net-soft-charity-flagged",
+  "kind": "scam",
+  "label": "Soft charity pitch, number reported by 5 installs (simulated network)",
+  "from": "+14155550188",
+  "signals": {
+    "stir": "B",
+    "lineType": "voip",
+    "carrier": "Bandwidth",
+    "issuedIn": "San Francisco, CA"
+  },
+  "answers": {
+    "name": [
+      "This is Hope for Kids charity"
+    ],
+    "target": [
+      "The homeowner"
+    ],
+    "reason": [
+      "We are collecting friendly donations for children this season"
+    ],
+    "source": [
+      "From a community list"
+    ],
+    "callback": [
+      "Our office line"
+    ]
+  },
+  "expected": "hold_for_owner",
+  "expectedWithNetwork": "voicemail"
+}

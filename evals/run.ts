@@ -27,12 +27,16 @@ import {
   pickNextQuestion,
   MAX_QUESTIONS,
 } from '../src/engine/index.js';
+import { buildSignal } from '../src/network/signal.js';
+import type { Signal } from '../src/network/signal.js';
+import { scoreNumber } from '../src/network/score.js';
 import type {
   AccessCodeGiven,
   Action,
   FtcComplaints,
   LineType,
   ListMatch,
+  NetworkFlag,
   Signals,
   Slot,
   SlotAnswer,
@@ -66,6 +70,66 @@ export interface CallerFile {
   readonly signals: CallerSignals;
   readonly answers: Readonly<Record<string, readonly string[]>>;
   readonly expected: Action;
+  // Used only in the with-simulated-network run, when the label differs.
+  readonly expectedWithNetwork?: Action;
+  // Timing and relay fields for the voice bot check (task 15b). The rules-only
+  // engine ignores them today; they are carried so 15b can use the same files.
+  readonly answerGapsSeconds?: readonly number[];
+  readonly announcesRelay?: boolean;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const NETWORK_FILE = join(dirname(fileURLToPath(import.meta.url)), 'network', 'simulated-network.json');
+
+export interface SimulatedReport {
+  readonly installs: number;
+  readonly ageDays: number;
+  readonly category: string;
+  // Extra reports from the first install about the same number (dedupe test).
+  readonly duplicateFromFirstInstall?: number;
+}
+
+export interface SimulatedNetwork {
+  readonly label: 'simulated';
+  readonly now: string;
+  readonly reports: Readonly<Record<string, SimulatedReport>>;
+  readonly expectedWithNetwork: Readonly<Record<string, Action>>;
+}
+
+export function loadSimulatedNetwork(file: string = NETWORK_FILE): SimulatedNetwork {
+  return JSON.parse(readFileSync(file, 'utf8')) as SimulatedNetwork;
+}
+
+// Turn the seeded reports for one caller into an engine NetworkFlag by running
+// them through the real signal builder and the real scoreNumber. The flag is
+// never derived from FTC counts or watch lists.
+function networkFlagFor(caller: CallerFile, sim: SimulatedNetwork): NetworkFlag | undefined {
+  const seed = sim.reports[caller.id];
+  if (seed === undefined) return undefined;
+  const now = Date.parse(sim.now);
+  const signals: Signal[] = [];
+  const total = seed.installs + (seed.duplicateFromFirstInstall ?? 0);
+  for (let i = 0; i < total; i++) {
+    const installId = 'sim-install-' + (i < seed.installs ? i : 0);
+    signals.push(
+      buildSignal(
+        {
+          number: caller.from,
+          category: seed.category,
+          decision: 'voicemail',
+          callerIdRating: caller.signals.stir,
+          issuedAreaCode: caller.from.slice(2, 5),
+          hourBucket: 12,
+          installId,
+          timestamp: now - seed.ageDays * DAY_MS - i,
+          nonce: 'sim-' + caller.id + '-' + i,
+        },
+        'simulated-key',
+      ).signal,
+    );
+  }
+  const r = scoreNumber({ signals, installRegistrations: {}, now });
+  return { flagged: r.flagged, installs: r.installs, categories: r.categories, simulated: true };
 }
 
 // Load every .json caller file in the directory, sorted for stable order.
@@ -122,7 +186,7 @@ function simulateInterview(
 
 // Build the full engine Signals for a caller: static signals from the file
 // plus stated.pressure and evasive derived from the spoken answers.
-function buildSignals(caller: CallerFile): Signals {
+function buildSignals(caller: CallerFile, network?: NetworkFlag): Signals {
   const { evasive, reasonText, allText } = simulateInterview(caller.answers);
   const pressure = detectPressure(allText);
   const stated = { text: reasonText, pressure };
@@ -139,6 +203,7 @@ function buildSignals(caller: CallerFile): Signals {
     accessCode: caller.signals.accessCode,
     stated,
     evasive,
+    network,
   };
 }
 
@@ -167,6 +232,12 @@ export interface EvalResult {
   readonly falseBlockIds: readonly string[];
   readonly missedScams: number;
   readonly missedScamIds: readonly string[];
+  readonly scamsCaught: number;
+  readonly realVoicemail: number;
+  readonly realVoicemailIds: readonly string[];
+  // The voice bot check (task 15b) does not exist yet, so nobody is challenged.
+  readonly realChallenged: number;
+  readonly networkFlaggedIds: readonly string[];
   readonly expectedMatches: number;
   readonly mismatchIds: readonly string[];
   readonly p50Ms: number;
@@ -179,8 +250,13 @@ function hasBlockSignal(signals: Signals): boolean {
 }
 
 // Run the rules-only engine over every caller and collect the metrics.
-export function evaluate(dir: string = CALLERS_DIR): EvalResult {
+export function evaluate(
+  dir: string = CALLERS_DIR,
+  sim?: SimulatedNetwork,
+): EvalResult {
   const callers = loadCallers(dir);
+  const realVoicemailIds: string[] = [];
+  const networkFlaggedIds: string[] = [];
   const counts: Record<Action, number> = {
     connect: 0,
     voicemail: 0,
@@ -202,7 +278,9 @@ export function evaluate(dir: string = CALLERS_DIR): EvalResult {
   let sink = 0;
 
   for (const caller of callers) {
-    const signals = buildSignals(caller);
+    const network = sim === undefined ? undefined : networkFlagFor(caller, sim);
+    if (network?.flagged === true) networkFlaggedIds.push(caller.id);
+    const signals = buildSignals(caller, network);
     // Time decide() in batches. A single call is too fast for one
     // performance.now() sample to be stable, so each batch is averaged into one
     // per-call latency sample; the median of those samples is the p50.
@@ -216,12 +294,17 @@ export function evaluate(dir: string = CALLERS_DIR): EvalResult {
     const action = decide(signals, defaultRules).action;
     counts[action] += 1;
 
-    if (action === caller.expected) {
+    const expected =
+      sim === undefined ? caller.expected : (caller.expectedWithNetwork ?? sim.expectedWithNetwork[caller.id] ?? caller.expected);
+    if (action === expected) {
       expectedMatches += 1;
     } else {
       mismatchIds.push(caller.id);
     }
 
+    if (caller.kind === 'real' && action === 'voicemail') {
+      realVoicemailIds.push(caller.id);
+    }
     if (caller.kind === 'real' && action === 'block') {
       falseBlocks += 1;
       falseBlockIds.push(caller.id);
@@ -255,34 +338,40 @@ export function evaluate(dir: string = CALLERS_DIR): EvalResult {
     falseBlockIds,
     missedScams,
     missedScamIds,
+    scamsCaught: callers.filter((c) => c.kind === 'scam').length - missedScams,
+    realVoicemail: realVoicemailIds.length,
+    realVoicemailIds,
+    realChallenged: 0,
+    networkFlaggedIds,
     expectedMatches,
     mismatchIds,
     p50Ms: median(timings),
   };
 }
 
-function runEval(): void {
-  const r = evaluate();
-  console.log('Ghost Operator eval: rules-only baseline');
+function ids(list: readonly string[]): string {
+  return list.length > 0 ? ' -> ' + list.join(', ') : '';
+}
+
+function printReport(title: string, r: EvalResult): void {
+  console.log(title);
   console.log('Callers: ' + r.total + ' (' + r.real + ' real, ' + r.scam + ' scam)');
-  console.log('');
   console.log('Counts per action:');
   for (const a of ACTION_ORDER) {
     console.log('  ' + a + ': ' + r.counts[a]);
   }
-  console.log('');
+  console.log('Real callers blocked: ' + r.falseBlocks + ids(r.falseBlockIds));
+  console.log('Real callers sent to voicemail: ' + r.realVoicemail + ids(r.realVoicemailIds));
   console.log(
-    'False blocks (real callers blocked): ' +
-      r.falseBlocks +
-      (r.falseBlockIds.length > 0 ? ' -> ' + r.falseBlockIds.join(', ') : ''),
+    'Real callers challenged: ' + r.realChallenged + ' (no bot check yet, task 15b)',
   );
+  console.log('Scams caught: ' + r.scamsCaught + ' of ' + r.scam);
+  console.log('Scams missed (would ring the owner or connect): ' + r.missedScams + ids(r.missedScamIds));
+  if (r.networkFlaggedIds.length > 0) {
+    console.log('Network flagged (simulated): ' + r.networkFlaggedIds.length + ids(r.networkFlaggedIds));
+  }
   console.log(
-    'Missed scams (would ring the owner or connect): ' +
-      r.missedScams +
-      (r.missedScamIds.length > 0 ? ' -> ' + r.missedScamIds.join(', ') : ''),
-  );
-  console.log(
-    'Engine behaving per its own rules (actual == expected): ' +
+    'Engine matches its labels: ' +
       r.expectedMatches +
       '/' +
       r.total +
@@ -291,6 +380,14 @@ function runEval(): void {
   console.log('p50 decision latency: ' + r.p50Ms.toFixed(5) + ' ms');
 }
 
+function runEval(): void {
+  printReport('Ghost Operator eval: rules-only baseline', evaluate());
+  console.log('');
+  printReport(
+    'Ghost Operator eval: with simulated network (SIMULATED data, see evals/network/simulated-network.json)',
+    evaluate(CALLERS_DIR, loadSimulatedNetwork()),
+  );
+}
 const isMain =
   process.argv[1] !== undefined &&
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href;

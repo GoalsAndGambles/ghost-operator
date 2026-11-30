@@ -1,0 +1,30 @@
+{
+  "id": "net-real-reported-once",
+  "kind": "real",
+  "label": "Real dentist office reported by one install (simulated network)",
+  "from": "+12065550201",
+  "signals": {
+    "stir": "A",
+    "lineType": "landline",
+    "callerName": "Lakeview Dental",
+    "issuedIn": "Seattle, WA"
+  },
+  "answers": {
+    "name": [
+      "This is Lakeview Dental"
+    ],
+    "target": [
+      "The patient on file"
+    ],
+    "reason": [
+      "About your cleaning appointment"
+    ],
+    "source": [
+      "From our records"
+    ],
+    "callback": [
+      "The office main line"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

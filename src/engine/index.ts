@@ -15,6 +15,7 @@ export type {
   InterviewState,
   LineType,
   ListMatch,
+  NetworkFlag,
   NumberAttemptState,
   QuestionBank,
   ReviewCheckResult,
@@ -27,7 +28,7 @@ export type {
   StirVerstat,
   WatchListMatch,
 } from './types.js';
-export { decide, defaultRules } from './rules.js';
+export { decide, defaultRules, isNetworkHighConfidence } from './rules.js';
 export {
   checkCode,
   constantTimeHashEqual,

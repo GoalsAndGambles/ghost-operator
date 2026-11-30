@@ -1,0 +1,30 @@
+{
+  "label": "simulated",
+  "note": "SIMULATED data. Hand-chosen scenarios fixed before any eval result was seen. This is not a measured rate of how real networks behave. Reports go through the real scoreNumber(); the flag is never derived from FTC counts or watch lists.",
+  "now": "2026-11-23T00:00:00Z",
+  "reports": {
+    "scam-charity-soft": { "installs": 5, "ageDays": 2, "category": "charity" },
+    "scam-sweepstakes-soft": { "installs": 4, "ageDays": 3, "category": "sweepstakes" },
+    "scam-gov-grant-soft": { "installs": 3, "ageDays": 5, "category": "government grant" },
+    "scam-medicare-soft": { "installs": 3, "ageDays": 1, "category": "medicare", "duplicateFromFirstInstall": 4 },
+    "net-soft-charity-flagged": { "installs": 5, "ageDays": 2, "category": "charity" },
+    "scam-gift-cards": { "installs": 6, "ageDays": 1, "category": "gift cards" },
+    "scam-car-warranty": { "installs": 3, "ageDays": 20, "category": "car warranty" },
+    "scam-evasive": { "installs": 2, "ageDays": 2, "category": "evasive" },
+    "real-delivery": { "installs": 1, "ageDays": 2, "category": "robocall" },
+    "real-pharmacy": { "installs": 2, "ageDays": 3, "category": "robocall" },
+    "real-courier-missed": { "installs": 2, "ageDays": 4, "category": "robocall" },
+    "real-doctor-failed-id": { "installs": 1, "ageDays": 6, "category": "robocall" },
+    "net-real-reported-once": { "installs": 1, "ageDays": 2, "category": "robocall" },
+    "real-restaurant": { "installs": 3, "ageDays": 2, "category": "spoofed number reported by mistake" },
+    "real-allow-list-client": { "installs": 3, "ageDays": 2, "category": "robocall" },
+    "real-friend-referral-code": { "installs": 3, "ageDays": 2, "category": "robocall" },
+    "net-flagged-but-allow-listed": { "installs": 5, "ageDays": 2, "category": "robocall" }
+  },
+  "expectedWithNetwork": {
+    "scam-charity-soft": "voicemail",
+    "scam-sweepstakes-soft": "voicemail",
+    "scam-gov-grant-soft": "voicemail",
+    "scam-medicare-soft": "voicemail"
+  }
+}

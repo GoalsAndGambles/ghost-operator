@@ -95,16 +95,16 @@ Draft written outside Kiro on Nov 22, 2026. After approving requirements and des
   - [ ] 13.2 Play owner clips in decoy mode only with consent; plain voice otherwise
     - _Requirements: 12.2, 12.5_
 
-- [ ] 14. Scam network core (pure)
-  - [ ] 14.1 Signal type, build and HMAC sign, verify, replay check
+- [x] 14. Scam network core (pure)
+  - [x] 14.1 Signal type, build and HMAC sign, verify, replay check
     - _Requirements: 15.1, 15.2, 15.8_
-  - [ ] 14.2 Number scoring with dedupe, young-install weight, decay, counter-signals
+  - [x] 14.2 Number scoring with dedupe, young-install weight, decay, counter-signals
     - _Requirements: 15.4, 15.5, 15.6, 15.7_
-  - [ ] 14.3 Engine rules for network flags
+  - [x] 14.3 Engine rules for network flags
     - _Requirements: 16.1, 16.2, 16.3_
-  - [ ] 14.4 Hotspots and evidence packs
+  - [x] 14.4 Hotspots and evidence packs
     - _Requirements: 17.1, 17.2, 17.3, 17.4_
-  - [ ] 14.5 Property tests and a "with simulated network" eval run next to the baseline in evals/DECISIONS.md; every eval reports false blocks, real callers sent to voicemail, and missed scams
+  - [x] 14.5 Property tests and a "with simulated network" eval run next to the baseline in evals/DECISIONS.md; every eval reports false blocks, real callers sent to voicemail, and missed scams
     - _Requirements: 16.4_
 
 - [ ] 15. Spoofing and number-cycling signals (pure)

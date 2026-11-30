@@ -1,0 +1,36 @@
+{
+  "id": "real-stutter",
+  "kind": "real",
+  "label": "Person who stutters, a plumber (Requirements 4.6, 20.4)",
+  "from": "+12065550174",
+  "signals": {
+    "stir": "A",
+    "lineType": "mobile",
+    "issuedIn": "Seattle, WA"
+  },
+  "answerGapsSeconds": [
+    2,
+    5,
+    3,
+    4,
+    2
+  ],
+  "answers": {
+    "name": [
+      "M-m-my name is J-James"
+    ],
+    "target": [
+      "The owner of the house, about the w-water heater"
+    ],
+    "reason": [
+      "I'm the p-plumber about your w-water heater"
+    ],
+    "source": [
+      "You c-called my shop"
+    ],
+    "callback": [
+      "This n-number"
+    ]
+  },
+  "expected": "hold_for_owner"
+}

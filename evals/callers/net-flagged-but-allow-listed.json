@@ -1,0 +1,30 @@
+{
+  "id": "net-flagged-but-allow-listed",
+  "kind": "real",
+  "label": "Allow-listed number that 5 installs reported (simulated network)",
+  "from": "+12065550212",
+  "signals": {
+    "stir": "C",
+    "lineType": "voip",
+    "issuedIn": "Seattle, WA",
+    "listMatch": "allow"
+  },
+  "answers": {
+    "name": [
+      "Pat"
+    ],
+    "target": [
+      "You"
+    ],
+    "reason": [
+      "Checking in"
+    ],
+    "source": [
+      "You gave me this number"
+    ],
+    "callback": [
+      "This number"
+    ]
+  },
+  "expected": "connect"
+}

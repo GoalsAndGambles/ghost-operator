@@ -36,6 +36,16 @@ export interface AccessCodeGiven {
   readonly name: string;
 }
 
+// What the Scam Exchange said about the caller number (Requirement 15.5, 16).
+// `simulated` marks demo data (Requirement 16.4). Absent means no network data
+// (timeout, error, or sharing off), which the engine treats as not flagged.
+export interface NetworkFlag {
+  readonly flagged: boolean;
+  readonly installs: number;
+  readonly categories: readonly string[];
+  readonly simulated?: boolean;
+}
+
 // The engine input. Fields beyond the design draft are marked: `evasive` carries
 // the screening-interview signal (Requirement 4.5 / 5.5) and `accessCode` carries
 // the result of the access-code check (Requirement 3.2 / 5.9).
@@ -52,6 +62,7 @@ export interface Signals {
   readonly stated?: StatedReason;
   readonly evasive?: boolean;
   readonly accessCode?: AccessCodeGiven;
+  readonly network?: NetworkFlag;
 }
 
 export interface Decision {
