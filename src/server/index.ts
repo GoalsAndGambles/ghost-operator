@@ -14,6 +14,12 @@ import { createOwnerStore, type OwnerStore } from "./store.js";
 import { sendJson } from "./http-util.js";
 import { createSimRoutes } from "./simulator.js";
 import { createSetupRoutes } from "./setup-route.js";
+import { createSmsRoutes } from "./sms-route.js";
+import { createLookupsFromEnv, type LookupSet } from "../lookup/index.js";
+import { loadBadDomains } from "../lookup/domain-list.js";
+import { NO_REPLIES, smsReplyConfigFromEnv, type SmsReplyConfig, type SmsSender } from "../owner/sms-reply.js";
+import type { Alerter } from "../owner/alerts.js";
+import { createCapTracker, limitsFromEnv } from "./caps.js";
 
 export interface HealthResponse {
   readonly ok: true;
@@ -79,6 +85,15 @@ export interface AppOptions {
   // The Ghost Operator phone number shown in the setup wizard (GHOST_OPERATOR_NUMBER).
   readonly ghostNumber?: string;
   readonly staticDir?: string;
+  // Text screening (task 8). The SMS webhook is off until both of these are set.
+  readonly twilioAuthToken?: string;
+  readonly publicBaseUrl?: string;
+  readonly smsConfig?: SmsReplyConfig;
+  readonly smsSender?: SmsSender;
+  readonly lookups?: LookupSet;
+  readonly allowLookup?: () => boolean;
+  readonly alerter?: Alerter;
+  readonly badDomains?: ReadonlySet<string>;
   // Extra route handlers (the judge simulator registers here). Return true when handled.
   readonly extraRoutes?: readonly ((req: IncomingMessage, res: ServerResponse, path: string) => Promise<boolean>)[];
 }
@@ -94,9 +109,26 @@ export function createRequestHandler(options: AppOptions = {}) {
     ownerKey: options.ownerKey,
     now,
     limiter: createRateLimiter(60, 60_000),
+    lookups: options.lookups,
+    allowLookup: options.allowLookup,
+    smsConfig: options.smsConfig ?? NO_REPLIES,
+    badDomains: options.badDomains,
   };
   const staticDir = options.staticDir ?? DEFAULT_STATIC_DIR;
   // The judge simulator is always on and needs no environment variable.
+  const smsRoutes = createSmsRoutes({
+    store: deps.store,
+    now,
+    limiter: createRateLimiter(120, 60_000),
+    authToken: options.twilioAuthToken,
+    publicBaseUrl: options.publicBaseUrl,
+    replyConfig: options.smsConfig ?? NO_REPLIES,
+    sender: options.smsSender,
+    lookups: options.lookups,
+    allowLookup: options.allowLookup,
+    alerter: options.alerter,
+    badDomains: options.badDomains,
+  });
   const extra = [createSimRoutes(createRateLimiter(30, 60_000), now), createSetupRoutes(options.ghostNumber), ...(options.extraRoutes ?? [])];
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
@@ -104,6 +136,11 @@ export function createRequestHandler(options: AppOptions = {}) {
       const path = new URL(req.url ?? "/", "http://localhost").pathname;
       if (req.method === "GET" && path === HEALTH_PATH) {
         handleHealth(res);
+        return;
+      }
+      if (path.startsWith("/sms/")) {
+        if (await smsRoutes(req, res, path)) return;
+        sendJson(res, 404, { ok: false, error: "not found" });
         return;
       }
       if (path.startsWith("/api/")) {
@@ -154,11 +191,20 @@ export function startServer(port = 0, options: AppOptions = {}): Promise<Started
 const entry = argv[1];
 if (entry && import.meta.url === pathToFileURL(entry).href) {
   const env = process.env;
+  const caps = createCapTracker(limitsFromEnv(env));
+  const badDomains = loadBadDomains();
   void startServer(Number(env["PORT"] ?? 3000), {
     store: createOwnerStore(env["OWNER_DATA_FILE"] ?? "data/owner.json"),
     linkSecret: env["OWNER_LINK_SECRET"],
     ownerKey: env["OWNER_KEY"],
     ghostNumber: env["GHOST_OPERATOR_NUMBER"],
+    twilioAuthToken: env["TWILIO_AUTH_TOKEN"],
+    publicBaseUrl: env["PUBLIC_BASE_URL"],
+    // Replies stay off unless all three SMS variables are set. No sender exists in this build.
+    smsConfig: smsReplyConfigFromEnv(env),
+    lookups: createLookupsFromEnv(env),
+    allowLookup: () => caps.tryConsume("lookups", 1, Date.now()),
+    badDomains: badDomains.ok ? badDomains.value : undefined,
   }).then(({ port }) => {
     console.log(`ghost-operator listening on http://localhost:${port}`);
   });

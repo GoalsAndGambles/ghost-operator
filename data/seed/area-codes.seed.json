@@ -1,0 +1,20 @@
+{
+  "label": "Area code seed (small list, one primary city per area code, no exchange level data). Not the full NANP list; set AREA_CODE_FILE to a fuller saved table.",
+  "areaCodes": {
+    "202": { "city": "Washington", "state": "DC" },
+    "206": { "city": "Seattle", "state": "WA" },
+    "212": { "city": "New York", "state": "NY" },
+    "214": { "city": "Dallas", "state": "TX" },
+    "215": { "city": "Philadelphia", "state": "PA" },
+    "303": { "city": "Denver", "state": "CO" },
+    "305": { "city": "Miami", "state": "FL" },
+    "310": { "city": "Los Angeles", "state": "CA" },
+    "312": { "city": "Chicago", "state": "IL" },
+    "404": { "city": "Atlanta", "state": "GA" },
+    "415": { "city": "San Francisco", "state": "CA" },
+    "425": { "city": "Bellevue", "state": "WA" },
+    "602": { "city": "Phoenix", "state": "AZ" },
+    "617": { "city": "Boston", "state": "MA" },
+    "713": { "city": "Houston", "state": "TX" }
+  }
+}

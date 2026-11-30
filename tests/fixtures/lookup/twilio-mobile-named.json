@@ -1,0 +1,8 @@
+{
+  "_note": "Hand-written to the documented response shape (no real capture, no real number). Fictional 555 number.",
+  "country_code": "US",
+  "phone_number": "+12065550150",
+  "valid": true,
+  "caller_name": { "caller_name": "Fixture Person", "caller_type": "CONSUMER", "error_code": null },
+  "line_type_intelligence": { "error_code": null, "carrier_name": "Fixture Mobile", "type": "mobile" }
+}

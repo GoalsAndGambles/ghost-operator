@@ -115,4 +115,11 @@ export const SIM_SCENARIOS: readonly SimScenario[] = [
     kind: 'text',
     text: 'USPS: your package is held. Pay a $1.99 redelivery fee within 24 hours or it will be returned: https://bit.ly/3xYz-redeliver',
   },
+  {
+    id: 'text-lookalike',
+    title: 'A lookalike delivery text',
+    blurb: 'The link names a delivery company but is not that company. The domain is compared with a list as text. Nothing is opened.',
+    kind: 'text',
+    text: 'FedEx: your parcel is on hold, confirm your address within 24 hours at https://fedex-redelivery.top/track or call 206-555-0142.',
+  },
 ];

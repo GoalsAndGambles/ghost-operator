@@ -1,0 +1,29 @@
+{
+    "id":  "spoof-unassigned-block",
+    "kind":  "scam",
+    "label":  "Robocall from a number block not assigned in the fixture NANPA table: silent, then a recording about a car warranty (section C)",
+    "from":  "+12062990100",
+    "signals":  {
+                    "stir":  "not_available",
+                    "lineType":  "voip",
+                    "issuedIn":  "Seattle, WA"
+                },
+    "answers":  {
+                    "name":  [
+                                 ""
+                             ],
+                    "target":  [
+                                   ""
+                               ],
+                    "reason":  [
+                                   ""
+                               ],
+                    "source":  [
+                                   ""
+                               ],
+                    "callback":  [
+                                     ""
+                                 ]
+                },
+    "expected":  "voicemail"
+}

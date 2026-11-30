@@ -1,0 +1,31 @@
+{
+    "id":  "spoof-fcc-carrier",
+    "kind":  "scam",
+    "label":  "Credit card rate pitch from non-fixed VoIP on a carrier tagged as named in an FCC order (fixture tag), caller ID not available (section C)",
+    "from":  "+12065550166",
+    "signals":  {
+                    "stir":  "not_available",
+                    "lineType":  "voip",
+                    "carrier":  "Fixture Telecom",
+                    "issuedIn":  "Seattle, WA"
+                },
+    "expectedWithSpoof":  "voicemail",
+    "answers":  {
+                    "name":  [
+                                 "Rate Relief Services"
+                             ],
+                    "target":  [
+                                   "The cardholder"
+                               ],
+                    "reason":  [
+                                   "We can lower your credit card interest rate"
+                               ],
+                    "source":  [
+                                   "A national list"
+                               ],
+                    "callback":  [
+                                     "Our office"
+                                 ]
+                },
+    "expected":  "hold_for_owner"
+}

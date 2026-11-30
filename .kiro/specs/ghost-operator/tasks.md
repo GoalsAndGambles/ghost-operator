@@ -30,14 +30,14 @@ Draft written outside Kiro on Nov 22, 2026. After approving requirements and des
   - [x] 3.2 Eval runner: false blocks, missed scams, interview length, latency
   - [x] 3.3 Record the rules-only baseline in evals/DECISIONS.md
 
-- [ ] 4. Lookups with caches and timeouts
-  - [ ] 4.1 Twilio Lookup v2 line type and caller name
+- [x] 4. Lookups with caches and timeouts
+  - [x] 4.1 Twilio Lookup v2 line type and caller name
     - _Requirements: 2.1, 2.3_
-  - [ ] 4.2 FTC complaints API
+  - [x] 4.2 FTC complaints API
     - _Requirements: 2.2, 2.3_
-  - [ ] 4.3 Area code table ("number issued in")
+  - [x] 4.3 Area code table ("number issued in")
     - _Requirements: 2.4_
-  - [ ] 4.4 Scam Watch watch-list feed reader
+  - [x] 4.4 Scam Watch watch-list feed reader
     - _Requirements: 5.6_
 
 - [ ] 5. Telephony
@@ -64,10 +64,10 @@ Draft written outside Kiro on Nov 22, 2026. After approving requirements and des
   - Forwarding codes, undo codes, save-contact step, test call
   - _Requirements: 8.1, 8.2, 8.3_
 
-- [ ] 8. Text screening
-  - [ ] 8.1 SMS webhook, plain-text link domain extraction (no fetching), red flags, paste-in review
+- [x] 8. Text screening
+  - [x] 8.1 SMS webhook, plain-text link domain extraction (no fetching), red flags, paste-in review
     - _Requirements: 9.1, 9.2, 9.3, 9.4_
-  - [ ] 8.2 Reply path behind SMS_REPLIES_ENABLED, plan and approval checks, STOP handling
+  - [x] 8.2 Reply path behind SMS_REPLIES_ENABLED, plan and approval checks, STOP handling
     - _Requirements: 9.5, 9.6, 9.7_
 
 - [x] 9. Judge simulator (calls with and without a code, and texts)
@@ -107,20 +107,20 @@ Draft written outside Kiro on Nov 22, 2026. After approving requirements and des
   - [x] 14.5 Property tests and a "with simulated network" eval run next to the baseline in evals/DECISIONS.md; every eval reports false blocks, real callers sent to voicemail, and missed scams
     - _Requirements: 16.4_
 
-- [ ] 15. Spoofing and number-cycling signals (pure)
-  - [ ] 15.1 spoof.ts signals with reasons and sources, spoof watch list config, NANPA table loader (from a saved file)
+- [x] 15. Spoofing and number-cycling signals (pure)
+  - [x] 15.1 spoof.ts signals with reasons and sources, spoof watch list config, NANPA table loader (from a saved file)
     - _Requirements: 18.1 to 18.9_
-  - [ ] 15.2 Feed spoof results into decide() without new block paths
+  - [x] 15.2 Feed spoof results into decide() without new block paths
     - _Requirements: 18.3, 18.9_
-  - [ ] 15.3 Property tests and an eval row with spoof signals
+  - [x] 15.3 Property tests and an eval row with spoof signals
     - _Requirements: 18.2, 18.3_
 
-- [ ] 15b. Voice bot check (pure)
-  - [ ] 15b.1 bot.ts signals, score with reasons, exemptions (911, relay), call-tied challenge with keypad answer
+- [x] 15b. Voice bot check (pure)
+  - [x] 15b.1 bot.ts signals, score with reasons, exemptions (911, relay), call-tied challenge with keypad answer
     - _Requirements: 20.1, 20.2, 20.4, 20.5, 20.6, 20.8_
-  - [ ] 15b.2 Bot score into decide() as voicemail-only, never block
+  - [x] 15b.2 Bot score into decide() as voicemail-only, never block
     - _Requirements: 20.3, 20.7_
-  - [ ] 15b.3 Eval callers: scripted bots plus relay, text-to-speech, translator, stutter and elderly callers; property tests
+  - [x] 15b.3 Eval callers: scripted bots plus relay, text-to-speech, translator, stutter and elderly callers; property tests
     - _Requirements: 20.3, 20.4, 20.5_
 
 - [ ] 16. Scam Exchange service and MCP server

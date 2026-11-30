@@ -27,6 +27,12 @@ import {
   pickNextQuestion,
   MAX_QUESTIONS,
 } from '../src/engine/index.js';
+import { isSilentInterview, spoofSignals } from '../src/engine/spoof.js';
+import type { CarrierTags, NanpaTable, SpoofWatchList } from '../src/engine/spoof.js';
+import { loadCarrierTags, loadNanpaTable, loadSpoofWatchList } from '../src/lookup/spoof-config.js';
+import { runBotCheck } from '../src/engine/bot.js';
+import type { BotAnswer, ChallengeAnswer, RelayExemptList } from '../src/engine/bot.js';
+import { loadRelayExempt } from '../src/lookup/bot-config.js';
 import { buildSignal } from '../src/network/signal.js';
 import type { Signal } from '../src/network/signal.js';
 import { scoreNumber } from '../src/network/score.js';
@@ -72,6 +78,14 @@ export interface CallerFile {
   readonly expected: Action;
   // Used only in the with-simulated-network run, when the label differs.
   readonly expectedWithNetwork?: Action;
+  // Used only in the with-spoof-signals run (task 15), when the label differs.
+  readonly expectedWithSpoof?: Action;
+  // Used only in the with-voice-bot-check run (task 15b), when the label differs.
+  readonly expectedWithBot?: Action;
+  // What the caller does when asked the short question (task 15b).
+  readonly challengeResponse?: ChallengeAnswer;
+  // SIMULATED crowd data: how many installs saw these exact answers.
+  readonly crowd?: { readonly identicalScriptInstalls: number; readonly simulated: true };
   // Timing and relay fields for the voice bot check (task 15b). The rules-only
   // engine ignores them today; they are carried so 15b can use the same files.
   readonly answerGapsSeconds?: readonly number[];
@@ -94,6 +108,47 @@ export interface SimulatedNetwork {
   readonly now: string;
   readonly reports: Readonly<Record<string, SimulatedReport>>;
   readonly expectedWithNetwork: Readonly<Record<string, Action>>;
+}
+
+// Fixture data for the spoof run. The owner number is a fictional fixture whose
+// area code and exchange (425-555) only the neighbor caller shares. The NANPA
+// table is the small FIXTURE file, not real NANPA data.
+export const EVAL_OWNER_NUMBER = '+14255550100';
+
+export interface BotContext {
+  readonly exempt: RelayExemptList;
+}
+
+export function loadBotContext(): BotContext {
+  const exempt = loadRelayExempt();
+  if (!exempt.ok) throw new Error(exempt.error);
+  return { exempt: exempt.value };
+}
+
+// The eval's bot input: one answer per asked slot, with the gap from the caller file.
+export function botAnswersFor(caller: CallerFile): BotAnswer[] {
+  return SLOTS.map((slot, i) => ({
+    slot,
+    text: (caller.answers[slot] ?? [''])[0] ?? '',
+    gapSeconds: caller.answerGapsSeconds?.[i],
+  }));
+}
+
+export interface SpoofContext {
+  readonly watch: SpoofWatchList;
+  readonly nanpa: NanpaTable;
+  readonly carrierTags: CarrierTags;
+  readonly ownerNumber: string;
+}
+
+export function loadSpoofContext(): SpoofContext {
+  const watch = loadSpoofWatchList();
+  const nanpa = loadNanpaTable();
+  const carrierTags = loadCarrierTags();
+  if (!watch.ok) throw new Error(watch.error);
+  if (!nanpa.ok) throw new Error(nanpa.error);
+  if (!carrierTags.ok) throw new Error(carrierTags.error);
+  return { watch: watch.value, nanpa: nanpa.value, carrierTags: carrierTags.value, ownerNumber: EVAL_OWNER_NUMBER };
 }
 
 export function loadSimulatedNetwork(file: string = NETWORK_FILE): SimulatedNetwork {
@@ -186,10 +241,37 @@ function simulateInterview(
 
 // Build the full engine Signals for a caller: static signals from the file
 // plus stated.pressure and evasive derived from the spoken answers.
-export function buildSignals(caller: CallerFile, network?: NetworkFlag): Signals {
+export function buildSignals(caller: CallerFile, network?: NetworkFlag, spoofCtx?: SpoofContext, botCtx?: BotContext): Signals {
   const { evasive, reasonText, allText } = simulateInterview(caller.answers);
   const pressure = detectPressure(allText);
   const stated = { text: reasonText, pressure };
+  const spoof =
+    spoofCtx === undefined
+      ? undefined
+      : spoofSignals({
+          from: caller.from,
+          stir: caller.signals.stir,
+          lineType: caller.signals.lineType,
+          carrier: caller.signals.carrier,
+          ownerNumber: spoofCtx.ownerNumber,
+          watch: spoofCtx.watch,
+          nanpa: spoofCtx.nanpa,
+          carrierTags: spoofCtx.carrierTags,
+          silent: isSilentInterview(
+            Object.fromEntries(SLOTS.map((s) => [s, (caller.answers[s] ?? [''])[0] ?? ''])),
+          ),
+        });
+  const bot =
+    botCtx === undefined
+      ? undefined
+      : runBotCheck({
+          callId: 'eval-' + caller.id,
+          from: caller.from,
+          answers: botAnswersFor(caller),
+          repeatedScriptInstalls: caller.crowd?.identicalScriptInstalls,
+          exempt: botCtx.exempt,
+          challengeAnswer: caller.challengeResponse,
+        }).result;
   return {
     from: caller.from,
     stir: caller.signals.stir,
@@ -204,6 +286,8 @@ export function buildSignals(caller: CallerFile, network?: NetworkFlag): Signals
     stated,
     evasive,
     network,
+    spoof,
+    bot,
   };
 }
 
@@ -237,6 +321,9 @@ export interface EvalResult {
   readonly realVoicemailIds: readonly string[];
   // The voice bot check (task 15b) does not exist yet, so nobody is challenged.
   readonly realChallenged: number;
+  readonly realChallengedIds: readonly string[];
+  // True when the voice bot check ran in this run.
+  readonly botCheckRan: boolean;
   readonly networkFlaggedIds: readonly string[];
   readonly expectedMatches: number;
   readonly mismatchIds: readonly string[];
@@ -253,10 +340,12 @@ function hasBlockSignal(signals: Signals): boolean {
 export function evaluate(
   dir: string = CALLERS_DIR,
   sim?: SimulatedNetwork,
+  options: { readonly spoof?: SpoofContext; readonly bot?: BotContext } = {},
 ): EvalResult {
   const callers = loadCallers(dir);
   const realVoicemailIds: string[] = [];
   const networkFlaggedIds: string[] = [];
+  const realChallengedIds: string[] = [];
   const counts: Record<Action, number> = {
     connect: 0,
     voicemail: 0,
@@ -280,7 +369,10 @@ export function evaluate(
   for (const caller of callers) {
     const network = sim === undefined ? undefined : networkFlagFor(caller, sim);
     if (network?.flagged === true) networkFlaggedIds.push(caller.id);
-    const signals = buildSignals(caller, network);
+    const signals = buildSignals(caller, network, options.spoof, options.bot);
+    if (caller.kind === 'real' && signals.bot !== undefined && !signals.bot.exempt && signals.bot.challenge !== 'not_needed') {
+      realChallengedIds.push(caller.id);
+    }
     // Time decide() in batches. A single call is too fast for one
     // performance.now() sample to be stable, so each batch is averaged into one
     // per-call latency sample; the median of those samples is the p50.
@@ -295,7 +387,13 @@ export function evaluate(
     counts[action] += 1;
 
     const expected =
-      sim === undefined ? caller.expected : (caller.expectedWithNetwork ?? sim.expectedWithNetwork[caller.id] ?? caller.expected);
+      options.bot !== undefined
+        ? (caller.expectedWithBot ?? caller.expected)
+        : options.spoof !== undefined
+        ? (caller.expectedWithSpoof ?? caller.expected)
+        : sim === undefined
+          ? caller.expected
+          : (caller.expectedWithNetwork ?? sim.expectedWithNetwork[caller.id] ?? caller.expected);
     if (action === expected) {
       expectedMatches += 1;
     } else {
@@ -341,7 +439,9 @@ export function evaluate(
     scamsCaught: callers.filter((c) => c.kind === 'scam').length - missedScams,
     realVoicemail: realVoicemailIds.length,
     realVoicemailIds,
-    realChallenged: 0,
+    realChallenged: realChallengedIds.length,
+    realChallengedIds,
+    botCheckRan: options.bot !== undefined,
     networkFlaggedIds,
     expectedMatches,
     mismatchIds,
@@ -363,7 +463,7 @@ function printReport(title: string, r: EvalResult): void {
   console.log('Real callers blocked: ' + r.falseBlocks + ids(r.falseBlockIds));
   console.log('Real callers sent to voicemail: ' + r.realVoicemail + ids(r.realVoicemailIds));
   console.log(
-    'Real callers challenged: ' + r.realChallenged + ' (no bot check yet, task 15b)',
+    'Real callers challenged: ' + r.realChallenged + (r.realChallengedIds.length > 0 ? ' -> ' + r.realChallengedIds.join(', ') : r.botCheckRan ? '' : ' (no bot check in this run)'),
   );
   console.log('Scams caught: ' + r.scamsCaught + ' of ' + r.scam);
   console.log('Scams missed (would ring the owner or connect): ' + r.missedScams + ids(r.missedScamIds));
@@ -386,6 +486,16 @@ function runEval(): void {
   printReport(
     'Ghost Operator eval: with simulated network (SIMULATED data, see evals/network/simulated-network.json)',
     evaluate(CALLERS_DIR, loadSimulatedNetwork()),
+  );
+  console.log('');
+  printReport(
+    'Ghost Operator eval: with spoof signals (rules plus spoof signals; FIXTURE watch list, NANPA table and carrier tags, see config/ and data/seed/)',
+    evaluate(CALLERS_DIR, undefined, { spoof: loadSpoofContext() }),
+  );
+  console.log('');
+  printReport(
+    'Ghost Operator eval: with voice bot check (rules plus bot score and challenge; relay list is a FIXTURE; crowd data for bot-script-repeat is SIMULATED)',
+    evaluate(CALLERS_DIR, undefined, { bot: loadBotContext() }),
   );
 }
 const isMain =

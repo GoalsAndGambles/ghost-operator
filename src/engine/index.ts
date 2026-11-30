@@ -27,6 +27,11 @@ export type {
   StatedReason,
   StirVerstat,
   WatchListMatch,
+  SpoofReason,
+  SpoofResult,
+  BotBand,
+  BotChallengeState,
+  BotResult,
 } from './types.js';
 export { decide, defaultRules, isNetworkHighConfidence } from './rules.js';
 export {
@@ -54,3 +59,27 @@ export { defaultBank } from './default-bank.js';
 export { isVagueAnswer, normalize, stripDashes } from './text.js';
 export { assessScam, isHighConfidenceScam } from './scam.js';
 export type { ScamAssessment, ScamBasis } from './scam.js';
+
+export {
+  SPOOF_HIGH_AT,
+  SPOOF_VOICEMAIL_AT,
+  SPOOF_WEIGHTS,
+  findCarrierTag,
+  findWatchEntry,
+  formatSpoofReason,
+  isSilentInterview,
+  isTollFree,
+  isUnassignedBlock,
+  normalizeDigits,
+  spoofSignals,
+  splitNanp,
+} from './spoof.js';
+export type {
+  BurstInfo,
+  CarrierTag,
+  CarrierTags,
+  NanpaTable,
+  SpoofInput,
+  SpoofWatchList,
+  WatchEntry,
+} from './spoof.js';

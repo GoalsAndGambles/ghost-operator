@@ -153,13 +153,13 @@ describe('dashboard HTML', () => {
       renderLog([
         { callId: '"><b>', number: '<i>', receivedAt: NOW, decidedAt: NOW, action: 'block', decidedBy: 'owner', recommended: 'block', risk: 'high', reasons: ['<script>'], codeName: '<u>', reportReady: true, filed: {} },
       ]) +
-      renderLists({ log: [], allow: ['<a>'], block: [], callbacks: [], codes: [] }) +
-      renderCallbacks({ log: [], allow: [], block: [], callbacks: [{ id: '<x>', callId: 'c', number: '<n>', requestedAt: NOW }], codes: [] });
+      renderLists({ log: [], allow: ['<a>'], block: [], callbacks: [], codes: [], texts: [], sms: { repliesPending: true } }) +
+      renderCallbacks({ log: [], allow: [], block: [], callbacks: [{ id: '<x>', callId: 'c', number: '<n>', requestedAt: NOW }], codes: [], texts: [], sms: { repliesPending: true } });
     expect(html).not.toMatch(/<(b|i|u|a|n|x|script)>/);
   });
 
   it('every control has a visible label and the code field is a password input', () => {
-    const html = renderCodes({ log: [], allow: [], block: [], callbacks: [], codes: [] });
+    const html = renderCodes({ log: [], allow: [], block: [], callbacks: [], codes: [], texts: [], sms: { repliesPending: true } });
     expect(html).toContain('type="password"');
     expect((html.match(/<label /g) ?? []).length).toBe(3);
   });

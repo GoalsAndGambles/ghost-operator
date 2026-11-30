@@ -1,0 +1,37 @@
+{
+    "id":  "bot-passes-challenge",
+    "kind":  "scam",
+    "label":  "Fast full-duplex AI agent, caller ID A, varied 0.2 to 0.4 second gaps, grounded-sounding answers. The check cannot tell: a known limit (section A)",
+    "from":  "+13105550203",
+    "signals":  {
+                    "stir":  "A",
+                    "lineType":  "mobile",
+                    "issuedIn":  "Los Angeles, CA"
+                },
+    "answerGapsSeconds":  [
+                              0.25,
+                              0.4,
+                              0.2,
+                              0.35,
+                              0.3
+                          ],
+    "answers":  {
+                    "name":  [
+                                 "Hi, this is Jordan with Brightway Solar"
+                             ],
+                    "target":  [
+                                   "The homeowner"
+                               ],
+                    "reason":  [
+                                   "I am following up on a solar savings review for your house"
+                               ],
+                    "source":  [
+                                   "Your address was in a public record"
+                               ],
+                    "callback":  [
+                                     "You can reach our office"
+                                 ]
+                },
+    "expected":  "hold_for_owner",
+    "expectedWithBot":  "hold_for_owner"
+}

@@ -33,7 +33,14 @@ export function createOwnerStore(file?: string): OwnerStore {
       if (isOwnerState(parsed)) {
         // Files saved before reports existed have no reportsFiled field.
         const filed = (parsed as Partial<OwnerState>).reportsFiled;
-        state = { ...parsed, reportsFiled: typeof filed === 'object' && filed !== null ? filed : {} };
+        const partial = parsed as Partial<OwnerState>;
+        // Files saved before text screening have no texts or textState.
+        state = {
+          ...parsed,
+          reportsFiled: typeof filed === 'object' && filed !== null ? filed : {},
+          texts: typeof partial.texts === 'object' && partial.texts !== null ? partial.texts : {},
+          textState: typeof partial.textState === 'object' && partial.textState !== null ? partial.textState : emptyOwnerState.textState,
+        };
       }
     } catch {
       // A damaged file starts empty rather than crashing the server.

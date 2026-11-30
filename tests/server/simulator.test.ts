@@ -214,7 +214,7 @@ describe('simulator HTTP routes with no environment variables', () => {
     const base = 'http://localhost:' + running.port;
 
     const list = (await (await fetch(base + '/api/sim/scenarios')).json()) as { demoCode: string; scenarios: { id: string }[] };
-    expect(list.scenarios.map((s) => s.id)).toEqual(['valid-code', 'no-code', 'real-sounding', 'soft-scam', 'hard-scam', 'text-scam']);
+    expect(list.scenarios.map((s) => s.id)).toEqual(['valid-code', 'no-code', 'real-sounding', 'soft-scam', 'hard-scam', 'text-scam', 'text-lookalike']);
 
     const call = await fetch(base + '/api/sim/call', { method: 'POST', body: JSON.stringify(SIM_SCENARIOS[4]?.call) });
     const body = (await call.json()) as { result: SimCallResult };

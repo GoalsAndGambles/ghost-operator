@@ -1,0 +1,11 @@
+{
+  "label": "Spoof watch list (owner-editable). The entries below are FIXTURES with fictional 555 numbers, not real agency or bank numbers. Replace them with the real numbers you want watched.",
+  "includeTollFree": false,
+  "entries": [
+    { "number": "+12025550101", "label": "fixture: a federal tax agency line", "category": "irs" },
+    { "number": "+12025550102", "label": "fixture: a federal benefits agency line", "category": "ssa" },
+    { "number": "+12025550103", "label": "fixture: a police department line", "category": "police" },
+    { "number": "+12125550104", "label": "fixture: a bank customer service line", "category": "bank" },
+    { "number": "911", "label": "emergency number 911", "category": "911" }
+  ]
+}

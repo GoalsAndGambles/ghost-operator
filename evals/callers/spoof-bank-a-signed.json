@@ -1,0 +1,29 @@
+{
+    "id":  "spoof-bank-a-signed",
+    "kind":  "scam",
+    "label":  "Scammer showing a fixture bank number with an A rating: A does not make it safe (section C)",
+    "from":  "+12125550104",
+    "signals":  {
+                    "stir":  "A",
+                    "lineType":  "voip",
+                    "issuedIn":  "New York, NY"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Security department"
+                             ],
+                    "target":  [
+                                   "The account holder"
+                               ],
+                    "reason":  [
+                                   "Your account is frozen, verify your card number"
+                               ],
+                    "source":  [
+                                   "Our records"
+                               ],
+                    "callback":  [
+                                     "This line"
+                                 ]
+                },
+    "expected":  "voicemail"
+}

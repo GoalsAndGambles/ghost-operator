@@ -1,3 +1,4 @@
+import { SPOOF_HIGH_AT, SPOOF_VOICEMAIL_AT, formatSpoofReason } from './spoof.js';
 import type { Decision, NetworkFlag, Risk, Rules, Signals } from './types.js';
 
 export const defaultRules: Rules = { ftcBlockThreshold: 3 };
@@ -54,6 +55,16 @@ export function decide(signals: Signals, rules: Rules = defaultRules): Decision 
     return { action: 'connect', risk, reasons };
   }
 
+  // 18: spoofing signals add reasons and raise risk. They are read only after
+  // the allow list, block list and access code above, so those always win.
+  // They never create a block (18.3, 18.9 of the design): the strongest effect
+  // is the voicemail rule further down.
+  const spoof = signals.spoof;
+  if (spoof !== undefined && spoof.reasons.length > 0) {
+    for (const r of spoof.reasons) reasons.push(formatSpoofReason(r));
+    risk = maxRisk(risk, spoof.risk >= SPOOF_HIGH_AT ? 'high' : 'medium');
+  }
+
   // 5.3: failed caller ID plus enough FTC complaints means block.
   if (signals.stir === 'failed' && signals.ftc && signals.ftc.count >= rules.ftcBlockThreshold) {
     reasons.push(
@@ -88,6 +99,30 @@ export function decide(signals: Signals, rules: Rules = defaultRules): Decision 
       'The number was ' + networkReason(signals.network) + '. The call will go to voicemail.',
     );
     return { action: 'voicemail', risk: maxRisk(risk, 'medium'), reasons };
+  }
+
+  // 18: several spoofing signals together send an unknown caller to voicemail.
+  // Never block, and never for the neighbor match or a caller ID rating alone
+  // (their weights stay below the threshold).
+  if (spoof !== undefined && spoof.risk >= SPOOF_VOICEMAIL_AT) {
+    reasons.push('Several spoofing signals add up, so the call will go to voicemail. The caller can still leave a message.');
+    return { action: 'voicemail', risk: 'high', reasons };
+  }
+
+  // 20.3: a bot score that stays high goes to voicemail, never block. Exempt
+  // callers (911, relay) carry no score and are never sent here.
+  const bot = signals.bot;
+  if (bot !== undefined && !bot.exempt && bot.voicemail) {
+    reasons.push(
+      'The voice bot check score is ' + bot.score + ' of 100 (a score, not a verdict): ' + bot.reasons.join(' ') +
+        ' The call will go to voicemail so the caller can still leave a message.',
+    );
+    return { action: 'voicemail', risk: maxRisk(risk, 'medium'), reasons };
+  }
+
+  if (spoof !== undefined && spoof.reasons.length > 0) {
+    reasons.push('Spoofing signals add some risk but not enough for voicemail. Holding for your review.');
+    return { action: 'hold_for_owner', risk, reasons };
   }
 
   reasons.push('No strong signals. Holding for your review.');

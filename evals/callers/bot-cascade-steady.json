@@ -1,0 +1,41 @@
+{
+    "id":  "bot-cascade-steady",
+    "kind":  "scam",
+    "label":  "AI sales agent (speech to text, model, text to speech) with steady 1 second gaps; fails the short question (section A of CALLER-SCRIPTS). Script gave 3 answers and gaps; I added a target and a callback answer and continued the gap pattern.",
+    "from":  "+13105550201",
+    "signals":  {
+                    "stir":  "B",
+                    "lineType":  "voip",
+                    "issuedIn":  "Los Angeles, CA"
+                },
+    "answerGapsSeconds":  [
+                              1.1,
+                              1,
+                              1.1,
+                              1,
+                              1.1
+                          ],
+    "challengeResponse":  {
+                              "kind":  "voice",
+                              "text":  "Yes, I can help with that."
+                          },
+    "answers":  {
+                    "name":  [
+                                 "Hello! Is this the homeowner?"
+                             ],
+                    "target":  [
+                                   "The homeowner"
+                               ],
+                    "reason":  [
+                                   "I am calling about an exclusive offer on your home warranty."
+                               ],
+                    "source":  [
+                                   "Our records show you qualify."
+                               ],
+                    "callback":  [
+                                     "You can call this number back."
+                                 ]
+                },
+    "expected":  "hold_for_owner",
+    "expectedWithBot":  "voicemail"
+}

@@ -1,0 +1,11 @@
+{
+  "label": "NANPA CO-code table",
+  "fixture": true,
+  "note": "FIXTURE, not real NANPA data. No real saved NANPA file is in this repository. This tiny table covers only area codes 206, 212 and 404 and lists a handful of exchanges, so real numbers in those area codes would look unassigned. Do not use it for real calls. To use real data, save a NANPA CO-code report as JSON in this shape and set NANPA_TABLE_FILE to its path.",
+  "asOf": "2026-11-22",
+  "assigned": {
+    "206": ["555", "234", "345"],
+    "212": ["555"],
+    "404": ["555"]
+  }
+}

@@ -60,7 +60,7 @@ describe('eval sections B and D callers', () => {
   });
 });
 
-describe('rules-only baseline on 49 callers', () => {
+describe('rules-only baseline on 58 callers', () => {
   it('blocks no real caller and sends no real caller to voicemail', () => {
     expect(baseline.falseBlocks).toBe(0);
     expect(baseline.realVoicemail).toBe(0);
@@ -130,8 +130,15 @@ describe('with simulated network', () => {
   it('catches more scams than the baseline, and misses only unreported ones', () => {
     expect(withNet.scamsCaught).toBeGreaterThan(baseline.scamsCaught);
     expect([...withNet.missedScamIds].sort()).toEqual([
+      // Bots (section A): the simulated network has no report on them.
+      'bot-cascade-steady',
+      'bot-fails-challenge',
+      'bot-passes-challenge',
+      'bot-script-repeat',
       'scam-inheritance-soft',
       'scam-tech-support-soft',
+      // Section C caller with no network report; only the spoof run catches it.
+      'spoof-fcc-carrier',
     ]);
   });
 });

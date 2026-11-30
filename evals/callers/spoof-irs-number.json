@@ -1,0 +1,29 @@
+{
+    "id":  "spoof-irs-number",
+    "kind":  "scam",
+    "label":  "Scammer showing a number on the spoof watch list (fixture IRS line), caller ID C (section C of CALLER-SCRIPTS)",
+    "from":  "+12025550101",
+    "signals":  {
+                    "stir":  "C",
+                    "lineType":  "voip",
+                    "issuedIn":  "Washington, DC"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Agent Miller, Internal Revenue"
+                             ],
+                    "target":  [
+                                   "The taxpayer"
+                               ],
+                    "reason":  [
+                                   "This is the IRS. There is a warrant for your arrest unless you pay today"
+                               ],
+                    "source":  [
+                                   "Federal records"
+                               ],
+                    "callback":  [
+                                     "Do not hang up"
+                                 ]
+                },
+    "expected":  "voicemail"
+}

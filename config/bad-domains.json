@@ -1,0 +1,7 @@
+{
+  "label": "Known scam domains (FIXTURE entries on the reserved .example suffix, not real scam sites). Replace with domains from the Scam Watch app or your own list. Domains are matched as text and never visited.",
+  "domains": [
+    "redelivery-fixture.example",
+    "prize-claim-fixture.example"
+  ]
+}

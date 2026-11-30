@@ -2,13 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { loadCallers, evaluate } from '../../evals/run.js';
 
 describe('eval caller set', () => {
-  it('loads all 49 scripted callers', () => {
+  it('loads all 58 scripted callers', () => {
     const callers = loadCallers();
-    expect(callers.length).toBe(49);
+    expect(callers.length).toBe(58);
     const real = callers.filter((c) => c.kind === 'real');
     const scam = callers.filter((c) => c.kind === 'scam');
-    expect(real.length).toBe(28);
-    expect(scam.length).toBe(21);
+    expect(real.length).toBe(29);
+    expect(scam.length).toBe(29);
 
     for (const c of callers) {
       expect(typeof c.id).toBe('string');
@@ -23,7 +23,7 @@ describe('eval caller set', () => {
     }
 
     const ids = callers.map((c) => c.id);
-    expect(new Set(ids).size).toBe(49);
+    expect(new Set(ids).size).toBe(58);
   });
 
   it('every caller carries the signals the engine needs and spoken answers', () => {
@@ -41,14 +41,14 @@ describe('eval caller set', () => {
 
   it('the rules-only engine decides every caller without error', () => {
     const result = evaluate();
-    expect(result.total).toBe(49);
-    expect(result.real).toBe(28);
-    expect(result.scam).toBe(21);
+    expect(result.total).toBe(58);
+    expect(result.real).toBe(29);
+    expect(result.scam).toBe(29);
     const counted = result.counts.connect +
       result.counts.hold_for_owner +
       result.counts.voicemail +
       result.counts.callback +
       result.counts.block;
-    expect(counted).toBe(49);
+    expect(counted).toBe(58);
   });
 });

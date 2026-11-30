@@ -80,3 +80,37 @@ export function keyMatches(given: string | undefined, expected: string | undefin
   return same && a.length === b.length;
 }
 
+export type FormResult =
+  | { readonly ok: true; readonly fields: Record<string, string> }
+  | { readonly ok: false; readonly status: 400 | 413; readonly error: string };
+
+// Read a small form-encoded body (what Twilio webhooks send). The same size
+// limit applies. Repeated names keep the last value.
+export function readFormBody(req: IncomingMessage): Promise<FormResult> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let done = false;
+    const finish = (r: FormResult): void => {
+      if (!done) {
+        done = true;
+        resolve(r);
+      }
+    };
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        finish({ ok: false, status: 413, error: 'body too large' });
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      const fields: Record<string, string> = {};
+      for (const [k, v] of new URLSearchParams(Buffer.concat(chunks).toString('utf8'))) fields[k] = v;
+      finish({ ok: true, fields });
+    });
+    req.on('error', () => finish({ ok: false, status: 400, error: 'could not read body' }));
+  });
+}

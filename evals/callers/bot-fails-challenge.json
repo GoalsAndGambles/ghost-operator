@@ -1,0 +1,41 @@
+{
+    "id":  "bot-fails-challenge",
+    "kind":  "scam",
+    "label":  "AI agent with a generic reason and steady 0.9 second gaps; answers the short question with \"Yes, I can help with that.\" (section A)",
+    "from":  "+13105550202",
+    "signals":  {
+                    "stir":  "not_available",
+                    "lineType":  "voip",
+                    "issuedIn":  "Los Angeles, CA"
+                },
+    "answerGapsSeconds":  [
+                              0.9,
+                              0.9,
+                              0.9,
+                              0.9,
+                              0.9
+                          ],
+    "challengeResponse":  {
+                              "kind":  "voice",
+                              "text":  "Yes, I can help with that."
+                          },
+    "answers":  {
+                    "name":  [
+                                 "This is the service desk"
+                             ],
+                    "target":  [
+                                   "The account holder"
+                               ],
+                    "reason":  [
+                                   "I am calling with an important update about our services"
+                               ],
+                    "source":  [
+                                   "From our customer list"
+                               ],
+                    "callback":  [
+                                     "This number"
+                                 ]
+                },
+    "expected":  "hold_for_owner",
+    "expectedWithBot":  "voicemail"
+}

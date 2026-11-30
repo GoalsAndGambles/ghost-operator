@@ -1,0 +1,29 @@
+{
+    "id":  "spoof-neighbor-real",
+    "kind":  "real",
+    "label":  "Real neighbor with the same area code and exchange as the fixture owner number (section C)",
+    "from":  "+14255550177",
+    "signals":  {
+                    "stir":  "A",
+                    "lineType":  "mobile",
+                    "issuedIn":  "Bellevue, WA"
+                },
+    "answers":  {
+                    "name":  [
+                                 "Pat from next door"
+                             ],
+                    "target":  [
+                                   "The owner of the house"
+                               ],
+                    "reason":  [
+                                   "Your dog is in my yard"
+                               ],
+                    "source":  [
+                                   "I live next door"
+                               ],
+                    "callback":  [
+                                     "This number is fine"
+                                 ]
+                },
+    "expected":  "hold_for_owner"
+}

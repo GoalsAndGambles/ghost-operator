@@ -16,15 +16,29 @@ import type { OwnerState } from '../owner/state.js';
 import { isReportKind, markReportFiled } from '../owner/reports.js';
 import { buildReport, isReportWorthy } from '../report/draft.js';
 import type { OwnerDeps } from './owner-routes.js';
+import { lookupNumber } from '../lookup/index.js';
+import { extractPhones } from '../engine/sms-flags.js';
+import { MAX_LOOKUP_NUMBERS_IN_TEXT, listTexts, redactCode, reviewPasted } from '../owner/texts.js';
+import type { TextLookup } from '../owner/texts.js';
+import { NO_REPLIES, SMS_PENDING_NOTICE, repliesPending } from '../owner/sms-reply.js';
+import type { SmsReplyConfig } from '../owner/sms-reply.js';
 import { clientKey, keyMatches, readJsonBody, sendJson } from './http-util.js';
 
-export function dashboardView(state: OwnerState, now: number) {
+export const MAX_TEXTS_SHOWN = 50;
+
+export function dashboardView(state: OwnerState, now: number, smsConfig: SmsReplyConfig = NO_REPLIES) {
   return {
     log: decisionLog(state),
     allow: state.allow,
     block: state.block,
     callbacks: state.callbacks,
     codes: state.codes.map((c) => publicCode(c, now)),
+    texts: listTexts(state).slice(0, MAX_TEXTS_SHOWN),
+    // Requirement 9.6: say so while any condition for text replies is not met.
+    sms: {
+      repliesPending: repliesPending(smsConfig),
+      notice: repliesPending(smsConfig) ? SMS_PENDING_NOTICE : undefined,
+    },
   };
 }
 
@@ -55,7 +69,7 @@ export async function handleDashboard(
   const state = deps.store.get();
 
   if (req.method === 'GET' && path === '/api/owner/state') {
-    sendJson(res, 200, { ok: true, ...dashboardView(state, now) });
+    sendJson(res, 200, { ok: true, ...dashboardView(state, now, deps.smsConfig) });
     return true;
   }
 
@@ -97,7 +111,7 @@ export async function handleDashboard(
 
   const finish = (next: OwnerState): void => {
     deps.store.set(next);
-    sendJson(res, 200, { ok: true, ...dashboardView(next, now) });
+    sendJson(res, 200, { ok: true, ...dashboardView(next, now, deps.smsConfig) });
   };
   const fail = (reason: string): void => sendJson(res, 400, { ok: false, error: reason });
 
@@ -136,6 +150,22 @@ export async function handleDashboard(
       const r = revokeAccessCode(state, str(b['id']), now);
       if (!r.ok) sendJson(res, 404, { ok: false, error: 'code not found' });
       else finish(r.state);
+      return true;
+    }
+    // Paste-in review (Requirement 9.3): the same review as a received text. The
+    // pasted text is read as a string and is not stored.
+    case '/api/owner/text/review': {
+      const text = str(b['text']);
+      if (text.trim() === '') {
+        fail('Paste the text message to review.');
+        return true;
+      }
+      const numbers: { number: string; lookup: TextLookup }[] = [];
+      for (const n of extractPhones(redactCode(text).text).slice(0, MAX_LOOKUP_NUMBERS_IN_TEXT)) {
+        const r = await lookupNumber(deps.lookups ?? {}, n, now, { allow: deps.allowLookup });
+        numbers.push({ number: n, lookup: { facts: r.facts, missing: r.missing } });
+      }
+      sendJson(res, 200, { ok: true, result: reviewPasted(text, numbers, { badDomains: deps.badDomains, brands: deps.brands }) });
       return true;
     }
     case '/api/owner/callbacks/remove':

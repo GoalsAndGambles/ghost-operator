@@ -1,0 +1,17 @@
+{
+  "_note": "Hand-written to the documented response shape (no real capture, no real number). Fictional 555 number. Shape follows the Twilio Lookup v2 docs example.",
+  "calling_country_code": "1",
+  "country_code": "US",
+  "phone_number": "+14155550123",
+  "national_format": "(415) 555-0123",
+  "valid": true,
+  "validation_errors": null,
+  "caller_name": null,
+  "line_type_intelligence": {
+    "error_code": null,
+    "mobile_country_code": "240",
+    "mobile_network_code": "38",
+    "carrier_name": "Fixture Carrier - SMS/MMS-SVR",
+    "type": "nonFixedVoip"
+  }
+}

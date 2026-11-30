@@ -8,6 +8,7 @@ import type { CodeRecord } from '../engine/types.js';
 import type { CallRecord, OwnerAction } from './calls.js';
 import { applyDecision } from './calls.js';
 import type { ReportKind } from '../report/draft.js';
+import type { TextRecord, TextState } from './texts.js';
 
 export interface CallbackEntry {
   readonly id: string;
@@ -25,6 +26,9 @@ export interface OwnerState {
   readonly codes: readonly CodeRecord[];
   // When the owner said they filed a report, per call. Ghost Operator files nothing itself.
   readonly reportsFiled: Readonly<Record<string, Readonly<Partial<Record<ReportKind, number>>>>>;
+  // Texts received on the screening number (task 8). Real texts only.
+  readonly texts: Readonly<Record<string, TextRecord>>;
+  readonly textState: TextState;
 }
 
 export const emptyOwnerState: OwnerState = {
@@ -34,6 +38,8 @@ export const emptyOwnerState: OwnerState = {
   callbacks: [],
   codes: [],
   reportsFiled: {},
+  texts: {},
+  textState: { optOuts: [], lastReplyDay: {}, codeAttempts: {} },
 };
 
 export type DecideResult =

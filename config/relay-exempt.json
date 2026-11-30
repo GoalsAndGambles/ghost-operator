@@ -1,0 +1,9 @@
+{
+  "label": "Numbers that skip the voice bot check and its challenge (911, 911 call centers, 711 and relay services). The 555 numbers are FIXTURES. Add the real relay and 911 call center numbers you want exempted.",
+  "numbers": [
+    "911",
+    "711",
+    "+12065550711",
+    "+12065550911"
+  ]
+}

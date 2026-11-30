@@ -1,0 +1,10 @@
+{
+  "_note": "Hand-written to the documented response shape (no real capture, no real number). Fictional 555 number. FIXTURE feed in the shape src/lookup/scam-watch.ts expects. Not published by the real Scam Watch app.",
+  "generatedAt": "2026-11-29T12:00:00Z",
+  "numbers": [
+    { "number": "+14155550123", "reason": "Medicare impostor pattern" },
+    { "number": "(206) 555-0199", "reason": "gift card pressure \u2014 weekly list" },
+    { "number": "not a number", "reason": "skipped" },
+    { "number": "+19995550100" }
+  ]
+}

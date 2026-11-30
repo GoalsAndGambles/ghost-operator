@@ -1,0 +1,16 @@
+Continue the ghost-operator spec with tasks 15, 15b, 4 and 8, in that order. Read .kiro/specs/ghost-operator/requirements.md (Requirements 2, 5.6, 9, 18 and 20), design.md and tasks.md, all steering in .kiro/steering (testing.md especially), docs/SCAM-TACTICS.md and docs/VOICE-BOT-CHECK.md, and sections A and C of docs/CALLER-SCRIPTS.md.
+
+State now: tasks 1 to 3, 6, 7, 9, 10, 11, 12.1 and 14 are done; npm run gate passes with 326 tests; npm run eval passes. Telephony (task 5) is not built: do not build or change telephony.
+
+Do, one subtask at a time:
+1. 15.1 to 15.3 spoofing and number-cycling signals (pure), fed into decide() with no new block paths, property tests, and an eval row with spoof signals. Turn section C of CALLER-SCRIPTS.md into eval callers. For the NANPA table, load from a saved file; if no real file is in the repo, use a small fixture file clearly named as a fixture, and say so.
+2. 15b.1 to 15b.3 voice bot check (pure): signals, a score with reasons, exemptions (911, relay), a call-tied keypad challenge, voicemail-only and never block. Turn section A of CALLER-SCRIPTS.md into eval callers, and keep the relay, text-to-speech, translator, stutter and elderly callers. Real callers must never be blocked and should not be sent to voicemail by the bot check; report any that are.
+3. 4.1 to 4.4 lookups (Twilio Lookup v2 line type and caller name, FTC complaints API, area code table, Scam Watch watch-list feed reader), each with caches and timeouts behind adapters. Tests never call the real APIs and need no keys: use the adapters' recorded fixtures. With no keys set, the server and the simulator keep working on the rules-only fallback.
+4. 8.1 and 8.2 text screening: SMS webhook, link domains extracted as plain text (never fetched or previewed), red flags, paste-in review (extend src/engine/sms-flags.ts, do not rebuild it), and the reply path behind SMS_REPLIES_ENABLED (off by default) with plan and approval checks and STOP handling. No real texts are sent.
+
+Rules:
+- Same as before: after each subtask run npm run gate, give the exit code and test count, and add one line to docs/KIRO-LOG.md. Mark a subtask done only when the gate exits 0. Run npm run eval after 15 and 15b and report the five counts (real blocked, real sent to voicemail, real challenged, scams caught, scams missed).
+- No secrets, no real calls, texts, lookups, emails or pushes. Do not deploy and do not change any account.
+- No .skip, .only, empty tests or mocks of the unit under test. No em dashes in any file or message.
+- Do not change engine rules or eval labels just to make something pass; report disagreements.
+- Stop after 8.2 and summarize, including anything the simulator now shows that it did not before.

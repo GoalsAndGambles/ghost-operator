@@ -3,6 +3,7 @@
 import { escapeHtml } from './render.js';
 import type { LogEntry, PublicCode } from '../../owner/lists.js';
 import type { CallbackEntry } from '../../owner/state.js';
+import type { PasteReview, TextRecord } from '../../owner/texts.js';
 
 export interface DashboardData {
   readonly log: readonly LogEntry[];
@@ -10,6 +11,8 @@ export interface DashboardData {
   readonly block: readonly string[];
   readonly callbacks: readonly CallbackEntry[];
   readonly codes: readonly PublicCode[];
+  readonly texts: readonly TextRecord[];
+  readonly sms: { readonly repliesPending: boolean; readonly notice?: string };
 }
 
 function when(ms: number): string {
@@ -118,5 +121,71 @@ export function renderCodes(data: DashboardData): string {
           )
           .join('') +
         '</ul>')
+  );
+}
+
+function flagList(flags: readonly { text: string }[]): string {
+  return flags.length === 0
+    ? '<p class="note">No red flags matched. This does not mean the text is safe.</p>'
+    : '<ul>' + flags.map((f) => '<li>' + escapeHtml(f.text) + '</li>').join('') + '</ul>';
+}
+
+function domainList(domains: readonly string[]): string {
+  return domains.length === 0
+    ? ''
+    : '<p class="note">Link domains, read as text only (nothing was opened): ' +
+      domains.map((d) => '<code>' + escapeHtml(d) + '</code>').join(', ') + '</p>';
+}
+
+function missingNote(lookup: { missing: readonly string[] } | undefined): string {
+  return lookup !== undefined && lookup.missing.length > 0
+    ? '<p class="note">Lookups not available: ' + escapeHtml(lookup.missing.join(', ')) + '.</p>'
+    : '';
+}
+
+export function renderPasteResult(r: PasteReview): string {
+  return (
+    '<section class="panel" aria-label="Pasted text review"><h3>' + (r.suspicious ? 'Red flags found' : 'No red flags found') + '</h3>' +
+    flagList([...r.review.flags, ...r.lookupFlags]) + domainList(r.review.domains) +
+    (r.numbers.length > 0 ? r.numbers.map((n) => missingNote(n.lookup)).join('') : '') +
+    '<ul>' + r.advice.map((a) => '<li>' + escapeHtml(a) + '</li>').join('') + '</ul></section>'
+  );
+}
+
+export function renderTexts(data: DashboardData): string {
+  const notice = data.sms.repliesPending
+    ? '<p class="note" role="status"><strong>Text replies:</strong> ' + escapeHtml(data.sms.notice ?? 'replies pending carrier approval') +
+      '. No text is sent from this number.</p>'
+    : '<p class="note" role="status"><strong>Text replies:</strong> on. At most one screening question per sender per day. STOP is always honored.</p>';
+  const list =
+    data.texts.length === 0
+      ? '<p class="note">No texts yet. People text the Ghost Operator screening number, not your carrier number. Texts to your own number are never seen here; paste one below to review it.</p>'
+      : '<ul class="plain">' +
+        data.texts
+          .map(
+            (x) =>
+              '<li><div><strong>' + escapeHtml(x.from) + '</strong> <span class="tag">' +
+              (x.trusted !== undefined
+                ? 'Trusted (' + (x.trusted.via === 'allow_list' ? 'allow list' : 'access code' + (x.trusted.name ? ': ' + x.trusted.name : '')) + ')'
+                : x.blocked
+                  ? 'Block list'
+                  : x.stop
+                    ? 'Asked to stop'
+                    : x.suspicious
+                      ? 'Red flags'
+                      : 'No red flags') +
+              '</span><br><span class="note">' + escapeHtml(when(x.receivedAt)) + '</span>' +
+              '<p>' + escapeHtml(x.body) + '</p>' +
+              flagList([...x.review.flags, ...x.lookupFlags]) + domainList(x.review.domains) + missingNote(x.sender) +
+              '<p class="note">Reply: ' + escapeHtml(x.reply.why ?? (x.reply.status === 'sent' ? 'a screening question was sent' : 'none')) + '</p>' +
+              '</div></li>',
+          )
+          .join('') +
+        '</ul>';
+  return (
+    '<h2>Texts</h2>' + notice + list +
+    '<h3>Paste a text to review</h3><p class="note">Use this for texts that came to your own number. Links are read as plain text and never opened. The pasted text is not saved.</p>' +
+    '<form id="paste-form"><label for="paste-text">Text message</label><textarea id="paste-text" rows="4" maxlength="1600"></textarea>' +
+    '<p><button type="submit" class="small primary">Review</button></p></form><p id="paste-error" class="error" role="alert"></p><div id="paste-result" aria-live="polite"></div>'
   );
 }

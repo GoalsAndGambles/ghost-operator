@@ -1,0 +1,12 @@
+{
+  "_note": "Hand-written to the documented response shape (no real capture, no real number). Fictional 555 number. Shape follows the FTC DNC Reported Calls API docs example.",
+  "data": [
+    { "type": "dnc_complaint", "id": "a1", "attributes": { "company-phone-number": "4155550123", "created-date": "2026-11-20 04:23:11", "violation-date": "2026-11-19 16:00:00", "consumer-city": "Earlysville", "consumer-state": "Virginia", "consumer-area-code": "434", "subject": "Computer & technical support", "recorded-message-or-robocall": "N" }, "links": {} },
+    { "type": "dnc_complaint", "id": "a2", "attributes": { "company-phone-number": "4155550123", "created-date": "2026-11-25 10:00:00", "violation-date": "2026-11-25 09:00:00", "subject": "Lotteries, prizes & sweepstakes", "recorded-message-or-robocall": "Y" }, "links": {} },
+    { "type": "dnc_complaint", "id": "a3", "attributes": { "company-phone-number": "4155550123", "created-date": "2026-11-22 08:00:00", "subject": "Computer & technical support" }, "links": {} },
+    { "type": "dnc_complaint", "id": "a4", "attributes": { "company-phone-number": "4155550199", "created-date": "2026-11-21 08:00:00", "subject": "Other number" }, "links": {} },
+    { "type": "dnc_complaint", "id": "a5", "attributes": { "created-date": "2026-11-21 08:00:00", "subject": "No number reported" }, "links": {} }
+  ],
+  "meta": { "records-this-page": 5, "record-total": 5 },
+  "links": {}
+}

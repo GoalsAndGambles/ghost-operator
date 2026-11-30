@@ -18,6 +18,8 @@ export interface CardRow {
     | 'ftc'
     | 'said'
     | 'network'
+    | 'spoof'
+    | 'bot'
     | 'watch'
     | 'list_code';
   readonly label: string;
@@ -120,7 +122,7 @@ export function buildReviewCard(call: CallRecord, now: number): ReviewCard {
     key: 'ftc',
     label: 'FTC complaints',
     value: s.ftc
-      ? s.ftc.count +
+      ? (s.ftc.atLeast === true ? 'at least ' : '') + s.ftc.count +
         ' unverified consumer reports from ' +
         s.ftc.first +
         ' to ' +
@@ -141,6 +143,24 @@ export function buildReviewCard(call: CallRecord, now: number): ReviewCard {
         s.network.installs +
         ' other Ghost Operator users in the last 14 days' +
         (s.network.simulated === true ? ' (simulated network data)' : ''),
+    });
+  }
+  // 18.9: every spoof signal with its source. Not shown for an allow-listed or
+  // valid-code caller, because those signals did not affect the decision.
+  if (s.spoof !== undefined && s.listMatch !== 'allow' && s.accessCode?.valid !== true) {
+    for (const r of s.spoof.reasons) {
+      rows.push({ key: 'spoof', label: 'Spoofing signal', value: plain(r.text) + ' Source: ' + plain(r.source) + '.' });
+    }
+  }
+  // 20.7: the bot check as a score with reasons, never a verdict. Exempt callers have none.
+  if (s.bot !== undefined && !s.bot.exempt && s.listMatch !== 'allow' && s.accessCode?.valid !== true) {
+    rows.push({
+      key: 'bot',
+      label: 'Voice bot check (a score, not a verdict)',
+      value:
+        s.bot.score + ' of 100, ' + s.bot.band + '. ' +
+        (s.bot.reasons.length > 0 ? s.bot.reasons.map(plain).join(' ') : 'No bot-like signals.') +
+        ' Challenge: ' + s.bot.challenge.replace('_', ' ') + '.',
     });
   }
   if (s.listMatch || s.accessCode) {

@@ -12,6 +12,9 @@ import type { OwnerStore } from './store.js';
 import type { RateLimiter } from './rate-limit.js';
 import { bearerToken, clientKey, readJsonBody, sendJson } from './http-util.js';
 import { handleDashboard } from './owner-dashboard.js';
+import type { LookupSet } from '../lookup/index.js';
+import type { Brand } from '../engine/sms-flags.js';
+import type { SmsReplyConfig } from '../owner/sms-reply.js';
 
 export interface OwnerDeps {
   readonly store: OwnerStore;
@@ -20,6 +23,12 @@ export interface OwnerDeps {
   readonly ownerKey?: string;
   readonly now: () => number;
   readonly limiter: RateLimiter;
+  // Text screening (task 8). All optional: the defaults mean no lookups, no bad domain list and replies off.
+  readonly lookups?: LookupSet;
+  readonly allowLookup?: () => boolean;
+  readonly smsConfig?: SmsReplyConfig;
+  readonly badDomains?: ReadonlySet<string>;
+  readonly brands?: readonly Brand[];
 }
 
 // Returns true when the request was handled here.

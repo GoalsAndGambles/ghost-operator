@@ -19,6 +19,8 @@ export interface FtcComplaints {
   readonly subjects: readonly string[];
   readonly first: string;
   readonly last: string;
+  // True when the lookup read only part of the FTC data, so the true count may be higher.
+  readonly atLeast?: boolean;
 }
 
 export interface WatchListMatch {
@@ -46,6 +48,45 @@ export interface NetworkFlag {
   readonly simulated?: boolean;
 }
 
+// One spoofing signal with its plain-language reason and where it came from
+// (Requirement 18.9: every spoof signal is shown on the review card with its source).
+export interface SpoofReason {
+  readonly id: string;
+  readonly text: string;
+  readonly source: string;
+  readonly weight: number;
+}
+
+// Result of the pure spoof check (task 15, Requirement 18). `risk` is a point
+// total: 0 is neutral, and nothing here can lower risk below neutral.
+export interface SpoofResult {
+  readonly risk: number;
+  readonly reasons: readonly SpoofReason[];
+  readonly screenRequired: boolean;
+}
+
+// Result of the voice bot check (task 15b, Requirement 20). A score with
+// reasons, never a verdict. `voicemail` is true only when the score stays
+// high; the engine never blocks on it. Exempt callers (911, relay) carry no score.
+export type BotBand = 'low' | 'middle' | 'high';
+export type BotChallengeState =
+  | 'not_needed'
+  | 'pending'
+  | 'passed'
+  | 'failed'
+  | 'unanswered'
+  | 'chose_voicemail';
+
+export interface BotResult {
+  readonly exempt: boolean;
+  readonly exemptReason?: string;
+  readonly score: number;
+  readonly band: BotBand;
+  readonly reasons: readonly string[];
+  readonly challenge: BotChallengeState;
+  readonly voicemail: boolean;
+}
+
 // The engine input. Fields beyond the design draft are marked: `evasive` carries
 // the screening-interview signal (Requirement 4.5 / 5.5) and `accessCode` carries
 // the result of the access-code check (Requirement 3.2 / 5.9).
@@ -63,6 +104,10 @@ export interface Signals {
   readonly evasive?: boolean;
   readonly accessCode?: AccessCodeGiven;
   readonly network?: NetworkFlag;
+  // Spoofing and number-cycling signals (task 15). Absent means not computed.
+  readonly spoof?: SpoofResult;
+  // Voice bot check result (task 15b). Absent means not computed.
+  readonly bot?: BotResult;
 }
 
 export interface Decision {

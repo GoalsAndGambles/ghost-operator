@@ -4,12 +4,14 @@ import type { ReviewCard } from '../../owner/card.js';
 import { escapeHtml, renderReviewCard } from './render.js';
 import { renderReportPanel, wireReportPanel } from './render-report.js';
 import type { ReportDraft, ReportKind } from '../../report/draft.js';
-import { renderCallbacks, renderCodes, renderLists, renderLog, type DashboardData } from './render-dashboard.js';
+import { renderCallbacks, renderCodes, renderLists, renderLog, renderPasteResult, renderTexts, type DashboardData } from './render-dashboard.js';
+import type { PasteReview } from '../../owner/texts.js';
 
 const KEY_NAME = 'ghost-owner-key';
-type Tab = 'log' | 'lists' | 'callbacks' | 'codes';
+type Tab = 'log' | 'texts' | 'lists' | 'callbacks' | 'codes';
 const TABS: readonly { id: Tab; label: string }[] = [
   { id: 'log', label: 'Decision log' },
+  { id: 'texts', label: 'Texts' },
   { id: 'lists', label: 'Allow and block' },
   { id: 'callbacks', label: 'Callbacks' },
   { id: 'codes', label: 'Access codes' },
@@ -20,7 +22,7 @@ interface Api {
   error?: string;
 }
 
-async function call(path: string, key: string, body?: unknown): Promise<{ status: number; json: Api & Partial<DashboardData> & { card?: ReviewCard; draft?: ReportDraft; filed?: Partial<Record<ReportKind, number>> } }> {
+async function call(path: string, key: string, body?: unknown): Promise<{ status: number; json: Api & Partial<DashboardData> & { result?: PasteReview; card?: ReviewCard; draft?: ReportDraft; filed?: Partial<Record<ReportKind, number>> } }> {
   const res = await fetch(path, {
     method: body === undefined ? 'GET' : 'POST',
     headers: { 'x-owner-key': key, 'content-type': 'application/json' },
@@ -96,7 +98,8 @@ export function mountDashboard(host: HTMLElement): void {
 
   function draw(): void {    if (data === undefined) return;
     const d = data;
-    const body = tab === 'log' ? renderLog(d.log) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : renderCodes(d);
+    const body =
+      tab === 'log' ? renderLog(d.log) : tab === 'texts' ? renderTexts(d) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : renderCodes(d);
     host.innerHTML =
       '<nav aria-label="Dashboard"><ul class="tabs">' +
       TABS.map((t) => '<li><button type="button" data-tab="' + t.id + '"' + (t.id === tab ? ' aria-current="true"' : '') + '>' + t.label + '</button></li>').join('') +
@@ -118,6 +121,20 @@ export function mountDashboard(host: HTMLElement): void {
     host.querySelectorAll<HTMLButtonElement>('[data-open-report]').forEach((b) =>
       b.addEventListener('click', () => void openReport(b.dataset['openReport'] ?? '')),
     );
+    host.querySelector('#paste-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = (host.querySelector('#paste-text') as HTMLTextAreaElement).value;
+      void call('/api/owner/text/review', key(), { text }).then((r) => {
+        const out = host.querySelector('#paste-result');
+        const err = host.querySelector('#paste-error');
+        if (r.status === 200 && r.json.result !== undefined) {
+          if (err) err.textContent = '';
+          if (out) out.innerHTML = renderPasteResult(r.json.result);
+        } else if (err) {
+          err.textContent = r.json.error ?? 'That did not work.';
+        }
+      });
+    });
     host.querySelector('#list-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const number = (host.querySelector('#list-number') as HTMLInputElement).value;

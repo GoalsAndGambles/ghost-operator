@@ -1,0 +1,7 @@
+{
+  "label": "Carrier tags (FIXTURE). Approved by a person from the Scam Watch news agent, never automatic. The entry below is a made-up carrier so no real company is named without a source.",
+  "tags": [
+    { "carrier": "Fixture Telecom", "kind": "fcc_order" },
+    { "carrier": "Fixture Voice Wholesale", "kind": "rmd_removed" }
+  ]
+}

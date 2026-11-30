@@ -1,0 +1,8 @@
+{
+  "_note": "Hand-written to the documented response shape (no real capture, no real number). Fictional 555 number. Carrier data is null for toll free numbers, per the docs.",
+  "country_code": "US",
+  "phone_number": "+18005550123",
+  "valid": true,
+  "caller_name": null,
+  "line_type_intelligence": { "error_code": null, "carrier_name": null, "type": "tollFree" }
+}

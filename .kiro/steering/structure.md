@@ -22,6 +22,7 @@ src/
     setup/           forwarding wizard with codes and undo codes
     simulator/       browser call simulator for judges
     shared/          switchboard theme, sounds
+config/              approved question bank, spoof watch list, carrier tags, relay exempt list, bad domains (fixtures marked)
 data/                runtime JSON (seed files committed, live files ignored)
 evals/
   callers/           scripted callers with expected decisions
