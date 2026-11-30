@@ -11,13 +11,14 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "vite build",
-    "gate": "npm run typecheck && npm run test && npm run build",
+    "gate": "npm run typecheck && npm run audit && npm run test && npm run build",
     "eval": "tsx evals/run.ts",
     "dev": "vite",
     "dev:server": "tsx src/server/index.ts",
     "start": "tsx src/server/index.ts",
     "mcp": "tsx src/server/mcp-main.ts",
-    "e2e": "npm run build && playwright test"
+    "e2e": "npm run build && playwright test",
+    "audit": "npm audit --omit=dev --audit-level=high"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

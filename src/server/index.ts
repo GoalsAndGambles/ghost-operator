@@ -10,7 +10,10 @@ import { randomBytes } from "node:crypto";
 import { handleOwnerRoute, type OwnerDeps } from "./owner-routes.js";
 import { createRateLimiter } from "./rate-limit.js";
 import { createOwnerStore, type OwnerStore } from "./store.js";
-import { sendJson } from "./http-util.js";
+import { clientKey, sendJson, setClientKey, trustProxyFromEnv } from "./http-util.js";
+import { createRetentionJob } from "./retention-job.js";
+import { retentionDaysFromEnv } from "../owner/retention.js";
+import { securityHeaders } from "./security-headers.js";
 import { createSimRoutes } from "./simulator.js";
 import { createSetupRoutes } from "./setup-route.js";
 import { createSmsRoutes } from "./sms-route.js";
@@ -62,12 +65,8 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".ico": "image/x-icon",
 };
 
-const SECURITY_HEADERS: Readonly<Record<string, string>> = {
-  "x-content-type-options": "nosniff",
-  "referrer-policy": "no-referrer",
-  "content-security-policy":
-    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
-};
+const SECURITY_HEADERS: Readonly<Record<string, string>> = securityHeaders();
+
 
 // Serve a built file from staticDir. The path is resolved and checked so it
 // cannot leave the directory.
@@ -109,6 +108,10 @@ export interface AppOptions {
   // The Ghost Operator phone number shown in the setup wizard (GHOST_OPERATOR_NUMBER).
   readonly ghostNumber?: string;
   readonly staticDir?: string;
+  // TRUST_PROXY=on: rate limit on the last X-Forwarded-For entry (the one the host proxy added). Off by default.
+  readonly trustProxy?: boolean;
+  // RETENTION_DAYS. When set, old calls, transcripts, decisions and texts are deleted at start and once a day.
+  readonly retentionDays?: number;
   // Text screening (task 8). The SMS webhook is off until both of these are set.
   readonly twilioAuthToken?: string;
   readonly publicBaseUrl?: string;
@@ -207,6 +210,7 @@ export function createRequestHandler(options: AppOptions = {}) {
     ownerKey: options.ownerKey,
     now,
     limiter: createRateLimiter(60, 60_000),
+    dashLimiter: createRateLimiter(60, 60_000),
     lookups: options.lookups,
     allowLookup: options.allowLookup,
     smsConfig: options.smsConfig ?? NO_REPLIES,
@@ -241,6 +245,9 @@ export function createRequestHandler(options: AppOptions = {}) {
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     try {
+      setClientKey(req, options.trustProxy === true);
+      // Set first, so JSON, XML, static and error responses all carry them.
+      for (const [name, value] of Object.entries(securityHeaders(options.publicBaseUrl))) res.setHeader(name, value);
       const path = new URL(req.url ?? "/", "http://localhost").pathname;
       if (req.method === "GET" && path === HEALTH_PATH) {
         handleHealth(res);
@@ -252,7 +259,7 @@ export function createRequestHandler(options: AppOptions = {}) {
         return;
       }
       if (path.startsWith(CLIP_PREFIX)) {
-        if (!clipLimiter.take("clip:" + (req.socket.remoteAddress ?? "unknown"), now())) {
+        if (!clipLimiter.take("clip:" + clientKey(req), now())) {
           sendJson(res, 429, { ok: false, error: "too many requests" });
           return;
         }
@@ -295,6 +302,10 @@ export interface StartedServer {
 
 export function startServer(port = 0, options: AppOptions = {}): Promise<StartedServer> {
   const handler = createRequestHandler(options);
+  const stopRetention =
+    options.retentionDays !== undefined && options.store !== undefined
+      ? createRetentionJob({ store: options.store, days: options.retentionDays, now: options.now ?? Date.now }).start()
+      : undefined;
   const server = createServer((req, res) => {
     void handler(req, res);
   });
@@ -308,6 +319,7 @@ export function startServer(port = 0, options: AppOptions = {}): Promise<Started
         port: resolvedPort,
         close: () =>
           new Promise<void>((resolveClose, rejectClose) => {
+            stopRetention?.();
             server.close((err) => (err ? rejectClose(err) : resolveClose()));
           }),
       });
@@ -383,6 +395,8 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     voiceStore: createFileVoiceStore(envValue(env, "VOICE_DATA_DIR") ?? "data/voice"),
     mimicOn: mimicOnFromEnv(env["MIMIC_MODE"]),
     ownerName: ownerNameFromEnv(env),
+    trustProxy: trustProxyFromEnv(env["TRUST_PROXY"]),
+    retentionDays: retentionDaysFromEnv(env["RETENTION_DAYS"]),
     telephony: {
       holdKeypress: telephony.holdKeypress,
       decoyOn: telephony.decoyOn,

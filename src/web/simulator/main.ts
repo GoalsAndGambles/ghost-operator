@@ -10,7 +10,7 @@ import { applyDecision, timeoutAction, HOLD_LIMIT_MS, isOwnerAction, type CallRe
 import type { SimCallInput, SimCallResult, SimTextResult } from '../../server/simulator.js';
 import type { SimScenario } from '../../server/sim-scenarios.js';
 import { renderVerdict, renderScreening, renderDecoyNote, renderStep, renderTextResult } from './render.js';
-import { renderReportPanel, wireReportPanel } from '../owner/render-report.js';
+import { mountReportPanel } from '../owner/render-report.js';
 
 const root = document.getElementById('sim-app');
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -214,8 +214,7 @@ async function playCall(): Promise<void> {
     $('decoy').innerHTML = renderDecoyNote(result);
     $('decoy').hidden = false;
     if (result.report !== undefined) {
-      $('report').innerHTML = renderReportPanel(result.report, {}, { allowMarkFiled: false });
-      wireReportPanel($('report'));
+      mountReportPanel($('report'), result.report, {}, { allowMarkFiled: false });
       $('report').hidden = false;
     }
     $('owner-card').hidden = false;

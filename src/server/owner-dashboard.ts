@@ -75,7 +75,7 @@ export async function handleDashboard(
     sendJson(res, 503, { ok: false, error: 'The owner dashboard is off. Set OWNER_KEY to turn it on.' });
     return true;
   }
-  if (!deps.limiter.take('dash:' + clientKey(req), deps.now())) {
+  if (!(deps.dashLimiter ?? deps.limiter).take('dash:' + clientKey(req), deps.now())) {
     sendJson(res, 429, { ok: false, error: 'too many requests' });
     return true;
   }

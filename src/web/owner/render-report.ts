@@ -4,11 +4,13 @@
 // report: the owner copies the text and files it on the official page.
 
 import { escapeHtml } from './render.js';
-import type { ReportDraft, ReportKind, ReportTarget } from '../../report/draft.js';
+import { OPENS_OFFICIAL_NOTE, type ReportDraft, type ReportKind, type ReportTarget } from '../../report/draft.js';
 
 export interface RenderReportOptions {
   // The owner desk can record "I filed it". The judge simulator has nothing to record.
   readonly allowMarkFiled: boolean;
+  // The owner ticked I lost money or personal information. Only then is the FBI IC3 page offered.
+  readonly lostMoney?: boolean;
 }
 
 function when(ms: number): string {
@@ -29,12 +31,12 @@ function renderTarget(
     '<h3>' + escapeHtml(t.label) + '</h3>',
     '<pre class="report-text" id="report-text-' + t.kind + '" tabindex="0">' + escapeHtml(t.text) + '</pre>',
     simulated
-      ? '<p class="note">Official page: ' + escapeHtml(host(t.url)) + ' (not linked for a simulated call).</p><p><button type="button" class="small" data-copy-report="' + t.kind + '">Copy text only</button></p>'
-      : '<p class="row"><a class="btn-link" href="' + escapeHtml(t.url) + '" target="_blank" rel="noopener noreferrer" data-copy-open="' +
+      ? '<p class="note">Official page: ' + escapeHtml(host(t.url)) + ' (not linked for a simulated call). ' + escapeHtml(OPENS_OFFICIAL_NOTE) + '</p><p><button type="button" class="small" data-copy-report="' + t.kind + '">Copy text only</button></p>'
+      : '<p class="note">' + escapeHtml(OPENS_OFFICIAL_NOTE) + '</p><p class="row"><a class="btn-link" href="' + escapeHtml(t.url) + '" target="_blank" rel="noopener noreferrer" data-copy-open="' +
       t.kind + '">Copy text and open ' + escapeHtml(host(t.url)) + ' (new tab)</a>' +
       '<button type="button" class="small" data-copy-report="' + t.kind + '">Copy text only</button></p>',
   ];
-  if (opts.allowMarkFiled && !simulated) {
+  if (opts.allowMarkFiled && !simulated && (t.kind === 'ftc' || t.kind === 'dnc')) {
     parts.push(
       filedAt !== undefined
         ? '<p class="note">You marked this report as filed on ' + escapeHtml(when(filedAt)) + '. Ghost Operator did not file anything.</p>'
@@ -56,13 +58,34 @@ export function renderReportPanel(
     '<p class="note">Times are shown in ' + escapeHtml(draft.timeZone) + '. There is no public filing service, so nothing is sent for you.</p>' +
     renderTarget(draft.ftc, filed.ftc, opts, draft.simulated) +
     renderTarget(draft.dnc, filed.dnc, opts, draft.simulated) +
-    '<p class="note">For scam texts, forward them to 7726 (carrier spam reporting).</p>' +
+    renderTarget(draft.fcc, undefined, opts, draft.simulated) +
+    '<p><label><input id="lost-money" type="checkbox"' + (opts.lostMoney === true ? ' checked' : '') +
+    '> I lost money or personal information</label></p>' +
+    (opts.lostMoney === true ? renderTarget(draft.ic3, undefined, opts, draft.simulated) : '') +
+    renderTarget(draft.txag, undefined, opts, draft.simulated) +
+    '<p class="note">' + escapeHtml(draft.textsNote) + '</p>' +
     '<p id="report-msg" class="note" role="status"></p></section>'
   );
 }
 
 // Wire the copy and open behavior. Called by the owner desk and the simulator.
 // The link opens in a new tab through its own href; this only copies the text.
+// Render the panel, wire it, and redraw when the lost-money box changes.
+export function mountReportPanel(
+  host: HTMLElement,
+  draft: ReportDraft,
+  filed: Readonly<Partial<Record<ReportKind, number>>>,
+  opts: RenderReportOptions,
+  onMarkFiled?: (kind: ReportKind) => void,
+): void {
+  host.innerHTML = renderReportPanel(draft, filed, opts);
+  wireReportPanel(host, onMarkFiled);
+  host.querySelector<HTMLInputElement>('#lost-money')?.addEventListener('change', (e) => {
+    mountReportPanel(host, draft, filed, { ...opts, lostMoney: (e.target as HTMLInputElement).checked }, onMarkFiled);
+    host.querySelector<HTMLInputElement>('#lost-money')?.focus();
+  });
+}
+
 export function wireReportPanel(host: HTMLElement, onMarkFiled?: (kind: ReportKind) => void): void {
   const say = (m: string): void => {
     const el = host.querySelector('#report-msg');

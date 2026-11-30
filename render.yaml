@@ -5,7 +5,9 @@
 # Auto deploys are off so a push never deploys by itself.
 #
 # The judge simulator needs no environment variables. Every variable below is
-# optional, and none has a value here. Each is marked sync: false, which means
+# optional, and none has a value here except TRUST_PROXY, a plain setting that is
+# not a secret: Render puts a proxy in front of the service, so rate limits read
+# the last X-Forwarded-For entry. Each is marked sync: false, which means
 # "set it in the Render dashboard". Never put a value in this file. The phone
 # variables (TWILIO_AUTH_TOKEN, PUBLIC_BASE_URL, GHOST_OPERATOR_NUMBER,
 # OWNER_PHONE_NUMBER and, for Connect and call redirects, TWILIO_ACCOUNT_SID)
@@ -87,3 +89,7 @@ services:
         sync: false
       - key: ALERT_EMAIL_FROM
         sync: false
+      - key: RETENTION_DAYS
+        sync: false
+      - key: TRUST_PROXY
+        value: "on"

@@ -32,11 +32,13 @@ describe('render.yaml (deploy prep, nothing is deployed)', () => {
     }
   });
 
-  it('lists variable names only, each set in the dashboard, with no value anywhere', () => {
+  it('lists variable names only, each set in the dashboard, except TRUST_PROXY which is the plain value on', () => {
     const names = keys();
     expect(names.length).toBeGreaterThan(10);
-    expect(yaml.match(/^\s+sync: false$/gm)).toHaveLength(names.length);
-    expect(yaml).not.toMatch(/^\s+value:/m);
+    expect(yaml.match(/^\s+sync: false$/gm)).toHaveLength(names.length - 1);
+    expect(yaml.match(/^\s+value:.*$/gm)).toEqual(['        value: "on"']);
+    expect(yaml).toMatch(/- key: TRUST_PROXY\n\s+value: "on"/);
+    expect(names).toEqual(expect.arrayContaining(['RETENTION_DAYS', 'TRUST_PROXY']));
     expect(yaml).not.toMatch(/generateValue/);
     expect(new Set(names).size).toBe(names.length);
   });

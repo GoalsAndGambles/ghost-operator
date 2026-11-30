@@ -24,7 +24,9 @@ export interface OwnerDeps {
   // The owner key opens the dashboard. Unset means the dashboard is switched off.
   readonly ownerKey?: string;
   readonly now: () => number;
+  // Review links. The owner dashboard has its own limiter, so a flood on one cannot lock out the other.
   readonly limiter: RateLimiter;
+  readonly dashLimiter?: RateLimiter;
   // Text screening (task 8). All optional: the defaults mean no lookups, no bad domain list and replies off.
   readonly lookups?: LookupSet;
   readonly allowLookup?: () => boolean;

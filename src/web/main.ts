@@ -26,5 +26,6 @@ if (root) {
     '<a href="/simulator.html">Pick another caller</a>' +
     '<a href="/owner.html">Owner desk</a>' +
     '<a href="/setup.html">Setup</a>' +
+    '<a href="/privacy.html">Privacy</a>' +
     '</nav>';
 }

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ghost Operator: privacy</title>
+  </head>
+  <body>
+    <main class="page" id="privacy-app">
+      <h1>Privacy</h1>
+      <p class="note">This page says what Ghost Operator keeps and why. It is a plain description of how the software works, not a legal document.</p>
+
+      <section class="panel" aria-label="Recording notice">
+        <h2>What callers hear first</h2>
+        <p>Every caller hears this before any question: &ldquo;This call is screened by an automated assistant and may be recorded.&rdquo; It is said to everyone, so it does not depend on where the caller is.</p>
+      </section>
+
+      <section class="panel" aria-label="What is recorded">
+        <h2>What is recorded and why</h2>
+        <ul>
+          <li><strong>Transcripts and decisions.</strong> The words the caller says to the screening questions and what happened (connect, voicemail, callback or block) are stored, so the owner can review a call and see why it went that way.</li>
+          <li><strong>Audio.</strong> Audio is kept only for a voicemail the caller chooses to leave, and for decoy calls, which are kept as evidence for a scam report. Decoy mode runs only on high-confidence scam calls.</li>
+          <li><strong>Lookups.</strong> The calling number is looked up with Twilio Lookup and in FTC complaint data to rate it. FTC counts are unverified consumer reports. A lookup cannot say who owns a number.</li>
+          <li><strong>Access codes.</strong> Codes are stored hashed, not as typed.</li>
+          <li><strong>Alerts.</strong> The owner is alerted by web push or email, never by text message.</li>
+          <li><strong>Scam network.</strong> Sharing with the Scam Exchange is opt-in. A shared signal holds the caller number, category, decision, caller ID rating, issued area code, carrier, line type, an hour time bucket and a pseudonymous install id. It never holds the owner's number, transcripts, recordings or voice.</li>
+        </ul>
+      </section>
+
+      <section class="panel" aria-label="How long data is kept">
+        <h2>How long it is kept</h2>
+        <p>Stored calls, transcripts, decisions and texts are deleted after 30 days by default. The owner can change this with the <code>RETENTION_DAYS</code> setting. The clean-up runs when the server starts and once a day. Allow and block lists, access codes and voice consent are not part of the clean-up. The owner removes those.</p>
+        <p>Call recordings held by Twilio are not deleted by Ghost Operator yet. They stay under the owner's Twilio account settings until the owner removes them there.</p>
+      </section>
+
+      <section class="panel" aria-label="Texts and links">
+        <h2>Texts and links</h2>
+        <p>Links in texts are never opened. Ghost Operator reads the domain out of the text and checks it against lists. It does not fetch, click or preview the page.</p>
+      </section>
+
+      <section class="panel" aria-label="Voice">
+        <h2>The owner's voice</h2>
+        <p>Using the owner's voice is off by default. It turns on only after the owner records a consent statement in their own voice. Only the owner's own voice is used, never anyone else's. The owner can delete the voice clips and the consent at any time, and mimic mode turns off at once.</p>
+      </section>
+
+      <section class="panel" aria-label="The demo">
+        <h2>The demo simulator</h2>
+        <p>The browser simulator uses made-up callers and made-up data. It is labeled simulated, and nothing from it goes into an owner's stored calls.</p>
+      </section>
+
+      <section class="panel" aria-label="Contact">
+        <h2>Contact</h2>
+        <p>To ask what is stored about a call or to ask for it to be deleted, contact the owner of the phone number you called. Questions or a privacy or security problem: use Report a vulnerability on the Security tab of this project on GitHub, as described in SECURITY.md.</p>
+      </section>
+
+      <p class="small-links"><a href="/">Home</a></p>
+    </main>
+    <script type="module" src="/src/web/privacy/main.ts"></script>
+  </body>
+</html>

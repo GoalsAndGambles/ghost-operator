@@ -13,6 +13,12 @@ import type { CallRecord } from '../owner/calls.js';
 
 export const FTC_URL = 'https://reportfraud.ftc.gov';
 export const DNC_URL = 'https://donotcall.gov';
+export const FCC_URL = 'https://consumercomplaints.fcc.gov';
+export const IC3_URL = 'https://www.ic3.gov';
+export const TXAG_URL = 'https://www.texasattorneygeneral.gov/consumer-protection/file-consumer-complaint';
+export const TEXT_REPORT_NUMBER = '7726';
+// Shown next to every official page. None of them has a filing service we can call.
+export const OPENS_OFFICIAL_NOTE = 'Opens the official page, you submit it.';
 export const MAX_SUMMARY_WORDS = 100;
 
 export const EMPTY_SUMMARY = 'No words from the caller were recorded.';
@@ -23,10 +29,13 @@ export const OWNER_FILES_NOTE =
 export const SIMULATED_BANNER =
   'SIMULATED EXAMPLE. This call was a simulation with made-up data. Do not file it.';
 
+// The two reports the owner can mark as filed.
 export type ReportKind = 'ftc' | 'dnc';
+// Every official page the draft can point to. All are manual.
+export type ReportTargetKind = ReportKind | 'fcc' | 'ic3' | 'txag';
 
 export interface ReportTarget {
-  readonly kind: ReportKind;
+  readonly kind: ReportTargetKind;
   readonly label: string;
   readonly url: string;
   // Text to copy into the official form.
@@ -46,6 +55,12 @@ export interface ReportDraft {
   readonly note: string;
   readonly ftc: ReportTarget;
   readonly dnc: ReportTarget;
+  readonly fcc: ReportTarget;
+  // Shown only when the owner ticks that they lost money or personal information.
+  readonly ic3: ReportTarget;
+  readonly txag: ReportTarget;
+  // For scam texts: a number to forward to, not a page.
+  readonly textsNote: string;
 }
 
 function plain(text: string): string {
@@ -129,6 +144,7 @@ export function buildReport(call: CallRecord, timeZone?: string): ReportDraft {
 
   const ftcText = [...banner, 'Unwanted or scam call report', ...common, ...said, ...asked].join('\n');
   const dncText = [...banner, 'Do Not Call complaint', ...common, ...said, ...asked].join('\n');
+  const textFor = (title: string): string => [...banner, title, ...common, ...said, ...asked].join('\n');
 
   return {
     callId: call.id,
@@ -143,5 +159,14 @@ export function buildReport(call: CallRecord, timeZone?: string): ReportDraft {
     note: OWNER_FILES_NOTE,
     ftc: { kind: 'ftc', label: 'FTC report (reportfraud.ftc.gov)', url: FTC_URL, text: ftcText },
     dnc: { kind: 'dnc', label: 'Do Not Call complaint (donotcall.gov)', url: DNC_URL, text: dncText },
+    fcc: { kind: 'fcc', label: 'FCC consumer complaint (consumercomplaints.fcc.gov)', url: FCC_URL, text: textFor('FCC consumer complaint: unwanted call') },
+    ic3: { kind: 'ic3', label: 'FBI IC3 (ic3.gov)', url: IC3_URL, text: textFor('FBI IC3 complaint: scam call') },
+    txag: {
+      kind: 'txag',
+      label: 'Texas Attorney General consumer complaint (texasattorneygeneral.gov)',
+      url: TXAG_URL,
+      text: textFor('Texas Attorney General consumer complaint: scam call'),
+    },
+    textsNote: 'For scam texts, forward them to ' + TEXT_REPORT_NUMBER + ' (carrier spam reporting). You send the text from your own messaging app.',
   };
 }

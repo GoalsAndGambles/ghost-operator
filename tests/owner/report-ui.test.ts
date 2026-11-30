@@ -55,11 +55,44 @@ describe('report panel HTML', () => {
     expect(html).toContain('Report ready, tap to file');
     expect(html).toContain('href="https://reportfraud.ftc.gov"');
     expect(html).toContain('href="https://donotcall.gov"');
-    expect(html.match(/target="_blank" rel="noopener noreferrer"/g)?.length).toBe(2);
+    expect(html.match(/target="_blank" rel="noopener noreferrer"/g)?.length).toBe(4);
     const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
-    expect(hrefs).toEqual(['https://reportfraud.ftc.gov', 'https://donotcall.gov']);
+    expect(hrefs).toEqual([
+      'https://reportfraud.ftc.gov',
+      'https://donotcall.gov',
+      'https://consumercomplaints.fcc.gov',
+      'https://www.texasattorneygeneral.gov/consumer-protection/file-consumer-complaint',
+    ]);
     expect(html).toContain('I filed this report myself');
     expect(html).not.toMatch(/automatically|submitted for you|has been filed|we filed/i);
+  });
+
+  it('offers FCC, Texas AG and 7726 always, and FBI IC3 only when the owner ticks that they lost money', () => {
+    const plain = renderReportPanel(draft, {}, { allowMarkFiled: true });
+    expect(plain).not.toContain('ic3.gov');
+    expect(plain).toContain('I lost money or personal information');
+    expect(plain).toContain('7726');
+    const lost = renderReportPanel(draft, {}, { allowMarkFiled: true, lostMoney: true });
+    expect(lost).toContain('href="https://www.ic3.gov"');
+    expect(lost).toContain(' checked');
+    expect(lost.match(/target="_blank" rel="noopener noreferrer"/g)?.length).toBe(5);
+    expect(lost.match(/Opens the official page, you submit it\./g)?.length).toBe(5);
+    expect(lost).not.toMatch(/automatically|submitted for you|has been filed|we filed/i);
+  });
+
+  it('the extra pages carry the same copy-ready text and cannot be marked filed', () => {
+    for (const k of ['fcc', 'ic3', 'txag'] as const) {
+      expect(draft[k].text).toContain('Phone number that called: ' + draft.number);
+      expect(draft[k].text).toContain(draft.summary);
+      expect(draft[k].text).not.toMatch(/[\u2014\u2013]/);
+    }
+    const html = renderReportPanel(draft, {}, { allowMarkFiled: true, lostMoney: true });
+    expect(html.match(/data-mark-filed=/g)?.length).toBe(2);
+  });
+
+  it('a simulated draft links to none of the extra pages', () => {
+    const html = renderReportPanel(buildReport({ ...scamCall(), simulated: true }), {}, { allowMarkFiled: false, lostMoney: true });
+    expect(html).not.toContain('href="https://');
   });
 
   it('escapes the caller\'s words so a link or tag in them is plain text', () => {

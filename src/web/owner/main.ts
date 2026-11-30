@@ -61,7 +61,8 @@ async function loadReview(host: HTMLElement, token: string): Promise<void> {
 
 if (root) {
   root.innerHTML = masthead('Owner desk') + '<section class="panel" id="waiting" aria-label="Caller waiting"></section><section class="panel" id="review" aria-live="polite"></section>' +
-    '<section class="panel" id="alerts"></section><section class="panel" id="dashboard"></section>';
+    '<section class="panel" id="alerts"></section><section class="panel" id="dashboard"></section>' +
+    '<footer class="small-links"><a href="/privacy.html">Privacy</a></footer>';
   const host = document.getElementById('review');
   const token = reviewToken();
   if (host) {

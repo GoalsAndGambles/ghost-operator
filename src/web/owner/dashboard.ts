@@ -2,7 +2,7 @@
 // owner key is typed in and kept only in sessionStorage for this tab.
 import type { ReviewCard } from '../../owner/card.js';
 import { escapeHtml, renderReviewCard } from './render.js';
-import { renderReportPanel, wireReportPanel } from './render-report.js';
+import { mountReportPanel } from './render-report.js';
 import type { ReportDraft, ReportKind } from '../../report/draft.js';
 import { renderCallbacks, renderCodes, renderLists, renderLog, renderPasteResult, renderTexts, type DashboardData } from './render-dashboard.js';
 import type { PasteReview } from '../../owner/texts.js';
@@ -91,8 +91,7 @@ export function mountDashboard(host: HTMLElement): void {
       return;
     }
     const draft = r.json.draft;
-    view.innerHTML = renderReportPanel(draft, r.json.filed ?? {}, { allowMarkFiled: true });
-    wireReportPanel(view, (kind) => {
+    mountReportPanel(view, draft, r.json.filed ?? {}, { allowMarkFiled: true }, (kind) => {
       void call('/api/owner/report/filed', key(), { id, kind }).then((m) => {
         if (m.status === 200) {
           data = m.json as DashboardData;

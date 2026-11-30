@@ -12,7 +12,8 @@ const TESTED_KEY = 'ghost-setup-test-heard';
 
 async function init(): Promise<void> {
   if (!root) return;
-  root.innerHTML = masthead('Setup: connect your real number') + '<div id="guide" aria-live="polite"></div>';
+  root.innerHTML = masthead('Setup: connect your real number') + '<div id="guide" aria-live="polite"></div>' +
+    '<footer class="small-links"><a href="/privacy.html">Privacy</a></footer>';
   const host = document.getElementById('guide') as HTMLElement;
   try {
     const res = await fetch('/api/setup/guide');

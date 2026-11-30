@@ -12,6 +12,7 @@ export default defineConfig({
         owner: resolve(__dirname, "owner.html"),
         simulator: resolve(__dirname, "simulator.html"),
         setup: resolve(__dirname, "setup.html"),
+        privacy: resolve(__dirname, "privacy.html"),
         notfound: resolve(__dirname, "404.html"),
       },
     },

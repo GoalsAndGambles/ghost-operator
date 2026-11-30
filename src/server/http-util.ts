@@ -2,11 +2,14 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
+import { securityHeaders } from './security-headers.js';
 
 export const MAX_BODY_BYTES = 16 * 1024;
 
 export function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, {
+    ...securityHeaders(),
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
   });
@@ -62,8 +65,37 @@ export function bearerToken(req: IncomingMessage): string | undefined {
   return m?.[1];
 }
 
+// The key the request handler worked out for this request (see resolveClientAddress).
+const resolvedKeys = new WeakMap<IncomingMessage, string>();
+
+// TRUST_PROXY=on (or true). Off by default: X-Forwarded-For is then never read.
+export function trustProxyFromEnv(value: string | undefined): boolean {
+  const v = value?.trim().toLowerCase();
+  return v === 'on' || v === 'true';
+}
+
+// The address to rate limit on. With trustProxy off it is the socket address and
+// the X-Forwarded-For header is ignored, because any client can send one. With
+// trustProxy on, the last X-Forwarded-For entry is used: that is the one the
+// trusted proxy added, and earlier entries are whatever the client sent. A missing
+// or malformed entry falls back to the socket address.
+export function resolveClientAddress(req: IncomingMessage, trustProxy: boolean): string {
+  const socketAddress = req.socket.remoteAddress ?? 'unknown';
+  if (!trustProxy) return socketAddress;
+  const raw = req.headers['x-forwarded-for'];
+  const header = Array.isArray(raw) ? raw.join(',') : raw;
+  if (typeof header !== 'string') return socketAddress;
+  const last = header.split(',').pop()?.trim() ?? '';
+  return isIP(last) !== 0 ? last : socketAddress;
+}
+
+// Called once per request by the server, before any route runs.
+export function setClientKey(req: IncomingMessage, trustProxy: boolean): void {
+  resolvedKeys.set(req, resolveClientAddress(req, trustProxy));
+}
+
 export function clientKey(req: IncomingMessage): string {
-  return req.socket.remoteAddress ?? 'unknown';
+  return resolvedKeys.get(req) ?? req.socket.remoteAddress ?? 'unknown';
 }
 
 export function keyMatches(given: string | undefined, expected: string | undefined): boolean {
