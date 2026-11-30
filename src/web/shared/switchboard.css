@@ -223,6 +223,7 @@ a.big-play:hover { border-color: var(--lamp-on); }
 .card-top { display: flex; align-items: center; gap: 8px; }
 .card-title { font-weight: bold; color: var(--brass); }
 .scenario-card[aria-pressed="true"] .card-title { color: var(--text); }
+.scenario-card[aria-pressed="true"] .tag { color: var(--text); border-color: var(--text); }
 .card-line { color: var(--text); margin-top: auto; }
 
 /* Simulator: result */

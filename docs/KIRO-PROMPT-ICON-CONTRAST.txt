@@ -1,0 +1,21 @@
+App icon and contrast fix. Read .kiro/steering/switchboard-ui.md, src/web/shared/switchboard.css, src/web/simulator/main.ts, src/server/index.ts (serveStatic and CONTENT_TYPES), every page's HTML at the repo root (index, simulator, setup, owner, privacy, 404), public/sw.js and the e2e tests.
+
+The owner picked the app icon. Claude Code prepared the image files (image assets only, no code) and put them in public/, which Vite copies into dist/:
+- public/favicon.ico (16, 32 and 48 px inside)
+- public/apple-touch-icon.png (180 px, opaque, full square)
+- public/icons/icon-16.png, icon-32.png, icon-48.png, icon-192.png, icon-512.png (rounded square, transparent corners)
+The icon is a white ghost hand with a red lightning bolt and amber sound waves on a dark green rounded square. Its background color is #0a1b17.
+
+Problems Claude Code found:
+1. No page links an icon, so browsers show a blank tab icon and phones have no home screen icon.
+2. serveStatic only knows .html .js .css .svg .json .ico. A .png request falls through, so in production the PNG icons would not be served. There is also no web app manifest type.
+3. Contrast: in the simulator, the "Call" and "Text" tag (.tag, color var(--muted) #b9b49c) on the selected scenario card (.scenario-card[aria-pressed="true"], background var(--green) #2f6b4a) measures about 3.0:1. The steering rule is 4.5:1 or better.
+
+Do, in this order, each fix starting with a test that fails on the problem:
+1. Server: add a test that serveStatic serves a .png with content-type image/png and a .webmanifest with application/manifest+json (fails today), then add both types. Keep the path traversal checks and security headers exactly as they are.
+2. Manifest: add public/manifest.webmanifest with name "Ghost Operator", short_name "Ghost Operator", start_url "/", display "standalone", background_color "#080c09", theme_color "#0a1b17", and icons 192 and 512 (purpose "any"). Do not claim "maskable".
+3. Every page head (all six HTML files): link rel="icon" to /favicon.ico (sizes any) and /icons/icon-32.png (type image/png), rel="apple-touch-icon" to /apple-touch-icon.png, rel="manifest" to /manifest.webmanifest, and meta theme-color #0a1b17. Add an e2e test that every page links the icon and manifest and that each linked file loads with status 200 and the right content type through the built server, not the Vite dev server.
+4. Contrast: add an e2e test that measures WCAG contrast (relative luminance, the standard formula) for the .tag text on the selected scenario card and on an unselected card, plus every visible text element inside .scenario-grid, after clicking a scenario. Require 4.5:1 for normal text. It must fail today on the selected card. Then fix the CSS (for example a selected-card rule for .tag using var(--text) and a border that stays visible), without changing what the card says. Check both the default and the prefers-color-scheme the page supports.
+5. If public/sw.js caches a list of files, add the icons and manifest so the offline page still has its icon; if it does not, leave it.
+
+Rules: presentation and static serving only. Do not change engine decisions, eval labels, telephony or API responses. Do not edit or regenerate the image files. No em dashes, never the phrase "calling from". No new dependencies. Run npm run gate (report the exit code and the test count) and npm run e2e (report the count), and add one line to docs/KIRO-LOG.md under ## Sessions. Stop and summarize what changed and the measured contrast before and after.
