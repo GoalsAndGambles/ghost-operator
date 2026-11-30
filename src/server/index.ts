@@ -1,10 +1,18 @@
-// Minimal HTTP server entry. Later tasks add Twilio webhooks, the owner API
-// and the built pages. For now it only answers a health route so the smoke
-// test can confirm the server boots and routes requests.
+// HTTP server entry. It serves the health route, the owner API, the judge
+// simulator API and the built pages from dist/. Twilio webhooks (task 5) are
+// not here yet.
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { pathToFileURL } from "node:url";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { extname, join, normalize, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { argv } from "node:process";
+import { randomBytes } from "node:crypto";
+import { handleOwnerRoute, type OwnerDeps } from "./owner-routes.js";
+import { createRateLimiter } from "./rate-limit.js";
+import { createOwnerStore, type OwnerStore } from "./store.js";
+import { sendJson } from "./http-util.js";
+import { createSimRoutes } from "./simulator.js";
 
 export interface HealthResponse {
   readonly ok: true;
@@ -25,13 +33,92 @@ export function handleHealth(res: ServerResponse): void {
   res.end(JSON.stringify(body));
 }
 
-export function requestHandler(req: IncomingMessage, res: ServerResponse): void {
-  if (req.method === "GET" && req.url === HEALTH_PATH) {
-    handleHealth(res);
-    return;
+const CONTENT_TYPES: Readonly<Record<string, string>> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".json": "application/json; charset=utf-8",
+  ".ico": "image/x-icon",
+};
+
+const SECURITY_HEADERS: Readonly<Record<string, string>> = {
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+  "content-security-policy":
+    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
+};
+
+// Serve a built file from staticDir. The path is resolved and checked so it
+// cannot leave the directory.
+export function serveStatic(staticDir: string, urlPath: string, res: ServerResponse): boolean {
+  const rel = urlPath === "/" ? "/index.html" : urlPath;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(rel);
+  } catch {
+    return false;
   }
-  res.writeHead(404, { "content-type": "application/json" });
-  res.end(JSON.stringify({ ok: false, error: "not found" }));
+  const root = resolve(staticDir);
+  const full = resolve(join(root, normalize(decoded)));
+  if (full !== root && !full.startsWith(root + sep)) return false;
+  if (!existsSync(full) || !statSync(full).isFile()) return false;
+  const type = CONTENT_TYPES[extname(full)];
+  if (type === undefined) return false;
+  res.writeHead(200, { "content-type": type, ...SECURITY_HEADERS });
+  res.end(readFileSync(full));
+  return true;
+}
+
+export interface AppOptions {
+  readonly store?: OwnerStore;
+  readonly linkSecret?: string;
+  readonly ownerKey?: string;
+  readonly now?: () => number;
+  readonly staticDir?: string;
+  // Extra route handlers (the judge simulator registers here). Return true when handled.
+  readonly extraRoutes?: readonly ((req: IncomingMessage, res: ServerResponse, path: string) => Promise<boolean>)[];
+}
+
+const DEFAULT_STATIC_DIR = fileURLToPath(new URL("../../dist", import.meta.url));
+
+export function createRequestHandler(options: AppOptions = {}) {
+  const now = options.now ?? Date.now;
+  const deps: OwnerDeps = {
+    store: options.store ?? createOwnerStore(),
+    // With no secret set, links only work until the process restarts.
+    linkSecret: options.linkSecret ?? randomBytes(32).toString("hex"),
+    ownerKey: options.ownerKey,
+    now,
+    limiter: createRateLimiter(60, 60_000),
+  };
+  const staticDir = options.staticDir ?? DEFAULT_STATIC_DIR;
+  // The judge simulator is always on and needs no environment variable.
+  const extra = [createSimRoutes(createRateLimiter(30, 60_000), now), ...(options.extraRoutes ?? [])];
+
+  return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    try {
+      const path = new URL(req.url ?? "/", "http://localhost").pathname;
+      if (req.method === "GET" && path === HEALTH_PATH) {
+        handleHealth(res);
+        return;
+      }
+      if (path.startsWith("/api/")) {
+        if (await handleOwnerRoute(deps, req, res, path)) return;
+        for (const route of extra) {
+          if (await route(req, res, path)) return;
+        }
+        sendJson(res, 404, { ok: false, error: "not found" });
+        return;
+      }
+      if (req.method === "GET" && serveStatic(staticDir, path, res)) return;
+      res.writeHead(404, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: false, error: "not found" }));
+    } catch {
+      if (!res.headersSent) sendJson(res, 500, { ok: false, error: "server error" });
+      else res.end();
+    }
+  };
 }
 
 export interface StartedServer {
@@ -39,15 +126,18 @@ export interface StartedServer {
   readonly close: () => Promise<void>;
 }
 
-export function startServer(port = 0): Promise<StartedServer> {
-  const server = createServer(requestHandler);
-  return new Promise<StartedServer>((resolve, reject) => {
+export function startServer(port = 0, options: AppOptions = {}): Promise<StartedServer> {
+  const handler = createRequestHandler(options);
+  const server = createServer((req, res) => {
+    void handler(req, res);
+  });
+  return new Promise<StartedServer>((resolveStart, reject) => {
     server.on("error", reject);
     server.listen(port, () => {
       const address = server.address();
       const resolvedPort =
         typeof address === "object" && address !== null ? address.port : port;
-      resolve({
+      resolveStart({
         port: resolvedPort,
         close: () =>
           new Promise<void>((resolveClose, rejectClose) => {
@@ -60,7 +150,12 @@ export function startServer(port = 0): Promise<StartedServer> {
 
 const entry = argv[1];
 if (entry && import.meta.url === pathToFileURL(entry).href) {
-  void startServer(Number(process.env.PORT ?? 3000)).then(({ port }) => {
+  const env = process.env;
+  void startServer(Number(env["PORT"] ?? 3000), {
+    store: createOwnerStore(env["OWNER_DATA_FILE"] ?? "data/owner.json"),
+    linkSecret: env["OWNER_LINK_SECRET"],
+    ownerKey: env["OWNER_KEY"],
+  }).then(({ port }) => {
     console.log(`ghost-operator listening on http://localhost:${port}`);
   });
 }

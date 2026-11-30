@@ -1,11 +1,18 @@
+import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
 
 // Vite builds the front end pages to dist/. Vitest reuses this config for the
-// test runner (the `test` field below). The real owner, setup and simulator
-// pages arrive in later tasks.
+// test runner (the `test` field below). Pages: landing, owner desk, simulator.
 export default defineConfig({
   build: {
     outDir: "dist",
+    rollupOptions: {
+      input: {
+        index: resolve(__dirname, "index.html"),
+        owner: resolve(__dirname, "owner.html"),
+        simulator: resolve(__dirname, "simulator.html"),
+      },
+    },
   },
   test: {
     environment: "node",

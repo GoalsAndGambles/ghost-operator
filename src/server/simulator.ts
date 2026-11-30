@@ -1,0 +1,346 @@
+// Judge simulator (task 9, Requirements 10.1 and 10.2).
+//
+// A public, no-login route that plays a whole call or text through the real
+// engine: code check, screening interview from the approved bank, pressure and
+// evasive detectors, the rules, and the review card. It uses no phone, no paid
+// API and no environment variable. Nothing is stored: a simulated call never
+// touches the owner's data, so it stays apart from real calls by construction.
+//
+// Lookups are fixtures that the judge can edit. When the judge turns lookups
+// off, the engine runs on the signals it has, which is the same fallback a
+// failed lookup takes in a real call (Requirement 2.3).
+
+import { randomBytes } from 'node:crypto';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import {
+  MAX_QUESTIONS,
+  buildReviewText,
+  checkCode,
+  checkReview,
+  createCode,
+  decide,
+  defaultBank,
+  detectEvasive,
+  detectPressure,
+  freshCallState,
+  freshNumberState,
+  pickNextQuestion,
+} from '../engine/index.js';
+import type {
+  CallAttemptState,
+  CodeRecord,
+  Decision,
+  LineType,
+  NumberAttemptState,
+  Signals,
+  Slot,
+  SlotAnswer,
+  StirVerstat,
+} from '../engine/index.js';
+import { reviewText as reviewSms, type SmsReview } from '../engine/sms-flags.js';
+import type { CallRecord, TranscriptTurn } from '../owner/calls.js';
+import { normalizeNumber } from '../owner/lists.js';
+import { DEMO_CODE, DEMO_CODE_NAME, SIM_SCENARIOS } from './sim-scenarios.js';
+import { clientKey, readJsonBody, sendJson } from './http-util.js';
+import type { RateLimiter } from './rate-limit.js';
+
+const SLOTS: readonly Slot[] = ['name', 'target', 'reason', 'source', 'callback'];
+const STIRS: readonly StirVerstat[] = ['A', 'B', 'C', 'failed', 'not_available'];
+const LINES: readonly LineType[] = ['mobile', 'landline', 'voip', 'other'];
+
+export const MAX_ANSWER_CHARS = 300;
+export const MAX_TEXT_CHARS = 1000;
+export const MAX_CODE_ATTEMPTS = 3;
+
+export interface SimLookups {
+  readonly available: boolean;
+  readonly stir: StirVerstat;
+  readonly lineType?: LineType;
+  readonly carrier?: string;
+  readonly callerName?: string;
+  readonly issuedIn?: string;
+  readonly ftcCount: number;
+}
+
+export interface SimCallInput {
+  readonly number: string;
+  readonly lookups: SimLookups;
+  readonly answers: Readonly<Record<Slot, string>>;
+  readonly codeAttempts: readonly string[];
+  readonly networkFlagged: boolean;
+}
+
+export interface SimStep {
+  readonly who: 'operator' | 'caller' | 'system';
+  readonly text: string;
+}
+
+export interface SimCallResult {
+  readonly simulated: true;
+  readonly steps: readonly SimStep[];
+  readonly decision: Decision;
+  readonly signals: Signals;
+  readonly missing: readonly string[];
+  readonly reviewText: string;
+  readonly reviewTextChecked: boolean;
+  readonly call: CallRecord;
+  readonly summary: string;
+}
+
+// The demo code store lives for the life of the process. The code is public.
+let demoCodes: readonly CodeRecord[] | undefined;
+function getDemoCodes(): readonly CodeRecord[] {
+  if (demoCodes === undefined) demoCodes = [createCode({ name: DEMO_CODE_NAME, value: DEMO_CODE })];
+  return demoCodes;
+}
+
+function clip(s: unknown, max: number): string {
+  return typeof s === 'string' ? s.slice(0, max).replace(/[\u2014\u2013]/g, ' ').trim() : '';
+}
+
+export type ParseResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: string };
+
+export function parseCallInput(raw: unknown): ParseResult<SimCallInput> {
+  if (typeof raw !== 'object' || raw === null) return { ok: false, error: 'Send a JSON object.' };
+  const r = raw as Record<string, unknown>;
+  const number = normalizeNumber(typeof r['number'] === 'string' ? r['number'] : '');
+  if (number === null) return { ok: false, error: 'Enter a phone number such as +14045550100 or 10 digits.' };
+
+  const lk = (typeof r['lookups'] === 'object' && r['lookups'] !== null ? r['lookups'] : {}) as Record<string, unknown>;
+  const stir = STIRS.find((s) => s === lk['stir']) ?? 'not_available';
+  const lineType = LINES.find((l) => l === lk['lineType']);
+  const ftcRaw = typeof lk['ftcCount'] === 'number' ? Math.floor(lk['ftcCount']) : 0;
+  const lookups: SimLookups = {
+    available: lk['available'] !== false,
+    stir,
+    lineType,
+    carrier: clip(lk['carrier'], 60) || undefined,
+    callerName: clip(lk['callerName'], 60) || undefined,
+    issuedIn: clip(lk['issuedIn'], 60) || undefined,
+    ftcCount: Math.min(999, Math.max(0, ftcRaw)),
+  };
+
+  const a = (typeof r['answers'] === 'object' && r['answers'] !== null ? r['answers'] : {}) as Record<string, unknown>;
+  const answers = Object.fromEntries(SLOTS.map((s) => [s, clip(a[s], MAX_ANSWER_CHARS)])) as Record<Slot, string>;
+
+  const attemptsRaw = Array.isArray(r['codeAttempts']) ? r['codeAttempts'] : [];
+  const codeAttempts = attemptsRaw
+    .slice(0, MAX_CODE_ATTEMPTS)
+    .map((c) => (typeof c === 'string' ? c.slice(0, 24).trim() : ''))
+    .filter((c) => c.length > 0);
+
+  return { ok: true, value: { number, lookups, answers, codeAttempts, networkFlagged: r['networkFlagged'] === true } };
+}
+
+function signalsFor(input: SimCallInput): { signals: Signals; missing: string[] } {
+  const l = input.lookups;
+  const missing: string[] = [];
+  if (!l.available) {
+    missing.push('caller ID rating', 'line type and carrier', 'caller name', 'number issued in', 'FTC complaints');
+    return {
+      signals: {
+        from: input.number,
+        stir: 'not_available',
+        network: input.networkFlagged
+          ? { flagged: true, installs: 4, categories: ['simulated'], simulated: true }
+          : undefined,
+      },
+      missing,
+    };
+  }
+  if (l.stir === 'not_available') missing.push('caller ID rating');
+  return {
+    signals: {
+      from: input.number,
+      stir: l.stir,
+      lineType: l.lineType,
+      carrier: l.carrier,
+      callerName: l.callerName,
+      issuedIn: l.issuedIn,
+      ftc: l.ftcCount > 0 ? { count: l.ftcCount, subjects: ['Simulated subject'], first: '2025-09-01', last: '2025-11-20' } : undefined,
+      network: input.networkFlagged
+        ? { flagged: true, installs: 4, categories: ['simulated'], simulated: true }
+        : undefined,
+    },
+    missing,
+  };
+}
+
+function toTranscript(steps: readonly SimStep[]): TranscriptTurn[] {
+  const out: TranscriptTurn[] = [];
+  for (const s of steps) if (s.who !== 'system') out.push({ speaker: s.who, text: s.text });
+  return out;
+}
+
+export function runSimCall(input: SimCallInput, now: number, callId?: string): SimCallResult {
+  const steps: SimStep[] = [];
+  steps.push({ who: 'system', text: 'Simulated call from ' + input.number + '. No phone, real lookup or payment is involved.' });
+  steps.push({ who: 'operator', text: 'This call is screened by an automated assistant and may be recorded.' });
+  steps.push({ who: 'operator', text: 'Thanks for calling. May I have your name, or your access code?' });
+
+  const base = signalsFor(input);
+  let signals: Signals = base.signals;
+  const missing = base.missing;
+  if (!input.lookups.available) {
+    steps.push({ who: 'system', text: 'Lookups are switched off for this run, so the rules use only what they have.' });
+  }
+
+  // Access code attempts (Requirements 3.2 and 3.3). The code is never echoed.
+  let callState: CallAttemptState = freshCallState;
+  let numberState: NumberAttemptState = freshNumberState;
+  let validCode = false;
+  for (const attempt of input.codeAttempts) {
+    steps.push({ who: 'caller', text: '(enters a code on the keypad, hidden)' });
+    const r = checkCode({ input: attempt, codes: getDemoCodes(), callState, numberState, now });
+    callState = r.callState;
+    numberState = r.numberState;
+    if (r.outcome.outcome === 'valid') {
+      validCode = true;
+      signals = { ...signals, accessCode: { valid: true, name: r.outcome.name } };
+      steps.push({ who: 'system', text: 'Access code accepted (' + r.outcome.name + '). Screening is skipped.' });
+      break;
+    }
+    if (r.outcome.outcome === 'call_locked' || r.outcome.outcome === 'number_locked') {
+      steps.push({ who: 'operator', text: 'That code did not work.' });
+      steps.push({ who: 'system', text: 'Three wrong codes. No more code attempts on this call, and the caller is still screened.' });
+      break;
+    }
+    steps.push({ who: 'operator', text: 'That code did not work.' });
+  }
+
+  if (!validCode) {
+    // Screening interview from the approved bank (Requirements 4.1, 4.2, 4.5).
+    const state: Partial<Record<Slot, SlotAnswer>> = {};
+    let total = 0;
+    while (total < MAX_QUESTIONS) {
+      const next = pickNextQuestion(state, defaultBank, total, 0);
+      if (next === null) break;
+      steps.push({ who: 'operator', text: next.text });
+      const prev = state[next.slot];
+      const text = input.answers[next.slot] ?? '';
+      state[next.slot] = {
+        text,
+        followupsAsked: prev === undefined || !prev.asked ? 0 : prev.followupsAsked + 1,
+        asked: true,
+      };
+      steps.push({ who: 'caller', text: text === '' ? '(says nothing)' : text });
+      total += 1;
+    }
+    const allText = SLOTS.map((s) => input.answers[s]).join(' ');
+    const pressure = detectPressure(allText);
+    if (pressure.length > 0) {
+      steps.push({ who: 'system', text: 'Pressure tactic found in the caller\'s words: ' + pressure.join(', ') + '.' });
+    }
+    const evasive = detectEvasive(state);
+    if (evasive) steps.push({ who: 'system', text: 'The caller avoided saying who they are or why.' });
+    signals = { ...signals, stated: { text: input.answers.reason, pressure }, evasive };
+  }
+
+  if (input.lookups.available) {
+    steps.push({
+      who: 'system',
+      text: 'Lookups (simulated fixtures): caller ID ' + signals.stir + ', ' + (signals.ftc ? signals.ftc.count + ' unverified consumer reports' : 'no FTC reports') + '.',
+    });
+  } else if (missing.length > 0) {
+    steps.push({ who: 'system', text: 'Missing: ' + missing.join(', ') + '.' });
+  }
+
+  const decision = decide(signals);
+  const immediate = decision.action === 'connect' || decision.action === 'block';
+  steps.push({ who: 'system', text: 'Engine decision: ' + decision.action.replace('_', ' ') + ', risk ' + decision.risk + '.' });
+  let summary: string;
+  switch (decision.action) {
+    case 'connect':
+      steps.push({ who: 'operator', text: 'Connecting you now.' });
+      summary = 'Connected right away.';
+      break;
+    case 'block':
+      steps.push({ who: 'operator', text: 'We cannot take your call. Goodbye.' });
+      summary = 'Ended politely and logged.';
+      break;
+    default:
+      steps.push({ who: 'operator', text: 'Please hold while I find the owner. Press 1 to leave a voicemail or 2 to request a callback.' });
+      summary = 'Caller is on hold. The owner decides, or the rules do after 45 seconds.';
+  }
+
+  const text = buildReviewText(signals);
+  const checked = checkReview(text, signals).ok;
+  const id = callId ?? 'sim-' + randomBytes(6).toString('hex');
+  const call: CallRecord = {
+    id,
+    simulated: true,
+    receivedAt: now,
+    holdStartedAt: now,
+    signals,
+    recommendation: decision,
+    transcript: toTranscript(steps),
+    status: immediate ? 'decided' : 'on_hold',
+    decided: immediate
+      ? { action: decision.action === 'connect' ? 'connect' : 'block', at: now, source: 'rules' }
+      : undefined,
+  };
+  return { simulated: true, steps, decision, signals, missing, reviewText: text, reviewTextChecked: checked, call, summary };
+}
+
+export interface SimTextResult {
+  readonly simulated: true;
+  readonly review: SmsReview;
+  readonly advice: readonly string[];
+  readonly verdict: string;
+}
+
+export function runSimText(raw: unknown): ParseResult<SimTextResult> {
+  const text = typeof raw === 'string' ? raw.slice(0, MAX_TEXT_CHARS) : '';
+  if (text.trim().length === 0) return { ok: false, error: 'Paste or type a text message.' };
+  const review = reviewSms(text);
+  const advice = [
+    'Links are shown as plain text. Nothing was opened, fetched or previewed.',
+    review.suspicious
+      ? 'Do not tap the link or reply. Forward the text to 7726 (carrier spam reporting).'
+      : 'No red flags found. This does not mean the text is safe. Do not tap links you did not expect.',
+  ];
+  return {
+    ok: true,
+    value: {
+      simulated: true,
+      review,
+      advice,
+      verdict: review.suspicious ? 'Red flags found' : 'No red flags found',
+    },
+  };
+}
+
+// --- Routes ---
+
+export function createSimRoutes(limiter: RateLimiter, now: () => number) {
+  return async (req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> => {
+    if (!path.startsWith('/api/sim/')) return false;
+    if (!limiter.take('sim:' + clientKey(req), now())) {
+      sendJson(res, 429, { ok: false, error: 'Slow down a little and try again in a minute.' });
+      return true;
+    }
+    if (req.method === 'GET' && path === '/api/sim/scenarios') {
+      sendJson(res, 200, { ok: true, simulated: true, demoCode: DEMO_CODE, scenarios: SIM_SCENARIOS });
+      return true;
+    }
+    if (req.method === 'POST' && (path === '/api/sim/call' || path === '/api/sim/text')) {
+      const body = await readJsonBody(req);
+      if (!body.ok) {
+        sendJson(res, body.status, { ok: false, error: body.error });
+        return true;
+      }
+      if (path === '/api/sim/call') {
+        const parsed = parseCallInput(body.value);
+        if (!parsed.ok) sendJson(res, 400, { ok: false, error: parsed.error });
+        else sendJson(res, 200, { ok: true, result: runSimCall(parsed.value, now()) });
+        return true;
+      }
+      const t = runSimText(body.value['text']);
+      if (!t.ok) sendJson(res, 400, { ok: false, error: t.error });
+      else sendJson(res, 200, { ok: true, result: t.value });
+      return true;
+    }
+    sendJson(res, 404, { ok: false, error: 'not found' });
+    return true;
+  };
+}

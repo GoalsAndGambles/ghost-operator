@@ -1,0 +1,78 @@
+// The owner's stored data as one immutable value, and the pure operations that
+// change it. The server keeps one OwnerState and saves it to a JSON file; these
+// functions do no I/O.
+//
+// Type-only engine imports keep this bundle-safe.
+
+import type { CodeRecord } from '../engine/types.js';
+import type { CallRecord, OwnerAction } from './calls.js';
+import { applyDecision } from './calls.js';
+
+export interface CallbackEntry {
+  readonly id: string;
+  readonly callId: string;
+  readonly number: string;
+  readonly requestedAt: number;
+}
+
+export interface OwnerState {
+  // Real calls only. Simulated calls never enter this state (Requirement 10.2).
+  readonly calls: Readonly<Record<string, CallRecord>>;
+  readonly allow: readonly string[];
+  readonly block: readonly string[];
+  readonly callbacks: readonly CallbackEntry[];
+  readonly codes: readonly CodeRecord[];
+}
+
+export const emptyOwnerState: OwnerState = {
+  calls: {},
+  allow: [],
+  block: [],
+  callbacks: [],
+  codes: [],
+};
+
+export type DecideResult =
+  | { readonly ok: true; readonly state: OwnerState; readonly call: CallRecord }
+  | { readonly ok: false; readonly reason: 'not_found' | 'already_decided' | 'simulated' };
+
+export function addCall(state: OwnerState, call: CallRecord): OwnerState {
+  if (call.simulated) return state;
+  return { ...state, calls: { ...state.calls, [call.id]: call } };
+}
+
+// Record the owner's (or the timeout's) decision. A Callback decision also puts
+// the caller on the callback list, using the number they gave or, failing that,
+// the number they called from.
+export function decideCall(
+  state: OwnerState,
+  callId: string,
+  action: OwnerAction,
+  now: number,
+  source: 'owner' | 'timeout' | 'rules' = 'owner',
+): DecideResult {
+  const call = state.calls[callId];
+  if (call === undefined) return { ok: false, reason: 'not_found' };
+  if (call.simulated) return { ok: false, reason: 'simulated' };
+  const applied = applyDecision(call, action, now, source);
+  if (!applied.ok) return { ok: false, reason: 'already_decided' };
+
+  const callbacks =
+    action === 'callback'
+      ? [
+          ...state.callbacks,
+          {
+            id: 'cb-' + callId,
+            callId,
+            number: call.callbackNumber ?? call.signals.from,
+            requestedAt: now,
+          },
+        ]
+      : state.callbacks;
+
+  return {
+    ok: true,
+    call: applied.call,
+    state: { ...state, calls: { ...state.calls, [callId]: applied.call }, callbacks },
+  };
+}

@@ -1,0 +1,74 @@
+// Owner page. The review card opens from a signed link (#review=<token>). The
+// dashboard (log, lists, callbacks, codes) opens with the owner key.
+import '../shared/switchboard.css';
+import { masthead, cordSvg, pulledCordSvg } from '../shared/art.js';
+import type { ReviewCard } from '../../owner/card.js';
+import { renderReviewCard, escapeHtml } from './render.js';
+import { mountDashboard } from './dashboard.js';
+
+const root = document.getElementById('owner-app');
+
+function reviewToken(): string | undefined {
+  const m = /^#review=([A-Za-z0-9._-]+)$/.exec(window.location.hash);
+  return m?.[1];
+}
+
+async function api(path: string, token: string, body?: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
+  const res = await fetch(path, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  return { status: res.status, json };
+}
+
+function showCard(host: HTMLElement, card: ReviewCard, token: string): void {
+  host.innerHTML = renderReviewCard(card) + '<div class="cord-bay" aria-live="polite"></div>';
+  const bay = host.querySelector('.cord-bay');
+  if (bay && card.outcome !== undefined) {
+    if (card.outcome.includes('Connect')) bay.innerHTML = cordSvg;
+    if (card.outcome.includes('Block')) bay.innerHTML = pulledCordSvg;
+  }
+  host.querySelectorAll<HTMLButtonElement>('button[data-decision]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      void decide(host, token, btn.dataset['decision'] ?? '');
+    });
+  });
+}
+
+async function decide(host: HTMLElement, token: string, action: string): Promise<void> {
+  host.querySelectorAll<HTMLButtonElement>('button[data-decision]').forEach((b) => (b.disabled = true));
+  const r = await api('/api/review/decision', token, { action });
+  if (r.status === 200) showCard(host, r.json['card'] as ReviewCard, token);
+  else host.insertAdjacentHTML('beforeend', '<p class="error" role="alert">' + escapeHtml(String(r.json['error'] ?? 'Could not save the decision.')) + '</p>');
+}
+
+async function loadReview(host: HTMLElement, token: string): Promise<void> {
+  const r = await api('/api/review/card', token);
+  if (r.status !== 200) {
+    host.innerHTML = '<p class="error" role="alert">' + escapeHtml(String(r.json['error'] ?? 'Could not open this review link.')) + '</p>';
+    return;
+  }
+  const card = r.json['card'] as ReviewCard;
+  showCard(host, card, token);
+  if (card.outcome === undefined) {
+    window.setTimeout(() => void loadReview(host, token), 2000);
+  }
+}
+
+if (root) {
+  root.innerHTML = masthead('Owner desk') + '<section class="panel" id="review" aria-live="polite"></section>' +
+    '<section class="panel" id="dashboard"></section>';
+  const host = document.getElementById('review');
+  const token = reviewToken();
+  if (host) {
+    if (token === undefined) {
+      host.innerHTML = '<h2>No call to review</h2><p class="note">Open the review link from your alert. It works for 15 minutes.</p>';
+    } else {
+      void loadReview(host, token);
+    }
+  }
+  const dash = document.getElementById('dashboard');
+  if (dash) mountDashboard(dash);
+}

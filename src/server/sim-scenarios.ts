@@ -1,0 +1,118 @@
+// Scripted callers for the judge simulator. Everything here is simulated: the
+// numbers are fictional 555 numbers, the lookups are fixtures, and the demo
+// access code is public on purpose (it only works in the simulator).
+
+import type { SimCallInput } from './simulator.js';
+
+export const DEMO_CODE = 'maple1947';
+export const DEMO_CODE_NAME = 'Family (demo)';
+
+export interface SimScenario {
+  readonly id: string;
+  readonly title: string;
+  readonly blurb: string;
+  readonly kind: 'call' | 'text';
+  readonly call?: SimCallInput;
+  readonly text?: string;
+}
+
+const NONE = { name: '', target: '', reason: '', source: '', callback: '' } as const;
+
+export const SIM_SCENARIOS: readonly SimScenario[] = [
+  {
+    id: 'valid-code',
+    title: 'Caller with a valid access code',
+    blurb: 'A family member gives the demo code. Screening is skipped and the call connects at once.',
+    kind: 'call',
+    call: {
+      number: '+14045550111',
+      lookups: { available: true, stir: 'A', lineType: 'mobile', carrier: 'Simulated Mobile', callerName: 'Simulated Family', issuedIn: 'Atlanta, GA', ftcCount: 0 },
+      answers: NONE,
+      codeAttempts: [DEMO_CODE],
+      networkFlagged: false,
+    },
+  },
+  {
+    id: 'no-code',
+    title: 'Caller without a code (three wrong codes)',
+    blurb: 'A new customer guesses codes. After three wrong tries code entry stops, but the caller is still screened and never dropped.',
+    kind: 'call',
+    call: {
+      number: '+14045550122',
+      lookups: { available: true, stir: 'B', lineType: 'mobile', carrier: 'Simulated Mobile', callerName: 'Simulated Customer', issuedIn: 'Decatur, GA', ftcCount: 0 },
+      answers: {
+        name: 'Priya Nair',
+        target: 'The owner, about the kitchen quote',
+        reason: 'I am returning your call about the kitchen remodel estimate you requested last week',
+        source: 'It was on your website contact page',
+        callback: 'This number is fine',
+      },
+      codeAttempts: ['1111', '2222', '3333'],
+      networkFlagged: false,
+    },
+  },
+  {
+    id: 'real-sounding',
+    title: 'Real-sounding caller (doctor office)',
+    blurb: 'A clinic confirms an appointment. Nothing alarming, so the owner decides while the caller holds.',
+    kind: 'call',
+    call: {
+      number: '+14045550133',
+      lookups: { available: true, stir: 'B', lineType: 'landline', carrier: 'Simulated Telecom', callerName: 'SIMULATED FAMILY CLINIC', issuedIn: 'Marietta, GA', ftcCount: 0 },
+      answers: {
+        name: 'Maria from Peachtree Family Clinic',
+        target: 'The owner',
+        reason: 'I am calling to confirm your appointment on Thursday at ten',
+        source: 'You gave us this number when you booked',
+        callback: 'The front desk, any time before five',
+      },
+      codeAttempts: [],
+      networkFlagged: false,
+    },
+  },
+  {
+    id: 'soft-scam',
+    title: 'Soft scam (charity pitch, no pressure words)',
+    blurb: 'No payment demand and no threat. The rules cannot be sure, so they hold it for the owner. This is a known limit: no screen stops every scam.',
+    kind: 'call',
+    call: {
+      number: '+14045550144',
+      lookups: { available: true, stir: 'not_available', lineType: 'voip', carrier: 'Simulated VoIP', callerName: 'Veterans Relief Fund', issuedIn: 'Atlanta, GA', ftcCount: 2 },
+      answers: {
+        name: 'Veterans Relief Fund',
+        target: 'The account holder',
+        reason: 'We are raising funds for veterans, would you consider a donation today',
+        source: 'We got your number from a public donor list',
+        callback: 'You can reach our office',
+      },
+      codeAttempts: [],
+      networkFlagged: false,
+    },
+  },
+  {
+    id: 'hard-scam',
+    title: 'Hard scam (failed caller ID, gift cards, arrest threat)',
+    blurb: 'Caller ID fails verification, there are many reports, and the caller demands gift cards. The rules block it.',
+    kind: 'call',
+    call: {
+      number: '+14045550155',
+      lookups: { available: true, stir: 'failed', lineType: 'voip', carrier: 'Simulated VoIP', callerName: '', issuedIn: 'Houston, TX', ftcCount: 14 },
+      answers: {
+        name: 'Officer Davis',
+        target: 'The owner',
+        reason: 'There is a warrant for your arrest over unpaid taxes and you must pay today with gift cards',
+        source: 'Government records',
+        callback: 'Do not hang up',
+      },
+      codeAttempts: [],
+      networkFlagged: false,
+    },
+  },
+  {
+    id: 'text-scam',
+    title: 'A scam text',
+    blurb: 'A delivery text with a shortened link. The link is read as text, never opened.',
+    kind: 'text',
+    text: 'USPS: your package is held. Pay a $1.99 redelivery fee within 24 hours or it will be returned: https://bit.ly/3xYz-redeliver',
+  },
+];

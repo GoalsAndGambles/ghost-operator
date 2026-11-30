@@ -1,0 +1,80 @@
+// Pure HTML rendering for the owner review card. Every dynamic value goes
+// through escapeHtml, and nothing here touches the DOM, so the output can be
+// tested in plain node and reused by the judge simulator.
+
+import type { ReviewCard } from '../../owner/card.js';
+
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function lampHtml(card: ReviewCard): string {
+  const classes = ['lamp', 'lamp-' + card.lamp.replace('_', '-')];
+  if (card.crackedLamp) classes.push('lamp-cracked');
+  return (
+    '<div class="jack-row">' +
+    '<span class="' + classes.join(' ') + '" role="img" aria-label="' + escapeHtml(card.lampLabel) + '"></span>' +
+    '<span class="lamp-text">' + escapeHtml(card.lampLabel) +
+    (card.crackedLamp ? '. Cracked lamp: caller ID failed verification.' : '') +
+    '</span>' +
+    '</div>'
+  );
+}
+
+export function renderReviewCard(card: ReviewCard): string {
+  const parts: string[] = [];
+  parts.push('<article class="card" aria-label="Review card" data-call-id="' + escapeHtml(card.callId) + '">');
+  if (card.simulated) {
+    parts.push('<p class="banner-sim"><strong>Simulated call.</strong> Nothing here is a real call, real lookup or real caller.</p>');
+  }
+  parts.push(lampHtml(card));
+  parts.push('<p class="caller-number">Caller: <strong>' + escapeHtml(card.callerNumber) + '</strong></p>');
+  if (card.outcome === undefined) {
+    parts.push('<p class="timer" aria-live="polite">' + card.secondsLeft + ' seconds left before the rules decide.</p>');
+  }
+
+  parts.push('<dl class="facts">');
+  for (const row of card.rows) {
+    parts.push(
+      '<div class="fact" data-key="' + row.key + '"><dt>' + escapeHtml(row.label) + '</dt><dd>' + escapeHtml(row.value) +
+        (row.warning ? '<p class="warn"><span aria-hidden="true">Warning: </span>' + escapeHtml(row.warning) + '</p>' : '') +
+        '</dd></div>',
+    );
+  }
+  parts.push('<div class="fact" data-key="said"><dt>What the caller said</dt><dd>');
+  if (card.said.length === 0) {
+    parts.push('nothing recorded');
+  } else {
+    parts.push('<ul class="said">' + card.said.map((t) => '<li>' + escapeHtml(t) + '</li>').join('') + '</ul>');
+  }
+  parts.push('</dd></div>');
+  parts.push('</dl>');
+
+  parts.push(
+    '<section class="suggest" aria-label="Suggested decision"><h3>Suggested decision: ' +
+      escapeHtml(card.suggestion.action.replace('_', ' ')) +
+      ' (risk ' + escapeHtml(card.suggestion.risk) + ')</h3><ul>' +
+      card.suggestion.reasons.map((r) => '<li>' + escapeHtml(r) + '</li>').join('') +
+      '</ul></section>',
+  );
+
+  if (card.outcome !== undefined) {
+    parts.push('<p class="outcome" role="status">' + escapeHtml(card.outcome) + '</p>');
+  }
+
+  parts.push('<div class="buttons">');
+  for (const b of card.buttons) {
+    parts.push(
+      '<button type="button" class="btn btn-' + b.action + '" data-decision="' + b.action + '"' +
+        (b.enabled ? '' : ' disabled') + '>' + escapeHtml(b.label) + '</button>',
+    );
+  }
+  parts.push('</div>');
+  parts.push('</article>');
+  return parts.join('');
+}

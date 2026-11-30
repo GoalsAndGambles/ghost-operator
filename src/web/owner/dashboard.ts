@@ -1,0 +1,120 @@
+// Owner dashboard client: decision log, lists, callbacks and access codes. The
+// owner key is typed in and kept only in sessionStorage for this tab.
+import type { ReviewCard } from '../../owner/card.js';
+import { escapeHtml, renderReviewCard } from './render.js';
+import { renderCallbacks, renderCodes, renderLists, renderLog, type DashboardData } from './render-dashboard.js';
+
+const KEY_NAME = 'ghost-owner-key';
+type Tab = 'log' | 'lists' | 'callbacks' | 'codes';
+const TABS: readonly { id: Tab; label: string }[] = [
+  { id: 'log', label: 'Decision log' },
+  { id: 'lists', label: 'Allow and block' },
+  { id: 'callbacks', label: 'Callbacks' },
+  { id: 'codes', label: 'Access codes' },
+];
+
+interface Api {
+  ok: boolean;
+  error?: string;
+}
+
+async function call(path: string, key: string, body?: unknown): Promise<{ status: number; json: Api & Partial<DashboardData> & { card?: ReviewCard } }> {
+  const res = await fetch(path, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { 'x-owner-key': key, 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, json: (await res.json().catch(() => ({ ok: false }))) as never };
+}
+
+export function mountDashboard(host: HTMLElement): void {
+  let tab: Tab = 'log';
+  let data: DashboardData | undefined;
+
+  const key = (): string => sessionStorage.getItem(KEY_NAME) ?? '';
+
+  function showKeyForm(message?: string): void {
+    host.innerHTML =
+      '<h2>Dashboard</h2><form id="key-form"><label for="owner-key">Owner key</label>' +
+      '<input id="owner-key" type="password" autocomplete="off"><p><button type="submit" class="small primary">Open dashboard</button></p></form>' +
+      '<p class="error" role="alert">' + escapeHtml(message ?? '') + '</p>';
+    host.querySelector('#key-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = (host.querySelector('#owner-key') as HTMLInputElement).value;
+      sessionStorage.setItem(KEY_NAME, v);
+      void refresh();
+    });
+  }
+
+  async function refresh(): Promise<void> {
+    const r = await call('/api/owner/state', key());
+    if (r.status === 503) return showKeyForm(r.json.error);
+    if (r.status !== 200) {
+      sessionStorage.removeItem(KEY_NAME);
+      return showKeyForm(r.json.error ?? 'Could not open the dashboard.');
+    }
+    data = r.json as DashboardData;
+    draw();
+  }
+
+  async function send(path: string, body: unknown, errorId: string): Promise<void> {
+    const r = await call(path, key(), body);
+    if (r.status === 200) {
+      data = r.json as DashboardData;
+      draw();
+    } else {
+      const el = host.querySelector('#' + errorId);
+      if (el) el.textContent = r.json.error ?? 'That did not work.';
+    }
+  }
+
+  function draw(): void {
+    if (data === undefined) return;
+    const d = data;
+    const body = tab === 'log' ? renderLog(d.log) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : renderCodes(d);
+    host.innerHTML =
+      '<nav aria-label="Dashboard"><ul class="tabs">' +
+      TABS.map((t) => '<li><button type="button" data-tab="' + t.id + '"' + (t.id === tab ? ' aria-current="true"' : '') + '>' + t.label + '</button></li>').join('') +
+      '</ul></nav><div id="tab-body">' + body + '</div><div id="card-view" aria-live="polite"></div>';
+    host.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) =>
+      b.addEventListener('click', () => {
+        tab = b.dataset['tab'] as Tab;
+        draw();
+      }),
+    );
+    host.querySelectorAll<HTMLButtonElement>('[data-open-card]').forEach((b) =>
+      b.addEventListener('click', () => {
+        void call('/api/owner/card?id=' + encodeURIComponent(b.dataset['openCard'] ?? ''), key()).then((r) => {
+          const view = host.querySelector('#card-view');
+          if (view && r.json.card) view.innerHTML = renderReviewCard(r.json.card);
+        });
+      }),
+    );
+    host.querySelector('#list-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const number = (host.querySelector('#list-number') as HTMLInputElement).value;
+      const list = (host.querySelector('#list-which') as HTMLSelectElement).value;
+      void send('/api/owner/lists', { list, op: 'add', number }, 'list-error');
+    });
+    host.querySelectorAll<HTMLButtonElement>('[data-remove]').forEach((b) =>
+      b.addEventListener('click', () => void send('/api/owner/lists', { list: b.dataset['list'], op: 'remove', number: b.dataset['remove'] }, 'list-error')),
+    );
+    host.querySelectorAll<HTMLButtonElement>('[data-callback-done]').forEach((b) =>
+      b.addEventListener('click', () => void send('/api/owner/callbacks/remove', { id: b.dataset['callbackDone'] }, 'list-error')),
+    );
+    host.querySelector('#code-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = (host.querySelector('#code-name') as HTMLInputElement).value;
+      const value = (host.querySelector('#code-value') as HTMLInputElement).value;
+      const exp = (host.querySelector('#code-expiry') as HTMLInputElement).value;
+      const expiresAt = exp === '' ? undefined : new Date(exp).getTime();
+      void send('/api/owner/codes', { name, value, expiresAt }, 'code-error');
+    });
+    host.querySelectorAll<HTMLButtonElement>('[data-revoke]').forEach((b) =>
+      b.addEventListener('click', () => void send('/api/owner/codes/revoke', { id: b.dataset['revoke'] }, 'code-error')),
+    );
+  }
+
+  if (key() === '') showKeyForm();
+  else void refresh();
+}

@@ -2,7 +2,9 @@
 
 **The switchboard operator, resurrected.** An AI gatekeeper for your real phone number, built with Kiro for Kiroween 2026 (Resurrection category). Three jobs: **protect** you from spam calls, **confuse** scammers by wasting their time, and **report** them.
 
-Status: tasks 1 to 3 built in Kiro; see `docs/STATUS.md` for where we left off. The app is to be built in Kiro (IDE and CLI) from `.kiro/specs/ghost-operator/`. Start with `docs/START-IN-KIRO.md`.
+Status: tasks 1 to 3, 6, 9, 10 and 14 built in Kiro (telephony, lookups and the rest are not built yet); see `docs/STATUS.md` for where we left off.
+
+Try the judge simulator locally (no phone, no keys, no environment variables): `npm install`, `npm run build`, `npm run dev:server`, then open http://localhost:3000/simulator.html. The app is to be built in Kiro (IDE and CLI) from `.kiro/specs/ghost-operator/`. Start with `docs/START-IN-KIRO.md`.
 
 ## The problem
 About 2.1 to 2.5 billion robocalls hit US phones every month, and people who lost money to a phone scam in early 2026 lost about $3,973 on average ([PIRG](https://pirg.org/edfund/resources/ringing-in-our-fears-2026/), [ConsumerAffairs](https://www.consumeraffairs.com/news/robocall-scams-are-costing-consumers-more-in-2026-report-finds-102026.html)). Carrier filters catch some. People still can't ignore unknown numbers, because the doctor, the school or a new customer might be calling.

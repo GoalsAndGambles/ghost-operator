@@ -1,0 +1,17 @@
+Continue the ghost-operator spec with tasks 6, 9 and 10, in that order. Read .kiro/specs/ghost-operator/requirements.md (Requirements 2.5, 3.6, 6.1, 6.2, 7.3, 10, 11), design.md and tasks.md, and all steering in .kiro/steering (switchboard-ui.md for the look, testing.md for tests).
+
+State now: tasks 1 to 3 and 14 are done; npm run gate passes with 171 tests; npm run eval passes. Telephony (task 5) is not built yet, because the phone test has not run; do not build or change telephony in this run.
+
+Do, one subtask at a time:
+1. 6.1 signed review links (expiring, tamper-proof), web push with email fallback. No real email or push is sent in tests or in this run: put sending behind an adapter that the server wires to real providers later through environment variables; tests use the adapter's in-memory recorder, never a mock of the unit under test.
+2. 6.2 review card and decision buttons (Connect, Voicemail, Callback, Block) in the switchboard theme.
+3. 6.3 decision log, allow and block lists, callback list, access code manager.
+4. 9 judge simulator: a public page that needs no login, where a judge plays a caller (with a valid access code, without one, a real-sounding caller, a soft scam, a hard scam, and a text) and watches the screening, the engine's decision with its reasons, and the owner's review card, all running on the engine with no phone and no paid API. It must work with no environment variables set.
+5. 10 safety and caps: daily caps, the rules-only fallback when a lookup or model is unavailable, and community sharing limited to number, category and area code.
+
+Rules:
+- Same rules as task 14: after each subtask run npm run gate, give the exit code and test count, and add one line to docs/KIRO-LOG.md (date, surface, what you did, what went right or wrong). Mark a subtask done only when the gate exits 0.
+- No secrets in code, tests or logs. No real calls, texts, emails or pushes. Do not deploy and do not change any account.
+- No .skip, .only, empty tests or mocks of the unit under test. No em dashes in any file or message.
+- Do not change engine rules or eval labels just to make something pass; report disagreements.
+- Stop after task 10 and summarize: what works in the simulator, how to run it locally, and anything left for task 5.

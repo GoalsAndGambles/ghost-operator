@@ -1,0 +1,140 @@
+// Owner alerts (Requirement 6.1): web push first, email as the fallback.
+//
+// Sending goes through the AlertProvider adapter. The server wires real push
+// and email providers later through environment variables (see
+// providersFromEnv). This module never talks to a network itself, and it has no
+// SMS channel: the owner is never alerted by text (tech steering).
+//
+// The in-memory recorder is the provider used in tests and in the simulator. It
+// is a real provider that stores what it was asked to send; it is not a mock of
+// this module.
+
+import { buildReviewUrl, signReviewToken } from './links.js';
+
+export type AlertChannel = 'push' | 'email';
+
+export interface Alert {
+  readonly title: string;
+  readonly body: string;
+  readonly url: string;
+}
+
+export interface AlertProvider {
+  readonly channel: AlertChannel;
+  send(alert: Alert): Promise<void>;
+}
+
+export interface AlertAttempt {
+  readonly channel: AlertChannel;
+  readonly ok: boolean;
+  readonly error?: string;
+}
+
+export interface AlertResult {
+  readonly delivered: boolean;
+  readonly channel?: AlertChannel;
+  readonly attempts: readonly AlertAttempt[];
+}
+
+export interface Alerter {
+  alert(alert: Alert): Promise<AlertResult>;
+}
+
+export interface AlertProviders {
+  readonly push?: AlertProvider;
+  readonly email?: AlertProvider;
+}
+
+// Try push, then email. A missing or failing provider never throws out of here:
+// the caller still gets an AlertResult, and the 45 second rule applies whether
+// or not the owner was reached (design "Error handling").
+export function createAlerter(providers: AlertProviders): Alerter {
+  return {
+    async alert(alert: Alert): Promise<AlertResult> {
+      const attempts: AlertAttempt[] = [];
+      const order: AlertProvider[] = [];
+      if (providers.push?.channel === 'push') order.push(providers.push);
+      if (providers.email?.channel === 'email') order.push(providers.email);
+      for (const provider of order) {
+        try {
+          await provider.send(alert);
+          attempts.push({ channel: provider.channel, ok: true });
+          return { delivered: true, channel: provider.channel, attempts };
+        } catch (err) {
+          attempts.push({
+            channel: provider.channel,
+            ok: false,
+            error: err instanceof Error ? err.message.slice(0, 120) : 'send failed',
+          });
+        }
+      }
+      return { delivered: false, attempts };
+    },
+  };
+}
+
+// The alert carries no number, name or transcript: push and email travel
+// through third parties. The details are on the card behind the signed link.
+export function buildAlert(params: {
+  callId: string;
+  baseUrl: string;
+  secret: string;
+  now: number;
+}): Alert {
+  const token = signReviewToken(params.callId, params.secret, params.now);
+  return {
+    title: 'A caller is on hold',
+    body: 'An unknown caller is waiting. Open the review card within 15 minutes to decide.',
+    url: buildReviewUrl(params.baseUrl, token),
+  };
+}
+
+// In-memory recorder provider. `failNext` makes the next sends throw, so the
+// fallback path can be tested with a real alerter.
+export interface RecorderProvider extends AlertProvider {
+  readonly sent: Alert[];
+  failNext(count?: number): void;
+}
+
+export function createRecorderProvider(channel: AlertChannel): RecorderProvider {
+  const sent: Alert[] = [];
+  let failures = 0;
+  return {
+    channel,
+    sent,
+    failNext(count = 1): void {
+      failures = count;
+    },
+    async send(alert: Alert): Promise<void> {
+      if (failures > 0) {
+        failures -= 1;
+        throw new Error('recorder: simulated send failure');
+      }
+      sent.push(alert);
+    },
+  };
+}
+
+// Environment wiring. A real provider is built only when its variables are set
+// and a factory for it was given, so a bare environment yields no providers and
+// nothing is ever sent. The factories live with the real provider code, added
+// when the owner supplies keys.
+export interface ProviderFactories {
+  readonly push?: (env: Readonly<Record<string, string | undefined>>) => AlertProvider;
+  readonly email?: (env: Readonly<Record<string, string | undefined>>) => AlertProvider;
+}
+
+export function providersFromEnv(
+  env: Readonly<Record<string, string | undefined>>,
+  factories: ProviderFactories = {},
+): AlertProviders {
+  const push =
+    env['VAPID_PUBLIC_KEY'] && env['VAPID_PRIVATE_KEY'] && factories.push
+      ? factories.push(env)
+      : undefined;
+  const email =
+    env['ALERT_EMAIL_TO'] && env['ALERT_EMAIL_API_KEY'] && factories.email
+      ? factories.email(env)
+      : undefined;
+  return { push, email };
+}

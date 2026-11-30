@@ -52,12 +52,12 @@ Draft written outside Kiro on Nov 22, 2026. After approving requirements and des
   - [ ] 5.5 45 second timeout rule
     - _Requirements: 6.5_
 
-- [ ] 6. Owner page and alerts
-  - [ ] 6.1 Signed review links, web push, email fallback
+- [x] 6. Owner page and alerts
+  - [x] 6.1 Signed review links, web push, email fallback
     - _Requirements: 6.1_
-  - [ ] 6.2 Review card and decision buttons (switchboard theme)
+  - [x] 6.2 Review card and decision buttons (switchboard theme)
     - _Requirements: 6.2, 2.5_
-  - [ ] 6.3 Decision log, allow and block lists, callback list, access code manager
+  - [x] 6.3 Decision log, allow and block lists, callback list, access code manager
     - _Requirements: 7.3, 3.6_
 
 - [ ] 7. Setup wizard
@@ -70,10 +70,10 @@ Draft written outside Kiro on Nov 22, 2026. After approving requirements and des
   - [ ] 8.2 Reply path behind SMS_REPLIES_ENABLED, plan and approval checks, STOP handling
     - _Requirements: 9.5, 9.6, 9.7_
 
-- [ ] 9. Judge simulator (calls with and without a code, and texts)
+- [x] 9. Judge simulator (calls with and without a code, and texts)
   - _Requirements: 10.1, 10.2_
 
-- [ ] 10. Safety and caps
+- [x] 10. Safety and caps
   - Daily caps, rules-only fallback, community sharing limited to number, category and area code
   - _Requirements: 11.1, 11.2, 11.3_
 

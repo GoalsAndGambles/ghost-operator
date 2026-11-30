@@ -1,0 +1,185 @@
+// Review card view model (Requirements 6.2, 2.5). It reads top to bottom as the
+// switchboard UI steering says: caller ID verification, line type and carrier,
+// caller name, number issued in, FTC complaints (unverified), what the caller
+// said, the suggested decision with reasons, then the four buttons.
+//
+// Every fact comes from the call's signals or the caller's own words. Missing
+// facts say so. Type-only engine imports keep this bundle-safe for the browser.
+
+import type { CallRecord, LampState, OwnerAction } from './calls.js';
+import { OWNER_ACTIONS, holdRemainingMs, lampState } from './calls.js';
+
+export interface CardRow {
+  readonly key:
+    | 'caller_id'
+    | 'line'
+    | 'name'
+    | 'issued'
+    | 'ftc'
+    | 'said'
+    | 'network'
+    | 'watch'
+    | 'list_code';
+  readonly label: string;
+  readonly value: string;
+  // Extra warning line shown under the value.
+  readonly warning?: string;
+}
+
+export interface ReviewCard {
+  readonly callId: string;
+  readonly simulated: boolean;
+  readonly callerNumber: string;
+  readonly rows: readonly CardRow[];
+  readonly said: readonly string[];
+  readonly suggestion: { readonly action: string; readonly risk: string; readonly reasons: readonly string[] };
+  readonly buttons: readonly { readonly action: OwnerAction; readonly label: string; readonly enabled: boolean }[];
+  readonly lamp: LampState;
+  readonly lampLabel: string;
+  readonly crackedLamp: boolean;
+  readonly secondsLeft: number;
+  readonly outcome?: string;
+}
+
+const NOT_AVAILABLE = 'not available';
+
+const BUTTON_LABELS: Readonly<Record<OwnerAction, string>> = {
+  connect: 'Connect',
+  voicemail: 'Voicemail',
+  callback: 'Callback',
+  block: 'Block',
+};
+
+const LAMP_LABELS: Readonly<Record<LampState, string>> = {
+  dark: 'Lamp dark: no call waiting',
+  steady: 'Lamp lit: caller waiting on hold',
+  blink_slow: 'Lamp blinking: time is running out',
+  blink_fast: 'Lamp blinking fast: under 10 seconds left',
+};
+
+function plain(text: string): string {
+  return text.replace(/[\u2014\u2013]/g, ' ');
+}
+
+export function outcomeText(call: CallRecord): string | undefined {
+  if (call.decided === undefined) return undefined;
+  const by =
+    call.decided.source === 'owner'
+      ? 'You chose'
+      : call.decided.source === 'rules'
+        ? 'The rules decided right away, without holding the caller:'
+        : 'No answer in 45 seconds, so the rules chose';
+  const labels: Readonly<Record<OwnerAction, string>> = {
+    connect: 'Connect',
+    voicemail: 'Voicemail',
+    callback: 'Callback',
+    block: 'Block',
+  };
+  return by + ' ' + labels[call.decided.action] + '.';
+}
+
+export function buildReviewCard(call: CallRecord, now: number): ReviewCard {
+  const s = call.signals;
+  const rows: CardRow[] = [];
+
+  // 1. Caller ID verification, first, with the faked-number warning (Req 2.5).
+  rows.push({
+    key: 'caller_id',
+    label: 'Caller ID verification',
+    value: s.stir === 'not_available' ? NOT_AVAILABLE : s.stir === 'failed' ? 'failed' : 'rated ' + s.stir,
+    warning:
+      s.stir === 'failed'
+        ? 'Caller ID failed verification. This number may be faked, so the lookups below may describe someone else.'
+        : undefined,
+  });
+
+  // 2. Line type and carrier.
+  const line = [s.lineType, s.carrier ? plain(s.carrier) : undefined].filter((x) => x !== undefined);
+  rows.push({
+    key: 'line',
+    label: 'Line type and carrier',
+    value: line.length > 0 ? line.join(', ') : NOT_AVAILABLE,
+  });
+
+  // 3. Caller name, only what the lookup returned.
+  rows.push({
+    key: 'name',
+    label: 'Caller name (from lookup)',
+    value: s.callerName ? plain(s.callerName) : NOT_AVAILABLE,
+  });
+
+  // 4. Area, never "calling from".
+  rows.push({
+    key: 'issued',
+    label: 'Number issued in',
+    value: s.issuedIn ? plain(s.issuedIn) : NOT_AVAILABLE,
+  });
+
+  // 5. FTC complaints with the label, count and date range.
+  rows.push({
+    key: 'ftc',
+    label: 'FTC complaints',
+    value: s.ftc
+      ? s.ftc.count +
+        ' unverified consumer reports from ' +
+        s.ftc.first +
+        ' to ' +
+        s.ftc.last +
+        (s.ftc.subjects.length > 0 ? '. Subjects: ' + s.ftc.subjects.map(plain).join(', ') : '')
+      : NOT_AVAILABLE,
+  });
+
+  if (s.watchList) {
+    rows.push({ key: 'watch', label: 'Scam Watch', value: 'on the watch list (' + plain(s.watchList.reason) + ')' });
+  }
+  if (s.network?.flagged === true) {
+    rows.push({
+      key: 'network',
+      label: 'Scam network',
+      value:
+        'reported by ' +
+        s.network.installs +
+        ' other Ghost Operator users in the last 14 days' +
+        (s.network.simulated === true ? ' (simulated network data)' : ''),
+    });
+  }
+  if (s.listMatch || s.accessCode) {
+    rows.push({
+      key: 'list_code',
+      label: 'List or access code',
+      value: [
+        s.listMatch ? 'on your ' + s.listMatch + ' list' : undefined,
+        s.accessCode ? 'access code used: ' + plain(s.accessCode.name) : undefined,
+      ]
+        .filter((x) => x !== undefined)
+        .join('; '),
+    });
+  }
+
+  // 6. What the caller said, their own words only.
+  const said = call.transcript.filter((t) => t.speaker === 'caller').map((t) => plain(t.text));
+
+  const lamp = lampState(call, now);
+  return {
+    callId: call.id,
+    simulated: call.simulated,
+    callerNumber: call.signals.from,
+    rows,
+    said,
+    suggestion: {
+      action: call.recommendation.action,
+      risk: call.recommendation.risk,
+      reasons: call.recommendation.reasons.map(plain),
+    },
+    buttons: OWNER_ACTIONS.map((action) => ({
+      action,
+      label: BUTTON_LABELS[action],
+      enabled: call.status === 'on_hold',
+    })),
+    lamp,
+    lampLabel: LAMP_LABELS[lamp],
+    crackedLamp: s.stir === 'failed',
+    secondsLeft: Math.ceil(holdRemainingMs(call, now) / 1000),
+    outcome: outcomeText(call),
+  };
+}
