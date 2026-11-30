@@ -26,14 +26,27 @@ Status as of Nov 29: built and tested in simulation; no real call made yet. Mark
 - **Scam Watch (Kiro Crew):** **[not built: planning docs only]**
 - **Your own voice for the decoy, opt-in:** after a spoken consent, you record short phrases live on the owner page and the decoy plays them; delete everything with one button. **[built: task 13; not yet tested on a real phone]**
 
-## How we built it (the Kiro write-up so far)
-- **Spec-driven development.** One feature spec (`.kiro/specs/ghost-operator`) with EARS requirements ("WHEN ... THE SYSTEM SHALL ..."), a design and a task list. Kiro implemented tasks one at a time, each ending with `npm run gate` (typecheck, tests, build). The first spec draft was written outside Kiro (disclosed below) and then executed in Kiro.
-- **Kiro CLI, headless.** Tasks 1 to 3 ran through `kiro-cli chat --no-interactive`, one task per run, with the task prompt pointing at the spec and steering. Kiro installed dependencies, wrote code and tests, ran the gate itself, fixed failures and marked tasks done.
-- **Steering.** Always-on files (product, tech, structure, testing) and file-matched files (grounding rules for the engine; the switchboard UI rules for web files). In a check run, Kiro correctly reported which files were loaded and restated the product rules.
-- **Property-based tests.** Kiro wrote fast-check properties tied to requirements, for example "an allow-listed number always connects", "a pressure phrase never connects", "no access code value ever appears in logs or the review card".
-- **Honest evals.** Kiro built 58 scripted callers and a scoring script. Today: 0 of 29 real callers blocked, sent to voicemail or challenged; 20 of 29 scams caught; the 9 missed are soft pitches, one bot that passes the keypad question and one spoofed carrier call, and they are held for the owner, not connected. Kiro reported these gaps instead of tuning rules to hide them.
-- **Bugfix spec.** Claude Code re-ran a property test Kiro had passed and found it failed about 1 run in 2 (a text holding an access code twice kept the second copy). Kiro fixed it through a bugfix spec with a regression test that failed first; the property then passed 30 of 30 runs.
-- **Not used yet** (fill in only if they happen): Kiro IDE spec tools (Analyze Requirements, Sync Files), agent hooks, custom agents and sub-agents, MCP, Kiro Crew, Kiro powers, vibe-mode comparison.
+## How we built it (the Kiro write-up)
+Each line answers one of the contest's Kiro questions. Every claim has a commit, a file and a check behind it (`docs/KIRO-LOG.md`).
+
+- **Kiro CLI, headless (IDE, CLI, Web, Crew).** Every task ran through `kiro-cli chat --no-interactive`, one task or one bugfix per run, with the prompt pointing at the spec and steering. Kiro wrote the code and tests, ran the gate itself and fixed its own failures. When a run stopped halfway, `kiro-cli chat --resume` finished it. Kiro IDE: [fill in only if Tony uses it for the hooks]. Kiro Crew: not used.
+- **Spec-driven development.** One feature spec (`.kiro/specs/ghost-operator`): 20 requirements in EARS form ("WHEN ... THE SYSTEM SHALL ..."), a design and 17 tasks, all done except the real-phone test. Bugfix specs (`bugfix-code-redaction`, `bugfix-partial-order`, plus the soft-ask fix recorded in `evals/DECISIONS.md`) each started with a test that failed on the bug. Compared with vibe coding: the spec kept a headless agent on one task for long runs without drifting, and every task ended on the same gate. The first spec draft was written outside Kiro (disclosed below) and then executed in Kiro.
+- **Custom agents.** Three agents in `.kiro/agents`, each with its own prompt, resources and write permissions. **telecom-builder** may write only telephony and tests; it wired the voice bot check into live calls. **scam-analyst** may write only the engine, evals and tests; it worked on the scams we missed. **security-reviewer** is read-only with exact shell commands. The reviewer found three real issues in telecom-builder's work, including late Twilio timing data that could push a real caller toward the bot challenge; telecom-builder fixed it through a bugfix spec.
+- **Agent hooks.** In the agent configs: a text check on every file write (no em dashes, never "calling from"), the gate on stop (an agent cannot finish on a failing gate), engine tests after engine writes, and the git diff handed to the reviewer at start. Four IDE hooks in `.kiro/hooks`; the commit review hook now filters to real commits through a small script, after we saw it fire on every shell call.
+- **Steering.** Always-on files (product, tech, structure, testing) and file-matched ones (grounding rules for the engine, switchboard UI rules for web files). What mattered most: rules written as hard limits with the reason ("never block on the bot score alone, because relay callers and people who stutter can sound bot-like").
+- **Property-based testing.** fast-check properties tied to requirements: an allow-listed number always connects, a pressure phrase never connects, an access code never appears in anything stored. A property Kiro had passed failed about 1 run in 2 when re-run; its counterexample (a code appearing twice in one text) led to the first bugfix spec.
+- **MCP.** Kiro built an MCP server for the Scam Exchange (`lookup_number`, `recent_signals`, `hotspots`, `publish_watchlist`). The workspace also connects Figma's MCP server (`.kiro/settings/mcp.json`). [Add what Figma was used for once it is.]
+- **Kiro powers.** The Figma power is installed (`kiro-cli powers install figma`). [Add how it was used once it is.]
+- **Honest evals.** 58 scripted callers plus two holdout sets written before any rule change. Today: 0 real callers blocked, sent to voicemail or challenged on every set (one known simulated-network case aside); scams caught 23 of 29 on the main set with the bot check, 3 of 8 and 4 of 5 on the holdouts. When the first soft-scam rule sent real labs and banks to voicemail, the second holdout showed it (7 of 7) and the rule was tightened to 0.
+
+## Our own check against the five judging criteria (not for Devpost)
+| Criterion | Evidence | Still missing |
+|---|---|---|
+| Potential Impact | Sourced problem numbers; same phone, same number; 0 real callers blocked on 3 caller sets; report one tap from filing | One real call on video |
+| Technological Implementation | Spec, steering, 3 custom agents with hooks that found and fixed real bugs, bugfix specs, PBT, an MCP server, a Kiro power | IDE hooks proven in the IDE; Figma actually used |
+| Design | Story home page, verdict-first simulator, ghost guide lines, 404, reduced motion, works at 375 px | Contrast measured with a tool; the app icon in place |
+| Innovation | Access codes against voice clones, consented own-voice decoy, shared scam network with an MCP server; prior art (O2 Daisy) disclosed | Show the own-voice decoy on a real call |
+| Presentation | Shot list built from the judges' tips (`docs/SHOT-LIST.md`) | The video |
 
 ## Challenges
 - Kiro's free plan ran out partway through task 14, so the build paused until we upgraded to Kiro Pro.
@@ -47,7 +60,7 @@ Status as of Nov 29: built and tested in simulation; no real call made yet. Mark
 A real-phone test on the AT&T line and the Scam Watch Crew app.
 
 ## Built with
-Kiro (CLI, spec, steering), TypeScript, Node.js, Vite, Vitest, fast-check. Twilio Voice and Lookup, FTC Do Not Call API, Playwright, the MCP TypeScript SDK. Render (planned deploy).
+Kiro (CLI, specs, bugfix specs, steering, custom agents, hooks, MCP, Figma power), TypeScript, Node.js, Vite, Vitest, fast-check. Twilio Voice and Lookup, FTC Do Not Call API, Playwright, the MCP TypeScript SDK. Render (planned deploy).
 
 ## Disclosure
 Claude Code (Anthropic) drafted the planning docs, steering notes, the first spec draft and research notes, and relayed task prompts to the Kiro CLI, re-ran the tests and committed Kiro's work. All application code and tests were written by Kiro. Every non-Kiro contribution is listed in `docs/KIRO-LOG.md`.
