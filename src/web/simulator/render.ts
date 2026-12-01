@@ -53,15 +53,37 @@ export function guideLine(result: SimCallResult): string {
   return 'I cannot tell yet, so I kept them on the line. Your move.';
 }
 
-export function renderVerdict(result: SimCallResult): string {
+// The cloned family voice story: shown only for that scenario, and only from engine output.
+export const CLONE_ID = 'voice-clone';
+export const CLONE_GUIDE = 'Sounds like family. No code, no ring.';
+
+function cloneNote(result: SimCallResult): string {
+  const pressure = result.signals.stated?.pressure ?? [];
+  const noCode = result.signals.accessCode === undefined;
+  return (
+    '<div class="clone-note">' +
+    '<p class="banner-sim"><strong>Simulated text.</strong> No real or cloned voice is played or made here. Typed words stand in for the voice.</p>' +
+    '<ul class="reasons">' +
+    (noCode ? '<li>No access code was given.</li>' : '') +
+    (pressure.length > 0 ? '<li>Pressure tactics found: ' + escapeHtml(pressure.join(', ')) + '.</li>' : '') +
+    '</ul>' +
+    '<p>A scammer can copy a voice. They cannot know your family code.</p>' +
+    '<p><button type="button" class="small" data-play="valid-code">See the real grandson get through</button></p>' +
+    '</div>'
+  );
+}
+
+export function renderVerdict(result: SimCallResult, scenarioId?: string): string {
   const d = result.decision;
+  const clone = scenarioId === CLONE_ID && d.action !== 'connect';
   const v = verdictFor(result);
   return (
     '<section class="panel verdict ' + v.css + '" aria-label="Verdict">' +
     '<div class="verdict-head">' + lampLabel(v.lamp, escapeHtml(v.lampText)) + '</div>' +
     '<p class="verdict-word" id="verdict-word">' + escapeHtml(v.word) + '</p>' +
-    ghostGuide(guideLine(result)) +
+    ghostGuide(clone ? CLONE_GUIDE : guideLine(result)) +
     '<h2 class="verdict-sub">Engine decision: ' + escapeHtml(ACTION_WORDS[d.action] ?? d.action) + ' (risk ' + escapeHtml(d.risk) + ')</h2>' +
+    (clone ? cloneNote(result) : '') +
     '<p>' + escapeHtml(result.summary) + '</p><h3>Why</h3><ul class="reasons">' +
     d.reasons.map((r) => '<li>' + escapeHtml(r) + '</li>').join('') + '</ul>' +
     (result.missing.length > 0

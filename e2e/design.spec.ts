@@ -33,7 +33,7 @@ for (const width of [375, 800, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${BASE}/simulator.html`);
     const cards = page.locator('.scenario-card');
-    await expect(cards).toHaveCount(7);
+    await expect(cards).toHaveCount(8);
     const heights = await cards.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
     expect(new Set(heights).size).toBe(1);
     expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);

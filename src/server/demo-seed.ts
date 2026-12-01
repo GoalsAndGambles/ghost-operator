@@ -20,6 +20,7 @@ const CHOICES: Readonly<Record<string, { readonly action: OwnerAction; readonly 
   'real-sounding': { action: 'callback', source: 'owner' },
   'soft-scam': { action: 'voicemail', source: 'timeout' },
   'hard-scam': { action: 'block', source: 'owner' },
+  'voice-clone': { action: 'voicemail', source: 'timeout' },
 };
 
 export const DEMO_ALLOW_NUMBER = '+14045550111';

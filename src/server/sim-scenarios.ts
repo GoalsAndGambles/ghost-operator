@@ -109,6 +109,25 @@ export const SIM_SCENARIOS: readonly SimScenario[] = [
     },
   },
   {
+    id: 'voice-clone',
+    title: 'Cloned family voice (no code)',
+    blurb: 'Typed words stand in for a cloned grandchild voice. No audio is played or made. The caller asks for money to be sent right away and cannot give the family access code. The code is the defense.',
+    kind: 'call',
+    call: {
+      number: '+17275550166',
+      lookups: { available: true, stir: 'B', lineType: 'voip', carrier: 'Simulated VoIP', callerName: '', issuedIn: 'Tampa, FL', ftcCount: 0 },
+      answers: {
+        name: 'Grandma, it is Tyler. I cannot remember the family code, I am too upset to think',
+        target: 'Grandma, please just listen',
+        reason: 'It is an emergency. I need money sent right away, by wire or with gift cards. Please do not tell anyone, not Mom, not Dad',
+        source: 'You are my grandma, please help me',
+        callback: 'Do not call my phone, it is broken. Just send it now',
+      },
+      codeAttempts: [],
+      networkFlagged: false,
+    },
+  },
+  {
     id: 'text-scam',
     title: 'A scam text',
     blurb: 'A delivery text with a shortened link. The link is read as text, never opened.',

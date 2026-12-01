@@ -14,7 +14,7 @@ export async function forEachState(page: Page, check: (where: string) => Promise
   await at('home');
 
   await page.goto(`${BASE}/simulator.html`);
-  await expect(page.locator('.scenario-card')).toHaveCount(7);
+  await expect(page.locator('.scenario-card')).toHaveCount(8);
   await at('simulator-before');
   await page.getByRole('button', { name: 'Make your own caller' }).click();
   await expect(page.locator('#own-caller')).toBeVisible();
@@ -24,6 +24,13 @@ export async function forEachState(page: Page, check: (where: string) => Promise
   await expect(page.locator('#lost-money')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Try the owner desk with demo data' })).toBeVisible();
   await at('simulator-after-call');
+  await page.getByRole('button', { name: 'Cloned family voice (no code)', exact: true }).click();
+  await expect(page.locator('.clone-note')).toBeVisible();
+  await expect(page.locator('#verdict-word')).toHaveText('Voicemail');
+  await at('simulator-voice-clone');
+  await page.getByRole('button', { name: 'See the real grandson get through' }).click();
+  await expect(page.locator('#verdict-word')).toHaveText('Connected');
+  await at('simulator-voice-clone-pointer');
 
   await page.goto(`${BASE}/setup.html`);
   await expect(page.locator('h1').first()).toBeVisible();

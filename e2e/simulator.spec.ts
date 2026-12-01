@@ -36,7 +36,7 @@ test.beforeEach(async ({ page }) => {
 test('the simulator loads with no environment variables and lists every scenario', async ({ page }) => {
   const seen = watchRequests(page);
   await page.reload();
-  await expect(page.locator('#scenario-buttons button')).toHaveCount(7);
+  await expect(page.locator('#scenario-buttons button')).toHaveCount(8);
   await expect(page.locator('#demo-code')).not.toBeEmpty();
   await expect(page.getByText('Everything here is simulated')).toBeVisible();
   expect(seen.errors).toEqual([]);

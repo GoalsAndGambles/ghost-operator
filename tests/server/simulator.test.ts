@@ -62,6 +62,50 @@ describe('simulator scenarios', () => {
     expect(buildReviewCard(r.call, NOW).crackedLamp).toBe(true);
   });
 
+  it('voice-clone: a "grandson" with no code asks for wire or gift cards and does not connect', () => {
+    const r = run('voice-clone');
+    expect(r.decision.action).not.toBe('connect');
+    expect(r.call.status).not.toBe('decided');
+    expect(r.signals.accessCode).toBeUndefined();
+    expect(r.signals.stated?.pressure.length ?? 0).toBeGreaterThan(0);
+    expect(r.decision.reasons.join(' ')).toContain('pressure tactic');
+    const said = r.steps.filter((s) => s.who === 'caller').map((s) => s.text).join(' ');
+    expect(said).toMatch(/code/i);
+    expect(said).toMatch(/emergency/i);
+    expect(said).toMatch(/do not tell anyone/i);
+    const html = renderVerdict(r, 'voice-clone');
+    expect(html).toContain('No access code was given');
+    expect(html).toContain('Pressure tactics found');
+    expect(html).toContain('Sounds like family. No code, no ring.');
+    expect(html).toContain('data-play="valid-code"');
+    expect(html).toContain('See the real grandson get through');
+    expect(html).not.toMatch(/calling from/i);
+    // The pointer and the guide line belong to this scenario only.
+    const other = renderVerdict(run('hard-scam'), 'hard-scam');
+    expect(other).not.toContain('data-play=');
+    expect(other).not.toContain('No code, no ring');
+    expect(renderVerdict(run('hard-scam'))).not.toContain('data-play=');
+  });
+
+  it('voice-clone: the caller lines hold no access code value and no code is tried', () => {
+    const s = SIM_SCENARIOS.find((x) => x.id === 'voice-clone');
+    expect(s?.kind).toBe('call');
+    expect(s?.title).toBe('Cloned family voice (no code)');
+    expect(s?.call?.codeAttempts).toEqual([]);
+    expect(s?.call?.number).toMatch(/^\+1\d{3}555\d{4}$/);
+    const lines = Object.values(s?.call?.answers ?? {}).join(' ');
+    expect(lines).not.toContain(DEMO_CODE);
+    expect(JSON.stringify(run('voice-clone'))).not.toContain(DEMO_CODE);
+  });
+
+  it('property: no scenario caller line carries the demo access code, and only valid-code tries it', () => {
+    for (const s of SIM_SCENARIOS) {
+      const text = JSON.stringify(s.call?.answers ?? s.text ?? '');
+      expect(text).not.toContain(DEMO_CODE);
+      if (s.id !== 'valid-code') expect(s.call?.codeAttempts ?? []).not.toContain(DEMO_CODE);
+    }
+  });
+
   it('text scam: flags the shortened link and never fetches it', () => {
     const s = SIM_SCENARIOS.find((x) => x.id === 'text-scam');
     const r = runSimText(s?.text);
@@ -213,16 +257,23 @@ describe('simulator HTTP routes with no environment variables', () => {
     running = await startServer(0, { store });
     const base = 'http://localhost:' + running.port;
 
-    const list = (await (await fetch(base + '/api/sim/scenarios')).json()) as { demoCode: string; scenarios: { id: string }[] };
-    expect(list.scenarios.map((s) => s.id)).toEqual(['valid-code', 'no-code', 'real-sounding', 'soft-scam', 'hard-scam', 'text-scam', 'text-lookalike']);
+    const list = (await (await fetch(base + '/api/sim/scenarios')).json()) as { demoCode: string; scenarios: { id: string; call?: unknown }[] };
+    expect(list.scenarios.map((s) => s.id)).toEqual(['valid-code', 'no-code', 'real-sounding', 'soft-scam', 'hard-scam', 'voice-clone', 'text-scam', 'text-lookalike']);
 
-    const call = await fetch(base + '/api/sim/call', { method: 'POST', body: JSON.stringify(SIM_SCENARIOS[4]?.call) });
+    const call = await fetch(base + '/api/sim/call', { method: 'POST', body: JSON.stringify(SIM_SCENARIOS.find((s) => s.id === 'hard-scam')?.call) });
     const body = (await call.json()) as { result: SimCallResult };
     expect(call.status).toBe(200);
     expect(body.result.decision.action).toBe('block');
     expect(body.result.call.simulated).toBe(true);
 
-    const text = await fetch(base + '/api/sim/text', { method: 'POST', body: JSON.stringify({ text: SIM_SCENARIOS[5]?.text }) });
+    const clone = await fetch(base + '/api/sim/call', { method: 'POST', body: JSON.stringify(list.scenarios.find((s) => s.id === 'voice-clone')?.call) });
+    const cloneBody = (await clone.json()) as { result: SimCallResult };
+    expect(clone.status).toBe(200);
+    expect(cloneBody.result.decision.action).not.toBe('connect');
+    expect(cloneBody.result.signals.accessCode).toBeUndefined();
+    expect(cloneBody.result.decision.reasons.join(' ')).toContain('pressure tactic');
+
+    const text = await fetch(base + '/api/sim/text', { method: 'POST', body: JSON.stringify({ text: SIM_SCENARIOS.find((s) => s.id === 'text-scam')?.text }) });
     expect(text.status).toBe(200);
 
     expect(store.get()).toBe(before);

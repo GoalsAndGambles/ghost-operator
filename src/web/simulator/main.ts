@@ -9,7 +9,7 @@ import { buildReviewCard } from '../../owner/card.js';
 import { applyDecision, timeoutAction, HOLD_LIMIT_MS, isOwnerAction, type CallRecord } from '../../owner/calls.js';
 import type { SimCallInput, SimCallResult, SimTextResult } from '../../server/simulator.js';
 import type { SimScenario } from '../../server/sim-scenarios.js';
-import { renderVerdict, renderScreening, renderDecoyNote, renderStep, renderTextResult } from './render.js';
+import { renderVerdict, renderScreening, renderDecoyNote, renderStep, renderTextResult, CLONE_ID } from './render.js';
 import { mountReportPanel } from '../owner/render-report.js';
 
 const root = document.getElementById('sim-app');
@@ -26,6 +26,7 @@ let demoCode = '';
 let scenarios: readonly SimScenario[] = [];
 let extras: Extras = {};
 let runId = 0;
+let runScenario: (id: string) => void = () => undefined;
 let timers: number[] = [];
 
 function clearTimers(): void {
@@ -74,6 +75,7 @@ const CARD_CAPTIONS: Readonly<Record<string, { caption: string; lamp: string; ki
   'real-sounding': { caption: 'A clinic calls. You decide.', lamp: 'lamp-blink-slow', kind: 'Call' },
   'soft-scam': { caption: 'Polite pitch. No decoy, your call.', lamp: 'lamp-blink-slow', kind: 'Call' },
   'hard-scam': { caption: 'The scary one. Watch the ghost handle it.', lamp: 'lamp-cracked', kind: 'Call' },
+  'voice-clone': { caption: 'Sounds like your grandson. Doesn\'t know the code.', lamp: 'lamp-dark', kind: 'Call' },
   'text-scam': { caption: 'A text with a link. Nothing is opened.', lamp: 'lamp-dark', kind: 'Text' },
   'text-lookalike': { caption: 'A parcel text with a lookalike domain.', lamp: 'lamp-dark', kind: 'Text' },
 };
@@ -186,7 +188,7 @@ function markSelected(id: string | undefined): void {
   document.querySelectorAll<HTMLButtonElement>('.scenario-card').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset['scenario'] === id)));
 }
 
-async function playCall(): Promise<void> {
+async function playCall(scenarioId?: string): Promise<void> {
   clearTimers();
   const myRun = ++runId;
   const r = await post('/api/sim/call', readForm());
@@ -195,7 +197,7 @@ async function playCall(): Promise<void> {
   const out = $('output');
   out.innerHTML =
     '<div class="result-top"><div id="decision"></div>' +
-    '<section class="panel transcript"><h2>The call</h2><p class="banner-sim"><strong>Simulated call.</strong></p><ul class="chat" id="chat" tabindex="0" aria-label="Call transcript"></ul></section></div>' +
+    '<section class="panel transcript"><h2>The call</h2><p class="banner-sim"><strong>Simulated call.</strong>' + (scenarioId === CLONE_ID ? ' These are typed words standing in for a cloned voice. No real voice, audio or model output is used.' : '') + '</p><ul class="chat" id="chat" tabindex="0" aria-label="Call transcript"></ul></section></div>' +
     '<div id="owner-card-wrap"><section class="panel" id="owner-card"></section></div><div id="decoy"></div><div id="report"></div>' +
     '<p><button id="again" type="button" class="small">Play another caller</button></p>' +
     '<p class="note">See what the owner sees after a call: <a class="btn-link" href="/owner.html?demo=1">Try the owner desk with demo data</a></p>';
@@ -211,7 +213,11 @@ async function playCall(): Promise<void> {
   const chat = $('chat');
   const finish = (): void => {
     if (myRun !== runId) return;
-    $('decision').innerHTML = renderVerdict(result);
+    $('decision').innerHTML = renderVerdict(result, scenarioId);
+    $('decision').querySelector<HTMLButtonElement>('button[data-play]')?.addEventListener('click', (e) => {
+      const target = (e.currentTarget as HTMLButtonElement).dataset['play'];
+      if (target !== undefined) runScenario(target);
+    });
     $('decoy').innerHTML = renderDecoyNote(result);
     $('decoy').hidden = false;
     if (result.report !== undefined) {
@@ -266,9 +272,10 @@ async function init(): Promise<void> {
       void playText();
     } else if (s.call) {
       fillForm(s.call);
-      void playCall();
+      void playCall(s.id);
     }
   };
+  runScenario = run;
   buttons.querySelectorAll<HTMLButtonElement>('[data-scenario]').forEach((b) => b.addEventListener('click', () => run(b.dataset['scenario'])));
   const toggle = $<HTMLButtonElement>('own-toggle');
   toggle.addEventListener('click', () => {

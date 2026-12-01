@@ -63,7 +63,7 @@ for (const scheme of ['dark', 'light'] as const) {
   test(`simulator scenario grid text meets 4.5:1 on selected and unselected cards (prefers-color-scheme: ${scheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto(`${BASE}/simulator.html`);
-    await expect(page.locator('.scenario-card')).toHaveCount(7);
+    await expect(page.locator('.scenario-card')).toHaveCount(8);
     await page.locator('.scenario-card[data-scenario="valid-code"]').click();
     await expect(page.locator('.scenario-card[data-scenario="valid-code"]')).toHaveAttribute('aria-pressed', 'true');
     const samples = await sample(page);
