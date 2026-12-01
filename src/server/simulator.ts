@@ -332,7 +332,7 @@ export function runSimCall(input: SimCallInput, now: number, callId?: string): S
     why: scam.why,
     note: scam.highConfidence
       ? 'Decoy would engage (simulated, decoy mode assumed on): ' + scam.why + ' A decoy keeps the scammer talking for at most 10 minutes, never agrees to anything and never shares personal details. Then a report draft is prepared. No call is placed here.'
-      : 'Decoy would not engage: ' + scam.why,
+      : 'Decoy would not engage: ' + scam.why + ((guard?.hits.length ?? 0) > 0 ? ' The live call guard heard a scam sign later, after you accepted the call.' : ''),
   };
   const report = isReportWorthy(call) ? buildReport(call, 'UTC') : undefined;
   const plainSummary = buildCallSummary(call, { sharingOn: false, secrets: [DEMO_CODE] });

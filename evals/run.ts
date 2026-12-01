@@ -348,7 +348,7 @@ function hasBlockSignal(signals: Signals): boolean {
 export function evaluate(
   dir: string = CALLERS_DIR,
   sim?: SimulatedNetwork,
-  options: { readonly spoof?: SpoofContext; readonly bot?: BotContext } = {},
+  options: { readonly spoof?: SpoofContext; readonly bot?: BotContext; readonly timed?: boolean } = {},
 ): EvalResult {
   const callers = loadCallers(dir);
   const realVoicemailIds: string[] = [];
@@ -385,7 +385,7 @@ export function evaluate(
     // performance.now() sample to be stable, so each batch is averaged into one
     // per-call latency sample; the median of those samples is the p50.
     decide(signals, defaultRules);
-    for (let b = 0; b < BATCHES; b++) {
+    for (let b = 0; b < (options.timed === false ? 0 : BATCHES); b++) {
       const t0 = performance.now();
       for (let i = 0; i < BATCH; i++) sink += decide(signals, defaultRules).reasons.length;
       const t1 = performance.now();
@@ -485,7 +485,7 @@ export interface GuardEval {
   readonly scams: GuardSetResult;
 }
 
-function loadGuardScripts(file: string): GuardScript[] {
+export function loadGuardScripts(file: string): GuardScript[] {
   const parsed = JSON.parse(readFileSync(join(GUARD_DIR, file), 'utf8')) as { scripts: GuardScript[] };
   return parsed.scripts;
 }

@@ -33,8 +33,18 @@ interface Verdict {
   readonly lampText: string;
 }
 
+// True when the owner connected the call and the live call guard warned during it.
+// The engine decision at screening stays "hold for the owner"; the call ended up connected.
+export function connectedWithGuardWarning(result: SimCallResult): boolean {
+  const d = result.call.decided;
+  return d?.action === 'connect' && d.source === 'owner' && (result.call.guard?.hits.length ?? 0) > 0;
+}
+
 export function verdictFor(result: SimCallResult): Verdict {
   const a = result.decision.action;
+  if (connectedWithGuardWarning(result)) {
+    return { word: 'Connected', css: 'verdict-connect', lamp: 'lamp-steady', lampText: 'Lamp lit: plugged in. Live guard warning on this call' };
+  }
   if (a === 'connect') return { word: 'Connected', css: 'verdict-connect', lamp: 'lamp-steady', lampText: 'Lamp lit: plugged in' };
   if (a === 'hold_for_owner') return { word: 'Held for you', css: 'verdict-hold', lamp: 'lamp-blink-slow', lampText: 'Lamp blinking: waiting on hold' };
   if (a === 'voicemail') return { word: 'Voicemail', css: 'verdict-voicemail', lamp: 'lamp-dark', lampText: 'Lamp dark: taking a message' };
@@ -46,6 +56,7 @@ export function verdictFor(result: SimCallResult): Verdict {
 // What the ghost operator says about the result. Kind to callers, never about victims.
 export function guideLine(result: SimCallResult): string {
   const a = result.decision.action;
+  if (connectedWithGuardWarning(result)) return 'You are plugged in, and I am still listening. I heard a scam sign.';
   if (a === 'block') return 'This one won&rsquo;t be bothering you again.';
   if (a === 'connect') return 'A friend at the door. Plugging them in.';
   if (a === 'voicemail') return 'I took a message, politely. Nobody had to hang up.';
@@ -78,14 +89,16 @@ export function renderVerdict(result: SimCallResult, scenarioId?: string): strin
   const d = result.decision;
   const clone = scenarioId === CLONE_ID && d.action !== 'connect';
   const v = verdictFor(result);
+  const guardWarned = connectedWithGuardWarning(result);
   return (
     '<section class="panel verdict ' + v.css + '" aria-label="Verdict">' +
     '<div class="verdict-head">' + lampLabel(v.lamp, escapeHtml(v.lampText)) + '</div>' +
     '<p class="verdict-word" id="verdict-word">' + escapeHtml(v.word) + '</p>' +
     ghostGuide(clone ? CLONE_GUIDE : guideLine(result)) +
-    '<h2 class="verdict-sub">Engine decision: ' + escapeHtml(ACTION_WORDS[d.action] ?? d.action) + ' (risk ' + escapeHtml(d.risk) + ')</h2>' +
+    '<h2 class="verdict-sub">Engine decision' + (guardWarned ? ' at screening' : '') + ': ' + escapeHtml(ACTION_WORDS[d.action] ?? d.action) + ' (risk ' + escapeHtml(d.risk) + ')</h2>' +
+    (guardWarned ? '<p class="warn">Live guard warning: a scam sign was heard after you connected the call. The warning and its two buttons are on the call timeline.</p>' : '') +
     (clone ? cloneNote(result) : '') +
-    '<p>' + escapeHtml(result.summary) + '</p><h3>Why</h3><ul class="reasons">' +
+    '<p>' + (guardWarned ? 'The call was screened, you connected it, and the live call guard is listening.' : escapeHtml(result.summary)) + '</p><h3>' + (guardWarned ? 'Why it was held at screening' : 'Why') + '</h3><ul class="reasons">' +
     d.reasons.map((r) => '<li>' + escapeHtml(r) + '</li>').join('') + '</ul>' +
     (result.missing.length > 0
       ? '<p class="note">Missing signals: ' + escapeHtml(result.missing.join(', ')) + '. The rules ran on what was left.</p>'

@@ -91,7 +91,7 @@ function q(s: string): string {
   return clean(s).replace(/"/g, "'");
 }
 
-const LINE_LABEL: Readonly<Record<LineType, string>> = { mobile: 'mobile', landline: 'landline', voip: 'VoIP', other: 'other' };
+const LINE_LABEL: Readonly<Record<LineType, string>> = { mobile: 'a mobile line', landline: 'a landline', voip: 'an internet phone line', other: 'another kind of phone line' };
 const ACTION_PHRASE: Readonly<Record<OwnerAction, string>> = {
   connect: 'put the call through',
   voicemail: 'send the caller to voicemail',
@@ -154,7 +154,7 @@ function renderWhere(f: readonly SummaryFact[]): string | undefined {
   }
   if (area === undefined && lt === undefined && carrier === undefined) return undefined;
   const head = area !== undefined ? 'This is a number registered in ' + area : 'This number';
-  const line = lt !== undefined ? (area !== undefined ? ', on a ' + lt + ' line' : ' is on a ' + lt + ' line') : '';
+  const line = lt !== undefined ? (area !== undefined ? ', on ' + lt : ' is ' + lt) : '';
   const car = carrier !== undefined ? (lt !== undefined || area !== undefined ? ' with ' + carrier : ' is with ' + carrier) : '';
   return head + line + car + '.';
 }

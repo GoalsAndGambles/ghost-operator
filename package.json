@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "description": "Ghost Operator: an AI gatekeeper for your real phone number.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/GoalsAndGambles/ghost-operator.git"
+  },
   "engines": {
     "node": ">=20"
   },
@@ -13,7 +17,8 @@
     "test": "vitest run",
     "build": "vite build",
     "gate": "npm run secrets && npm run typecheck && npm run audit && npm run test && npm run build",
-    "eval": "tsx evals/run.ts",
+    "eval": "tsx evals/run.ts && tsx evals/results.ts",
+    "pitch-facts": "node scripts/pitch-facts.mjs",
     "dev": "vite",
     "dev:server": "tsx src/server/index.ts",
     "start": "tsx src/server/index.ts",

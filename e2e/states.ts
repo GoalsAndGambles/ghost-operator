@@ -1,7 +1,8 @@
 // Walks every page and state the judge can reach, calling a check in each. Shared by the
 // contrast and target-size specs so both cover the same screens. Simulated data only.
 import { expect, type Page } from '@playwright/test';
-import { STATES_PORT } from '../playwright.config';
+import { PITCH_STATES_PORT, STATES_PORT } from '../playwright.config';
+import { SCENES } from '../src/web/pitch/scenes';
 
 export const BASE = `http://localhost:${STATES_PORT}`;
 
@@ -40,6 +41,20 @@ export async function forEachState(page: Page, check: (where: string) => Promise
   await page.getByRole('button', { name: 'End the call' }).click();
   await expect(page.locator('#guard-sim .guard-msg')).toContainText('Simulated');
   await at('simulator-live-guard-answered');
+
+  // The pitch page: the poster, then every scene (a jump shows all of a scene's pieces at once). It has its own
+  // server so its 7 simulator requests never count against the one the simulator states above use.
+  const PITCH = `http://localhost:${PITCH_STATES_PORT}`;
+  await page.goto(`${PITCH}/pitch.html`);
+  await expect(page.locator('#poster-play')).toBeVisible();
+  await at('pitch-poster');
+  for (const scene of SCENES) {
+    await page.getByRole('button', { name: `Scene ${scene.number}: ${scene.title}` }).click();
+    await expect(page.locator('#scene-title')).toHaveText(`${scene.number}. ${scene.title}`);
+    await expect(page.locator('.loading')).toHaveCount(0);
+    await expect(page.locator('.scene-fail')).toHaveCount(0);
+    await at(`pitch-scene-${scene.number}`);
+  }
 
   await page.goto(`${BASE}/setup.html`);
   await expect(page.locator('h1').first()).toBeVisible();

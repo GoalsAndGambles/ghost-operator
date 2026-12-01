@@ -11,7 +11,7 @@ npm run build
 npm run dev:server
 ```
 
-Then open http://localhost:3000. Play a scam call from the home page, or try the owner desk with demo data (fictional numbers, nothing is saved, no key needed) at http://localhost:3000/owner.html?demo=1.
+Then open http://localhost:3000. Press "Watch the 2 minute pitch" (or open http://localhost:3000/pitch.html) for a self-playing tour of about 2 minutes 20 seconds: the problem, the idea, real simulator calls and texts, the honest eval numbers, and how Kiro built it. Nothing plays until you press Play; with reduced motion on, scenes change only when you press Next. Every call in it is simulated and is drawn from the real simulator API. Or play a scam call from the home page, or try the owner desk with demo data (fictional numbers, nothing is saved, no key needed) at http://localhost:3000/owner.html?demo=1.
 
 The full `npm run gate` also runs a secret scan and a dependency audit, so it needs [gitleaks](https://github.com/gitleaks/gitleaks) installed and network access (for `npm audit`). You do not need either to try the app.
 
@@ -40,11 +40,14 @@ Needs Node 20 or newer. No keys, accounts or environment variables are needed fo
 ```
 npm install              install dependencies
 npm run gate             secret scan (needs gitleaks), typecheck, dependency audit (needs network), unit and property tests, and build; must exit 0 before a commit
-npm run eval             score the scripted callers and write the numbers (see evals/DECISIONS.md)
+npm run eval             score the scripted callers, print the numbers (see evals/DECISIONS.md) and write evals/results.json for the pitch page
+npm run pitch-facts      rebuild src/web/pitch/facts.json from the repo (the gate fails when it is stale; run npm run eval first if the eval numbers changed)
 npm run build            build the pages into dist/
 npm run dev:server       start the server on http://localhost:3000 (set PORT to change it); needs npm run build first
 npm run e2e              build, start two local servers and run the browser tests (needs Google Chrome installed)
 ```
+
+**Pitch page:** /pitch.html. Eleven scenes, one for each part of the story, each tagged with the judging criterion it speaks to. Scenes 3 to 7 call the simulator API and draw the real engine output with the simulator's own render functions; scenes 9 and 10 read numbers that scripts/pitch-facts.mjs builds from the repo and evals/results.json, so nothing is typed in by hand. No sound, no video, no outside fonts or scripts. Keys: Space plays or pauses, left and right arrows go back and forward. Not tested on a real phone, because it shows no real call.
 
 **Judge simulator:** run `npm run build` then `npm run dev:server`, and open http://localhost:3000/simulator.html. Pick a caller (or type one), or paste a text. Eight scenarios: valid access code, three wrong codes, real-sounding clinic, soft scam, hard scam, cloned family voice (no code), a scam text and a lookalike delivery text. The cloned family voice is typed text standing in for a cloned voice (no audio, no model): the caller has no access code and asks for wire or gift cards, so it does not connect, and a button plays the valid-code caller beside it. Everything is simulated: fictional numbers, fixture lookups, no phone and no paid service. Other pages: `/setup.html` (forwarding wizard, shows codes only when `GHOST_OPERATOR_NUMBER` is set), `/owner.html` (owner desk, opens with `OWNER_KEY`) and `/owner.html?demo=1` (the same desk with fictional demo data: no key, no calls, no lookups, never the real owner data; each browser tab gets a temporary in-memory sandbox on the server, capped at 200 visitors, rate limited, dropped after 30 minutes without use; recording your voice is off in the demo).
 
@@ -111,7 +114,7 @@ Kiro IDE agent hooks in `.kiro/hooks/`, one per hook prompt in `docs/PLAN.md`: `
 .kiro/steering/   product, tech, structure, grounding, switchboard UI
 .kiro/specs/      ghost-operator spec (requirements, design, tasks)
 .kiro/agents/     agent configs (empty for now; drafts in docs/agents-draft/)
-src/              engine, lookup, owner, report, network, decoy (stall bank and line checker), server, web pages
+src/              engine, lookup, owner, report, network, decoy (stall bank and line checker), server, web pages (including the pitch page in src/web/pitch)
 tests/            unit and property tests (Vitest, fast-check)
 e2e/              browser tests (Playwright, run with npm run e2e)
 evals/            scripted callers, accuracy and cost decisions

@@ -5,7 +5,7 @@
 import '../shared/switchboard.css';
 import { masthead, cordSvg, pulledCordSvg } from '../shared/art.js';
 import { renderReviewCard, escapeHtml } from '../owner/render.js';
-import { renderGuardTimeline, wireGuardButtons } from '../owner/render-guard.js';
+import { renderGuardTimeline, wireGuardButtons, SIM_END_MESSAGE, SIM_KNOWN_MESSAGE } from '../owner/render-guard.js';
 import { respondToHit } from '../../owner/guard.js';
 import { buildReviewCard } from '../../owner/card.js';
 import { applyDecision, timeoutAction, HOLD_LIMIT_MS, isOwnerAction, type CallRecord } from '../../owner/calls.js';
@@ -49,7 +49,7 @@ const SLOT_FIELDS: readonly { id: string; label: string }[] = [
 
 function formHtml(): string {
   return (
-    '<section class="panel" id="pick"><h2>Pick a caller</h2><p class="note">Everything here is simulated: fictional numbers, fixture lookups, no phone, no paid service. Tap a card and the operator takes the call.</p>' +
+    '<section class="panel" id="pick"><h2>Pick a caller</h2><p class="note">Everything here is simulated: fictional numbers, fixture lookups, no phone, no paid service. Tap a card and the operator takes the call. New here? <a href="/pitch.html">Watch the 2 minute pitch</a>.</p>' +
     '<div id="scenario-buttons" class="scenario-grid"></div>' +
     '<p><button id="own-toggle" type="button" class="small" aria-expanded="false" aria-controls="own-caller">Make your own caller</button></p></section>' +
     '<div id="own-caller" hidden>' +
@@ -247,8 +247,8 @@ async function playCall(scenarioId?: string): Promise<void> {
         current = { ...current, guard: respondToHit(current.guard, hitId, kind, Date.now()) };
         setCall(current);
         return kind === 'end'
-          ? 'Simulated: in a real call this asks the phone company to end the call. Nothing was placed here.'
-          : 'Simulated: okay, no more warnings on this call.';
+          ? SIM_END_MESSAGE
+          : SIM_KNOWN_MESSAGE;
       });
     }
   };

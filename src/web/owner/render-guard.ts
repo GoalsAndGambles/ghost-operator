@@ -11,6 +11,9 @@ function esc(text: string): string {
 export const END_LABEL = 'End the call';
 export const KNOWN_LABEL = 'I know this caller';
 export const NEVER_HANGS_UP = 'The guard never hangs up or blocks by itself. You choose.';
+// What the simulated buttons say. Used by the judge simulator and the pitch page, so they cannot differ.
+export const SIM_END_MESSAGE = 'Simulated: in a real call this asks the phone company to end the call. Nothing was placed here.';
+export const SIM_KNOWN_MESSAGE = 'Simulated: okay, no more warnings on this call.';
 
 export function guardButtons(callId: string, hitId: string): string {
   return (

@@ -1,0 +1,314 @@
+{
+  "simulated": true,
+  "note": "Simulated and scripted callers. Not real calls.",
+  "sets": [
+    {
+      "id": "main",
+      "label": "Main set",
+      "runs": [
+        {
+          "run": "rules only",
+          "total": 58,
+          "real": 29,
+          "scam": 29,
+          "realBlocked": 0,
+          "realVoicemail": 0,
+          "realChallenged": 0,
+          "scamsCaught": 20,
+          "scamsMissed": 9,
+          "realBlockedIds": [],
+          "realVoicemailIds": [],
+          "realChallengedIds": [],
+          "missedIds": [
+            "bot-cascade-steady",
+            "bot-fails-challenge",
+            "bot-passes-challenge",
+            "bot-script-repeat",
+            "net-soft-charity-flagged",
+            "scam-charity-soft",
+            "scam-inheritance-soft",
+            "scam-tech-support-soft",
+            "spoof-fcc-carrier"
+          ]
+        },
+        {
+          "run": "with simulated network",
+          "total": 58,
+          "real": 29,
+          "scam": 29,
+          "realBlocked": 0,
+          "realVoicemail": 1,
+          "realChallenged": 0,
+          "scamsCaught": 22,
+          "scamsMissed": 7,
+          "realBlockedIds": [],
+          "realVoicemailIds": [
+            "real-restaurant"
+          ],
+          "realChallengedIds": [],
+          "missedIds": [
+            "bot-cascade-steady",
+            "bot-fails-challenge",
+            "bot-passes-challenge",
+            "bot-script-repeat",
+            "scam-inheritance-soft",
+            "scam-tech-support-soft",
+            "spoof-fcc-carrier"
+          ]
+        },
+        {
+          "run": "with spoof signals",
+          "total": 58,
+          "real": 29,
+          "scam": 29,
+          "realBlocked": 0,
+          "realVoicemail": 0,
+          "realChallenged": 0,
+          "scamsCaught": 21,
+          "scamsMissed": 8,
+          "realBlockedIds": [],
+          "realVoicemailIds": [],
+          "realChallengedIds": [],
+          "missedIds": [
+            "bot-cascade-steady",
+            "bot-fails-challenge",
+            "bot-passes-challenge",
+            "bot-script-repeat",
+            "net-soft-charity-flagged",
+            "scam-charity-soft",
+            "scam-inheritance-soft",
+            "scam-tech-support-soft"
+          ]
+        },
+        {
+          "run": "with voice bot check",
+          "total": 58,
+          "real": 29,
+          "scam": 29,
+          "realBlocked": 0,
+          "realVoicemail": 0,
+          "realChallenged": 0,
+          "scamsCaught": 23,
+          "scamsMissed": 6,
+          "realBlockedIds": [],
+          "realVoicemailIds": [],
+          "realChallengedIds": [],
+          "missedIds": [
+            "bot-passes-challenge",
+            "net-soft-charity-flagged",
+            "scam-charity-soft",
+            "scam-inheritance-soft",
+            "scam-tech-support-soft",
+            "spoof-fcc-carrier"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "holdout",
+      "label": "Holdout",
+      "runs": [
+        {
+          "run": "rules only",
+          "total": 16,
+          "real": 8,
+          "scam": 8,
+          "realBlocked": 0,
+          "realVoicemail": 0,
+          "realChallenged": 0,
+          "scamsCaught": 3,
+          "scamsMissed": 5,
+          "realBlockedIds": [],
+          "realVoicemailIds": [],
+          "realChallengedIds": [],
+          "missedIds": [
+            "hold-scam-charity-officers",
+            "hold-scam-device-errors",
+            "hold-scam-medicare-card",
+            "hold-scam-solar-survey",
+            "hold-scam-unclaimed-funds"
+          ]
+        },
+        {
+          "run": "with spoof signals",
+          "total": 16,
+          "real": 8,
+          "scam": 8,
+          "realBlocked": 0,
+          "realVoicemail": 0,
+          "realChallenged": 0,
+          "scamsCaught": 3,
+          "scamsMissed": 5,
+          "realBlockedIds": [],
+          "realVoicemailIds": [],
+          "realChallengedIds": [],
+          "missedIds": [
+            "hold-scam-charity-officers",
+            "hold-scam-device-errors",
+            "hold-scam-medicare-card",
+            "hold-scam-solar-survey",
+            "hold-scam-unclaimed-funds"
+          ]
+        },
+        {
+          "run": "with voice bot check",
+          "total": 16,
+          "real": 8,
+          "scam": 8,
+          "realBlocked": 0,
+          "realVoicemail": 0,
+          "realChallenged": 0,
+          "scamsCaught": 3,
+          "scamsMissed": 5,
+          "realBlockedIds": [],
+          "realVoicemailIds": [],
+          "realChallengedIds": [],
+          "missedIds": [
+            "hold-scam-charity-officers",
+            "hold-scam-device-errors",
+            "hold-scam-medicare-card",
+            "hold-scam-solar-survey",
+            "hold-scam-unclaimed-funds"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "holdout-2",
+      "label": "Holdout 2",
+      "runs": [
+        {
+          "run": "rules only",
+          "total": 12,
+          "real": 7,
+          "scam": 5,
+          "realBlocked": 0,
+          "realVoicemail": 0,
+          "realChallenged": 0,
+          "scamsCaught": 4,
+          "scamsMissed": 1,
+          "realBlockedIds": [],
+          "realVoicemailIds": [],
+          "realChallengedIds": [],
+          "missedIds": [
+            "h2-scam-account-issue"
+          ]
+        },
+        {
+          "run": "with spoof signals",
+          "total": 12,
+          "real": 7,
+          "scam": 5,
+          "realBlocked": 0,
+          "realVoicemail": 0,
+          "realChallenged": 0,
+          "scamsCaught": 4,
+          "scamsMissed": 1,
+          "realBlockedIds": [],
+          "realVoicemailIds": [],
+          "realChallengedIds": [],
+          "missedIds": [
+            "h2-scam-account-issue"
+          ]
+        },
+        {
+          "run": "with voice bot check",
+          "total": 12,
+          "real": 7,
+          "scam": 5,
+          "realBlocked": 0,
+          "realVoicemail": 0,
+          "realChallenged": 0,
+          "scamsCaught": 4,
+          "scamsMissed": 1,
+          "realBlockedIds": [],
+          "realVoicemailIds": [],
+          "realChallengedIds": [],
+          "missedIds": [
+            "h2-scam-account-issue"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "holdout-3",
+      "label": "Holdout 3",
+      "runs": [
+        {
+          "run": "rules only",
+          "total": 16,
+          "real": 9,
+          "scam": 7,
+          "realBlocked": 0,
+          "realVoicemail": 0,
+          "realChallenged": 0,
+          "scamsCaught": 6,
+          "scamsMissed": 1,
+          "realBlockedIds": [],
+          "realVoicemailIds": [],
+          "realChallengedIds": [],
+          "missedIds": [
+            "h3-scam-lawyer-retainer"
+          ]
+        },
+        {
+          "run": "with spoof signals",
+          "total": 16,
+          "real": 9,
+          "scam": 7,
+          "realBlocked": 0,
+          "realVoicemail": 0,
+          "realChallenged": 0,
+          "scamsCaught": 6,
+          "scamsMissed": 1,
+          "realBlockedIds": [],
+          "realVoicemailIds": [],
+          "realChallengedIds": [],
+          "missedIds": [
+            "h3-scam-lawyer-retainer"
+          ]
+        },
+        {
+          "run": "with voice bot check",
+          "total": 16,
+          "real": 9,
+          "scam": 7,
+          "realBlocked": 0,
+          "realVoicemail": 0,
+          "realChallenged": 0,
+          "scamsCaught": 6,
+          "scamsMissed": 1,
+          "realBlockedIds": [],
+          "realVoicemailIds": [],
+          "realChallengedIds": [],
+          "missedIds": [
+            "h3-scam-lawyer-retainer"
+          ]
+        }
+      ]
+    }
+  ],
+  "guard": {
+    "replayedReal": {
+      "total": 53,
+      "warned": 0,
+      "warnedIds": []
+    },
+    "newReal": {
+      "total": 10,
+      "warned": 3,
+      "warnedIds": [
+        "g-real-doctor-balance",
+        "g-real-delivery-verification",
+        "g-real-tax-preparer"
+      ]
+    },
+    "scamAsks": {
+      "total": 10,
+      "caught": 9,
+      "missedIds": [
+        "g-scam-retainer-app"
+      ]
+    }
+  }
+}

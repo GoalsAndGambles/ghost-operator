@@ -18,6 +18,11 @@ export const VOICE_PORT = 3202;
 // A bare server only for the page-and-state walk (e2e/states.ts), which plays several simulator calls per run.
 // Its own process keeps it off the simulator rate limit (30 a minute per client) the other specs share.
 export const STATES_PORT = 3203;
+// The pitch page makes 7 simulator requests per play-through (limit 30 a minute per client). Each pitch spec width and the
+// pitch page states get their own bare server, so that budget is never shared with another spec.
+export const PITCH_WIDE_PORT = 3204;
+export const PITCH_NARROW_PORT = 3205;
+export const PITCH_STATES_PORT = 3206;
 export const E2E_TWILIO_TOKEN = 'e2e-twilio-token-fixture';
 export const E2E_OWNER_KEY = 'e2e-owner-key-fixture';
 export const E2E_GHOST_NUMBER = '+14045550199';
@@ -66,6 +71,27 @@ export default defineConfig({
       command: serverCommand,
       url: `http://localhost:${STATES_PORT}/health`,
       env: { ...BLANK, PORT: String(STATES_PORT) },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: serverCommand,
+      url: `http://localhost:${PITCH_WIDE_PORT}/health`,
+      env: { ...BLANK, PORT: String(PITCH_WIDE_PORT) },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: serverCommand,
+      url: `http://localhost:${PITCH_NARROW_PORT}/health`,
+      env: { ...BLANK, PORT: String(PITCH_NARROW_PORT) },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: serverCommand,
+      url: `http://localhost:${PITCH_STATES_PORT}/health`,
+      env: { ...BLANK, PORT: String(PITCH_STATES_PORT) },
       reuseExistingServer: false,
       timeout: 60_000,
     },

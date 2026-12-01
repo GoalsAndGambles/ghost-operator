@@ -21,6 +21,7 @@ if (root) {
     '<li class="lamp-card"><p class="lamp-title">' + lampLabel('lamp-steady', 'Report') + '</p><p>A report is ready, tap to file.</p></li>' +
     '</ul>' +
     '<p class="play-wrap"><a class="big-play" href="' + PLAY_HREF + '">Play a scam call</a></p>' +
+    '<p class="play-wrap second-action"><a class="big-play second" href="/pitch.html">Watch the 2 minute pitch</a></p>' +
     '<p class="note center">No phone, no login. Everything in the demo is simulated.</p>' +
     '<nav class="small-links" aria-label="More pages">' +
     '<a href="/simulator.html">Pick another caller</a>' +

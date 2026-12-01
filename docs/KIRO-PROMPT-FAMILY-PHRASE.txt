@@ -1,0 +1,37 @@
+Family phrase: a second layer behind the access code, spec first. Read .kiro/steering (all), .kiro/specs/ghost-operator (requirements.md, design.md, tasks.md), src/engine (codes, pressure, rules, index), src/telephony (flow, twiml, the access code gather), src/owner (lists, state, summary, guard, card), src/server (owner-dashboard, demo-desk, sim-scenarios, simulator), src/web (owner, simulator, pitch, shared), evals/ and evals/DECISIONS.md, docs/THREAT-MODEL.md.
+
+Why (the owner asked for "another layer than just the family code, maybe a phrase too"): an access code can leak. A scammer can trick a grandparent or grandchild into reading it out, or see it in a text. A code proves the caller has the code, not who they are. The danger is a caller with a valid code and a cloned voice who asks for money.
+
+STEP 1, spec only. Add one requirement in EARS form (Family phrase) with acceptance criteria, a design.md section and tasks after the last one, tests listed first. First report in your summary what the engine does TODAY with a caller who gives a valid access code and then uses a pressure tactic (money ask, gift cards, secrecy), with a test that pins it. Then build in the same run, one task at a time, ticking a task only when the gate exits 0.
+
+What it must do:
+1. Opt-in. The owner sets one family question and its answer on the owner page (for example "What is the name of our first dog?"). With no phrase set, nothing changes anywhere.
+2. Storage: the answer is normalized (lower case, trimmed, spaces collapsed, punctuation dropped) and stored only as a salted slow hash (scrypt from node:crypto, no new dependency). It is shown once when set and never again; the question is shown. It never appears in a log, alert, summary, review card, trusted contact alert, transcript line or API response. Property tests for each.
+3. When it is asked: ONLY when a caller has given a valid access code AND the same pressure rules used in screening (detectPressure, including the secrecy and urgent money rule) match the caller's words. A family caller who does not ask for money is never asked. A caller without a code is screened as today.
+4. What happens:
+   - Right answer (two tries, compared in constant time): the call goes on exactly as it does today for a valid code. The owner's card and the plain summary still say: this caller asked for money; call them back on the number you already have before sending anything.
+   - Wrong answer twice, or no answer: voicemail, never a block, with a plain reason ("Gave a valid code and asked for money, but did not know the family phrase"). The owner is alerted like any high-risk call. The code is NOT revoked automatically; the card offers "Revoke this code" as one tap.
+   - The spoken answer comes from speech recognition, which makes mistakes: say so in the design, accept small differences only through the normalization above (no fuzzy matching that could let a guess through), and count a recognition failure as "no answer", which goes to voicemail, never a block.
+   - Rate limit: at most 2 tries per call and 5 failed tries per code per day; after that, callers with that code go to voicemail for the rest of the day and the owner is told.
+5. Call-back rule wording: whenever a caller with a valid access code or on the allow list uses a pressure tactic, the plain summary's "What you should do" and the live guard warning say one clear thing: "Hang up and call them on the number you already have." This applies with or without a phrase set.
+6. Simulator: a new scenario "Cloned voice with a leaked code": the caller gives a valid code, asks for money and secrecy, is asked the family question, answers wrong twice, and goes to voicemail with the reason. A button "See the real grandson answer it" plays the right answer and the call connects, with the call-back advice shown. Simulated, text only, no audio. The simulator uses a fixed demo phrase that is clearly fictional.
+7. Owner page and demo desk: the setting (set, change, remove), sandbox only in the demo.
+8. Pitch page: add the leaked-code scenario to scene 5 only if one play-through stays under the simulator rate limit and the total time stays under the cap; otherwise leave the pitch as it is and say so. Run npm run eval then npm run pitch-facts so the facts files are fresh.
+
+Eval, written BEFORE any rule or flow change (evals/holdout-4, simulated, frozen, pinned by a test):
+- at least 6 real family callers with a valid code who mention money honestly or urgently ("can you Venmo me for the pizza tonight", "I need the rent check today, call me back", a grandchild asking for birthday money with no secrecy) and know the phrase, plus at least 2 who know the code, trip the pressure rule honestly, and forget the phrase;
+- at least 6 scam callers with a leaked valid code who ask for money with secrecy or urgency and do not know the phrase, plus 1 who guesses.
+Report: real family callers asked the phrase (how many, and why each), real family callers sent to voicemail (target 0 among those who know the phrase; those who forget it go to voicemail by design, say that number plainly), scams with a leaked code stopped. Record before and after in evals/DECISIONS.md. Existing sets (main, holdout, holdout-2, holdout-3, guard) must keep their numbers; if any existing real caller's decision changes, stop and report.
+
+Rules for the run:
+- Tests first, each seen failing. Property tests: the answer or its hash never leaves the store; the phrase step never blocks; without a phrase set, every decision on every eval set is identical to before; a caller without a valid code is never asked the family question (so it cannot be probed).
+- Security: new owner routes use the owner key, rate limit and 16 KB body cap; the question text is sanitized like other owner text; list what changed for the threat model in your summary (Claude Code updates docs/THREAT-MODEL.md).
+- e2e at 1280 and 375 for the new scenario and the setting in the demo desk; add the new states to e2e/states.ts.
+- README: add the feature, marked "tested in simulation; not yet tested on a real phone".
+- No new dependencies. No em dashes, never "calling from". Edit with file tools, not PowerShell strings.
+- Run npm run gate (exit code, test count), npm run eval (all sets), npm run e2e (count). Add one line to docs/KIRO-LOG.md under ## Sessions dated 2026-12-01. Stop and summarize per task, with what is not done and what was not verified.
+
+Do these three pitch page fixes FIRST (found by Claude Code with axe-core 4.10.2 on every pitch scene at 1280 by 720 and 375 by 812; each with a test that fails first):
+P1. Scene 5, both sizes: axe "landmark-unique" (moderate) on .verdict-voicemail. Two verdict regions on the same page share the same accessible name. Give each a distinct label (for example "Verdict: caller without the code" and "Verdict: caller with the code").
+P2. Scene 9 at 375 px: axe "scrollable-region-focusable" (serious) on .eval-wrap. Make the scrolling table wrapper keyboard reachable (tabindex 0, a label, a visible focus ring), the same way #chat was fixed in the simulator.
+P3. At 375 px, check that the pitch controls (Back, Play, Next) stay reachable while a long scene is scrolled (scene 6 is several screens tall). If they scroll out of view, keep the control bar fixed at the bottom on small screens without covering content, and add an e2e check.

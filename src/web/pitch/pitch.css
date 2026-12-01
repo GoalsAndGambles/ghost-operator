@@ -1,0 +1,226 @@
+/* Pitch page. Same switchboard theme as the rest of the site (switchboard.css), CSS only.
+   Large type for a 1280 by 720 recording. Motion is opacity fades, lamps and one cord drawing.
+   Text never moves while it is being read, and nothing flashes faster than 3 times a second. */
+
+.pitch { max-width: 1280px; margin: 0 auto; padding: 4px 16px 0; min-height: 100vh; display: flex; flex-direction: column; }
+
+.pitch-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-bottom: 6px; border-bottom: 2px solid var(--brass-dark); }
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand .operator { width: 44px; height: 44px; }
+.pitch-head h1 { margin: 0; font-size: 1.6rem; color: var(--brass); letter-spacing: 0.03em; }
+.pitch-head h1 span { color: var(--text); font-size: 1.1rem; font-weight: normal; margin-left: 8px; }
+.sim-chip { margin: 0; padding: 4px 12px; border: 2px dashed var(--brass); border-radius: 999px; background: #1b2a1f; }
+.pitch-error { margin: 8px 0; padding: 12px; border: 3px solid var(--danger); border-radius: 10px; color: var(--text); background: #2a1212; font-size: 1.25rem; }
+.pitch-noscript { padding: 16px; font-size: 1.25rem; }
+
+.stage { flex: 1; padding: 4px 0 2px; font-size: 1.05rem; min-width: 0; }
+.stage:focus { outline: none; }
+
+/* Poster: still, nothing moves until Play. */
+.poster { text-align: center; padding: 28px 8px; }
+.poster .operator { width: 150px; height: 150px; }
+.poster-say { margin: 8px 0 0; font-size: 2.2rem; font-style: italic; color: var(--brass); }
+.poster-sub { margin: 8px auto 20px; max-width: 34em; font-size: 1.3rem; }
+.pitch-big {
+  min-width: min(100%, 360px); min-height: 72px; padding: 16px 32px; font: inherit; font-size: 1.75rem; font-weight: bold;
+  background: var(--green); color: var(--text); border: 3px solid var(--brass); border-radius: 14px; cursor: pointer; box-shadow: 0 0 22px #ffd36a33;
+}
+.pitch-big:hover { border-color: var(--lamp-on); }
+
+/* Scenes */
+.scene-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.scene-head h2 { order: 1; line-height: 1.15; margin: 0 0 2px; color: var(--brass); font-size: 1.7rem; }
+.criteria { order: 2; margin: 0; color: var(--muted); font-size: 1rem; }
+.criteria .tag { margin-left: 4px; color: var(--text); }
+.pitch-sim { padding: 2px 12px; margin: 0 0 8px; font-size: 0.95rem; }
+.scene .panel, .scene article.card { margin-bottom: 8px; padding: 10px 12px; }
+.pitch .scene h3 { margin: 4px 0; }
+.pitch .scene p { margin-top: 4px; margin-bottom: 4px; }
+.pitch .guide { margin: 2px 0 4px; }
+.pitch ul.reasons { margin: 2px 0; }
+.pitch .verdict-head { margin: 0; }
+.scene section.panel h2 { font-size: 1.2rem; }
+
+.cols { display: grid; gap: 12px; align-items: start; }
+.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cols-1-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.col { min-width: 0; }
+.col-title { margin: 0 0 4px; color: var(--brass); font-size: 1.1rem; }
+.caption { margin: 4px 0 0; font-size: 1.25rem; color: var(--green-bright); }
+
+/* The cues: content that fades in at its time. It takes its space from the start, so nothing shifts. */
+.cue { opacity: 0; }
+.cue.on { opacity: 1; }
+.cue:not(.on) { pointer-events: none; }
+.swap { display: grid; }
+.swap > * { grid-area: 1 / 1; min-width: 0; }
+.swap.stacked { display: block; }
+.swap-a.gone { opacity: 0; visibility: hidden; }
+.swap-b:not(.on) { visibility: hidden; }
+
+/* Simulator pieces, trimmed to fit the screen. */
+.pitch .verdict-word { font-size: 2.4rem; }
+.pitch .verdict > p.note:last-child, .pitch .verdict > p:not([class]) { display: none; }
+.pitch section.panel.verdict { padding: 8px 12px; }
+.pitch .verdict-sub { font-size: 1.05rem; margin: 4px 0; }
+.pitch .clone-note p { font-size: 1rem; margin: 4px 0; }
+.pitch .clone-note .banner-sim { padding: 2px 10px; }
+.pitch .guard-said, .pitch .guard-why { font-size: 1.05rem; margin: 0 0 4px; }
+.pitch .timeline li { padding: 4px 10px; margin: 0 0 4px; }
+.pitch .guard-buttons { margin: 4px 0; }
+.pitch .guard-buttons .btn { min-height: 48px; }
+.pitch #guard-sim .banner-sim { margin: 0 0 6px; }
+.eval-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.eval-pair .eval-notes { margin: 0; font-size: 0.98rem; }
+.pitch .guide-line { font-size: 1.05rem; }
+.pitch .chat { max-height: none; overflow: visible; }
+.pitch .chat li { font-size: 1.1rem; }
+.pitch .plain-summary { padding: 10px 14px; margin: 0; }
+.pitch .plain-summary .summary-part { margin: 0 0 8px; }
+.pitch .plain-summary p { font-size: 1.02rem; line-height: 1.4; margin: 0 0 4px; }
+.pitch .plain-summary h3 { font-size: 1.15rem; margin: 0 0 2px; }
+.pitch-card .plain-summary { display: none; }
+.pitch-card dl.facts, .pitch-card .banner-sim { display: none; }
+.pitch-card .buttons { grid-template-columns: 1fr 1fr; }
+.pitch-card .btn { min-height: 48px; font-size: 1rem; }
+.pitch-card .timer { display: none; }
+.pitch-report section.panel > :nth-child(n+8), .pitch-report section.panel > :nth-child(3), .pitch-report section.panel > :nth-child(7) { display: none; }
+.pitch section[aria-label="Decoy mode"] p { font-size: 0.95rem; line-height: 1.35; }
+.pitch section[aria-label="Decoy mode"] h3 { font-size: 1.05rem; }
+.pitch section[aria-label="Decoy mode"] .banner-sim, .pitch-report .banner-sim { padding: 2px 10px; margin-bottom: 4px; }
+.pitch-report .report-text { font-size: 0.95rem; max-height: 175px; overflow: hidden; margin: 4px 0; }
+.text-result .banner-sim, .text-result .guide { display: none; }
+.text-result h3 { font-size: 1.05rem; }
+.text-result ul { margin: 2px 0; }
+.text-result { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.guard-buttons .btn { min-width: 150px; }
+
+/* Scene 1 */
+.num-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 8px; }
+.num-card { padding: 16px; border: 2px solid var(--brass-dark); border-radius: 12px; background: var(--panel); }
+.big-number { margin: 0; font-size: 3rem; line-height: 1.1; font-weight: bold; color: var(--lamp-on); }
+.what { margin: 6px 0; font-size: 1.25rem; }
+.source { margin: 0; color: var(--muted); font-size: 1rem; }
+.closing { margin: 14px 0 0; font-size: 1.4rem; font-style: italic; }
+
+/* Scene 2 */
+.idea-line { margin: 10px 0 14px; font-size: 2.6rem; line-height: 1.15; color: var(--text); }
+.idea-board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.lane { padding: 14px; border: 2px solid var(--brass-dark); border-radius: 12px; background: var(--panel); height: 100%; }
+.lane-title { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 1.4rem; color: var(--brass); font-weight: bold; }
+.lane-title .lamp-text { color: var(--brass); }
+.lane-line { margin: 8px 0 0; font-size: 1.5rem; }
+
+/* Scene 8 */
+.pitch-tabs { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; padding: 0; }
+.pitch-tabs li { padding: 10px 16px; border: 2px solid var(--brass-dark); border-radius: 8px; background: var(--panel); font-size: 1.15rem; }
+.pitch-tabs li:first-child { background: var(--green); border-color: var(--brass); }
+.end-links { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0 0; }
+.scene a.btn-link { min-height: 48px; display: inline-flex; align-items: center; font-size: 1.15rem; }
+
+/* Scene 9 */
+.eval-wrap { overflow-x: auto; }
+.eval-table { width: 100%; border-collapse: collapse; font-size: 1.05rem; background: var(--panel); }
+.eval-table caption { text-align: left; padding: 4px 0 6px; color: var(--muted); }
+.eval-table th, .eval-table td { padding: 5px 10px; border: 1px solid #2b3a2f; text-align: left; vertical-align: top; }
+.eval-table thead th { color: var(--brass); background: var(--panel-2); }
+.eval-table tbody th { color: var(--text); }
+.eval-notes { margin: 10px 0 0; padding: 10px 14px; border: 2px solid var(--brass-dark); border-radius: 10px; background: var(--panel); }
+.eval-notes h3 { margin: 0 0 4px; color: var(--brass); font-size: 1.15rem; }
+.eval-notes ul { margin: 0; padding-left: 20px; }
+.eval-notes li { margin: 2px 0; overflow-wrap: anywhere; }
+
+/* Scene 10 */
+.stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 6px 0 10px; }
+.stat { padding: 10px 12px; border: 2px solid var(--brass-dark); border-radius: 10px; background: var(--panel); }
+.stat-n { margin: 0; font-size: 2rem; line-height: 1.1; font-weight: bold; color: var(--lamp-on); }
+.stat-label { margin: 2px 0 0; font-size: 1rem; overflow-wrap: anywhere; }
+.excerpts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.excerpt-card { padding: 10px 14px; border: 2px solid var(--green); border-radius: 10px; background: var(--panel-2); min-width: 0; }
+.excerpt-card h3 { margin: 0 0 6px; color: var(--brass); font-size: 1.05rem; }
+.excerpt { margin: 0; font-family: Consolas, "Courier New", monospace; font-size: 0.95rem; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.caught { margin: 10px 0 0; padding: 10px 14px; border-left: 6px solid var(--green-bright); background: var(--panel); font-size: 1.1rem; overflow-wrap: anywhere; }
+
+/* Scene 11 */
+.scene-not-done ul { margin: 0 0 8px; padding-left: 22px; }
+.scene-not-done li { margin: 2px 0; }
+.scene-not-done h3 { margin: 0 0 6px; color: var(--brass); font-size: 1.2rem; }
+.end-card { margin-top: 6px; padding: 12px 16px; text-align: center; border: 3px solid var(--brass); border-radius: 14px; background: var(--panel-2); }
+.end-say { margin: 0; font-size: 2.4rem; font-style: italic; color: var(--brass); }
+.end-card .end-links { justify-content: center; }
+
+.scene-fail { padding: 16px; border: 3px solid var(--warn); border-radius: 12px; background: #2a1712; font-size: 1.25rem; }
+.loading { font-size: 1.25rem; color: var(--muted); }
+
+/* Controls */
+.controls { position: sticky; bottom: 0; z-index: 5; padding: 8px 0 10px; background: #0b130e; border-top: 2px solid var(--brass-dark); display: grid; gap: 8px; }
+.control-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pitch-btn {
+  min-width: 48px; min-height: 48px; padding: 8px 18px; font: inherit; font-size: 1.1rem; color: var(--text);
+  background: var(--panel-2); border: 2px solid var(--brass-dark); border-radius: 8px; cursor: pointer;
+}
+.pitch-btn.primary { background: var(--green); border-color: var(--brass); min-width: 96px; font-weight: bold; }
+.pitch-btn:disabled { opacity: 0.55; cursor: not-allowed; border-style: dashed; }
+.progress-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.progress { flex: 1 1 240px; height: 14px; border: 2px solid var(--brass-dark); border-radius: 999px; background: #0b120d; overflow: hidden; }
+.progress span { display: block; height: 100%; width: 0; background: var(--brass); }
+.progress-name { margin: 0; flex: 1 1 280px; font-size: 1.1rem; }
+.scene-list { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; }
+.scene-btn {
+  width: 44px; height: 44px; font: inherit; font-size: 1.05rem; color: var(--text); background: var(--panel-2);
+  border: 2px solid var(--brass-dark); border-radius: 8px; cursor: pointer;
+}
+.scene-btn[aria-current="step"] { background: var(--green); border-color: var(--brass); font-weight: bold; }
+
+@media (min-width: 1001px) {
+  .controls { grid-template-columns: auto minmax(200px, 1fr) auto; align-items: center; gap: 16px; padding: 6px 0 8px; }
+  .progress-wrap { display: grid; gap: 2px; }
+  .progress-name { font-size: 0.95rem; line-height: 1.25; }
+}
+@media (max-width: 1000px) {
+  .eval-pair { grid-template-columns: 1fr; }
+  .cols-3, .cols-2, .cols-1-2, .idea-board, .text-result, .excerpts { grid-template-columns: 1fr; }
+  .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .controls { position: static; }
+  .pitch-head h1 { font-size: 1.35rem; }
+  .pitch-head h1 span { display: block; margin: 0; }
+  .scene-head h2 { font-size: 1.5rem; }
+  .idea-line { font-size: 1.9rem; }
+  .big-number { font-size: 2.4rem; }
+  .end-say { font-size: 1.9rem; }
+  .poster-say { font-size: 1.8rem; }
+  .pitch-card dl.facts { grid-template-columns: 1fr; }
+  .pitch-btn { flex: 1 1 40%; }
+}
+
+/* Motion. Only when the visitor has not asked for less. */
+@media (prefers-reduced-motion: no-preference) {
+  .scene { animation: scene-in 0.5s ease both; }
+  .cue { transition: opacity 0.6s ease; }
+  .progress span { transition: width 0.25s linear; }
+  .cue.on .lamp-steady { animation: warm 0.8s ease-out both; }
+  .pitch .cord path { animation: none; }
+  .pitch .cue.on .cord path { animation: plug 0.9s ease-out both; }
+  .live .cue.on .chat li { animation: line-in 0.5s ease both; }
+  .live .cue.on .chat li:nth-child(2) { animation-delay: 0.6s; }
+  .live .cue.on .chat li:nth-child(3) { animation-delay: 1.2s; }
+  .live .cue.on .chat li:nth-child(4) { animation-delay: 1.8s; }
+  .live .cue.on .chat li:nth-child(5) { animation-delay: 2.4s; }
+  .live .cue.on .chat li:nth-child(6) { animation-delay: 3s; }
+  .live .cue.on .timeline li { animation: line-in 0.5s ease both; }
+  .live .cue.on .timeline li:nth-child(2) { animation-delay: 1.5s; }
+  .live .cue.on .timeline li:nth-child(3) { animation-delay: 3s; }
+  .live .cue.on .timeline li:nth-child(4) { animation-delay: 4.5s; }
+  .live .cue.on .timeline li:nth-child(5) { animation-delay: 6s; }
+}
+@keyframes scene-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes line-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Reduced motion: no animation or transition anywhere, every cue is shown, scenes change only on a press. */
+@media (prefers-reduced-motion: reduce) {
+  .pitch *, .pitch *::before, .pitch *::after { animation: none !important; transition: none !important; }
+  .cue { opacity: 1; }
+}

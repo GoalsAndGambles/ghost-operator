@@ -1,0 +1,48 @@
+Pitch demo page for the judges, spec first. Read .kiro/steering (all, switchboard-ui.md closely), .kiro/specs/ghost-operator (requirements.md, design.md, tasks.md), docs/RULES.md (the five judging criteria), docs/SHOT-LIST.md, README.md, evals/DECISIONS.md, src/web (main.ts, simulator, owner, shared), src/server (simulator.ts, sim-scenarios.ts, demo-desk.ts, index.ts), e2e/states.ts and playwright.config.ts.
+
+Why (the owner's words, tidied): make a demo that plays like a pitch, with animation, that shows how Kiro helped build Ghost Operator and how it runs, how it protects people, and goes over every feature and everything the judges score. Polish the UI. It is the backdrop for the under 3 minute video and the first thing a judge can open on the live site.
+
+STEP 1, spec only. Add to .kiro/specs/ghost-operator: one requirement in EARS form (Pitch demo page) with acceptance criteria, a design.md section, and tasks after the last one with tests listed first. Then build it in the same run, one task at a time, ticking a task only when the gate exits 0.
+
+What to build: a new page /pitch.html, linked from the home page as the main second action ("Watch the 2 minute pitch") and from the simulator.
+
+Scenes, auto-playing in order, about 2 minutes 20 seconds in total and never over 2 minutes 50 seconds. Each scene shows a small label naming the judging criterion it speaks to (Potential Impact, Technological Implementation, Design, Innovation, Presentation):
+1. The problem (Potential Impact). Only numbers that are already in the repo docs with a source (docs/SCAM-TACTICS.md, README). Show the source name under each number. If a number has no source in the repo, leave it out.
+2. The idea in one line: the switchboard operator, brought back. Contacts ring like always; unknown callers meet the operator.
+3. A real caller gets through (Design, Impact): play the doctor office scenario.
+4. A scam call (Impact, Innovation): play the hard scam scenario: the reasons, the decoy, the ready report.
+5. Cloned family voice without the code (Innovation): play the voice-clone scenario, then the caller with the code.
+6. Friendly at first, then asks for gift cards (Innovation, Impact): the live call guard warning with its two buttons, then the plain call summary in its four parts.
+7. Texts: a scam text, link read and never opened.
+8. The owner desk and trusted contact (Design): short tour, with a link to the demo desk.
+9. Honest numbers (Technological Implementation): real callers blocked, scams caught per set, the guard numbers including the misses, exactly as the eval prints them.
+10. Built with Kiro (Technological Implementation): the spec (requirement count, tasks done), steering files, hooks, custom agents, the MCP server, property tests, the bug a property test caught. Show short real excerpts (one EARS requirement, one hook, one steering rule) as text.
+11. What is not done yet, plainly (real phone test, items marked "not yet tested on a real phone"), and what is next. End card with "Number, please?" and links: simulator, demo desk, GitHub.
+
+Truth rules (these matter more than polish):
+- Scenes 3 to 7 must call the real simulator API and render what the real engine returns, through the same render functions the simulator uses. No hard-coded decisions, reasons or transcripts in the pitch page. If the API call fails, the scene says so and offers the simulator link; it never shows canned output.
+- Scenes 9 and 10 must not have hand-typed numbers. Add a small script (scripts/pitch-facts.mjs, no dependencies, pure logic split out and tested first) that reads the repo (requirements.md, tasks.md, .kiro/steering, .kiro/hooks, .kiro/agents, the eval output or a facts file the eval writes, the test count if it can be had cheaply, otherwise leave it out) and writes one JSON file the page loads. Add a test that fails when that JSON is out of date against the repo, so the gate catches stale numbers.
+- Every scene that shows a call says "Simulated" on screen. Nothing may suggest a real phone call, real lookup or real person.
+- Do not name or show data from any outside product or company that the app does not use. The app has no Ring, Amazon, doorbell or camera data: do not mention them. Kiro may be named as the tool that built the app. No third party logos or trademarks, no music or sound.
+- Never "calling from". No em dashes. Plain words, short sentences.
+
+Motion and controls:
+- CSS and small TypeScript only, no new dependencies, no video files, no external fonts or scripts (the Content Security Policy must stay as it is).
+- Controls: Play or Pause, Back, Next, Restart, a scene list to jump, a progress bar with the scene name, and keyboard (Space, left and right arrows). Auto-play starts only after the visitor presses Play (large button on a poster frame), so nothing moves on load.
+- prefers-reduced-motion: no auto-advance and no movement; scenes change only on Next, with a plain fade or none.
+- Animations follow switchboard-ui.md: lamps, cords plugging in, the ghost. Text never moves while it is being read. No flashing faster than 3 times a second.
+- Accessibility: one h1, each scene a labelled region, the current scene announced politely (aria-live polite, not on every tick), all controls at least 44 by 44 px, visible focus, contrast AA, no horizontal scroll at 375 px, works with JavaScript errors shown as a plain message.
+- Large type so it reads well in a screen recording at 1280 by 720.
+
+Polish, small fixes found by Claude Code in the "Friendly at first, then asks for gift cards" scenario (each with a test that fails first):
+a. After the owner connects the call and the guard warns, the top verdict panel still says "Held for you" with "Lamp blinking: waiting on hold". Show the state the call ended in (connected, with a live guard warning).
+b. The decoy line says "No pressure tactic was heard, so the caller might be real" on a call where the guard warned mid-call. Make it true for this case (for example: no pressure tactic was heard during screening).
+c. The summary says "on a landline line". Fix the wording for every line type ("a landline", "a mobile line", "an internet phone line").
+These are wording and display only: do not change engine decisions.
+
+Rules for the run:
+- Do not change engine rules, eval labels, telephony or existing API responses. Existing eval numbers must stay the same.
+- Tests first, each seen failing. e2e at 1280 and 375: the poster, Play, each scene reachable, Next and Back, keyboard, reduced motion (no auto-advance), every simulated scene shows the word Simulated, total auto-play time under 2 minutes 50 seconds (assert on the configured durations), no console errors. Add the pitch page states to e2e/states.ts so contrast and target-size checks cover them. Mind the simulator rate limit (30 a minute per client): the pitch page must stay under it in one play-through, and the e2e specs should use the bare states server or their own.
+- README: add the pitch page to "Try it in 2 minutes".
+- Edit with file tools, not PowerShell strings.
+- Run npm run gate (exit code, test count), npm run eval (numbers unchanged), npm run e2e (count). Add one line to docs/KIRO-LOG.md under ## Sessions dated 2026-12-01. Stop and summarize per task, with what is not done and what was not verified.

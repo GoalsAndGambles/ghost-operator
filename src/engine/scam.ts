@@ -24,7 +24,7 @@ export function assessScam(signals: Signals, decoyOn: boolean, rules: Rules = de
   if (signals.listMatch === 'allow') return { highConfidence: false, why: 'The number is on your allow list.' };
   if (signals.accessCode?.valid === true) return { highConfidence: false, why: 'A valid access code was given.' };
   const pressure = signals.stated?.pressure ?? [];
-  if (pressure.length === 0) return { highConfidence: false, why: 'No pressure tactic was heard, so the caller might be real.' };
+  if (pressure.length === 0) return { highConfidence: false, why: 'No pressure tactic was heard during screening, so the caller might be real.' };
 
   const said = 'a pressure tactic (' + pressure.join(', ') + ')';
   if (signals.listMatch === 'block') {

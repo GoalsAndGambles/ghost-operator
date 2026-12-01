@@ -210,6 +210,10 @@ a.big-play:hover { border-color: var(--lamp-on); }
 .center { text-align: center; }
 .small-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; margin-top: 8px; }
 .small-links a { display: inline-flex; align-items: center; padding: 0 8px; }
+/* The pitch link under the main play button: same size, quieter. */
+.second-action { margin-top: 0; }
+a.big-play.second { background: var(--panel-2); font-size: 1.25rem; min-height: 56px; padding: 12px 24px; box-shadow: none; border-color: var(--brass-dark); }
+a.big-play.second:hover { border-color: var(--brass); }
 
 /* Simulator: scenario cards, all the same height */
 .scenario-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); grid-auto-rows: 1fr; gap: 12px; }

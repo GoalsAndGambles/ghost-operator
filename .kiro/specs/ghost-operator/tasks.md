@@ -192,3 +192,43 @@ Tasks 18 and 19 run first. In every sub-task the tests are written first and see
 - [x] 23. Docs and close out
   - README: the three features under what is built, each "tested in simulation; not yet tested on a real phone"; `docs/KIRO-LOG.md` line under Sessions dated 2026-12-01; list for Claude Code of what changed in the threat model
     - _Requirements: 21 to 25_
+
+Tasks 24 to 28 build the pitch page (Requirement 26). In every sub-task the tests are written first and seen failing. A task is ticked only when `npm run gate` exits 0, and `npm run eval` exits 0 with every existing number unchanged.
+
+- [x] 24. Simulator wording fixes (display only, no engine decision changes)
+  - [x] 24.1 Tests first, seen failing: after an owner connect with a guard warning the verdict word is "Connected" and not "Held for you", and the lamp text says live guard warning; the decoy note says the tactic was not heard "during screening" and mentions the later guard warning; the summary names the line type as "a landline", "a mobile line", "an internet phone line" or "another kind of phone line" and never "a landline line"; property: for every line type and area, the sentence passes the summary grounding check and has no "calling from"
+    - _Requirements: 26.18, 26.19, 26.20, 26.21_
+  - [x] 24.2 `verdictFor` and `guideLine` in `src/web/simulator/render.ts`, the `why` text in `src/engine/scam.ts` (words only), the decoy note in `src/server/simulator.ts`, `renderWhere` in `src/owner/summary.ts`; run `npm run eval` and compare every number with the run before
+    - _Requirements: 26.18 to 26.21_
+
+- [x] 25. Pitch facts and eval results (nothing hand-typed)
+  - [x] 25.1 Tests first, seen failing: `tests/scripts/pitch-facts-logic.test.ts` (counts of requirements, tasks, steering, hooks, agents, MCP tools, `fc.assert`; the EARS excerpt, the steering rule and the hook are substrings of their source files; a problem number is dropped when its source is missing from the doc; "not yet tested on a real phone" items are listed; property: no number appears in the facts that is not derived from the inputs, and building twice gives the same output), `tests/scripts/pitch-facts-fresh.test.ts` (rebuilds from the repo and compares with `src/web/pitch/facts.json`), `tests/eval/results-fresh.test.ts` (recomputes and compares with `evals/results.json`)
+    - _Requirements: 26.7, 26.11, 26.12_
+  - [x] 25.2 `evals/results.ts` (builds the numbers from `evaluate` and `evaluateGuard`, no timing), `npm run eval` writes `evals/results.json`; `evaluate` gets an optional `timed` flag (default on) so the freshness test is fast
+    - _Requirements: 26.11, 26.12_
+  - [x] 25.3 `scripts/pitch-facts-logic.mjs` (pure) and `scripts/pitch-facts.mjs` (reads the repo, writes `src/web/pitch/facts.json`), `npm run pitch-facts`
+    - _Requirements: 26.7, 26.11_
+
+- [x] 26. Pitch scenes and player (pure)
+  - [x] 26.1 Tests first, seen failing: `tests/web/pitch-scenes.test.ts` (11 scenes in order, every criterion is one of the five names, total at most 170000 ms and at least 130000 ms, scenes 3 to 7 name simulator scenario ids that exist in `SIM_SCENARIOS`, scene ids are unique), `tests/web/pitch-player.test.ts` (poster first, start, next, back, jump, restart, tick advances by the scene time, pause stops it, reduced motion never ticks and never starts playing; property: index always in range, elapsed never above the scene time, total time of a full play-through equals the sum of the configured times)
+    - _Requirements: 26.3, 26.4, 26.5, 26.6_
+  - [x] 26.2 `src/web/pitch/scenes.ts`, `src/web/pitch/player.ts`
+    - _Requirements: 26.3 to 26.6_
+
+- [x] 27. Pitch page
+  - [x] 27.1 Tests first, seen failing: `tests/web/pitch-render.test.ts` (scenes 3 to 7 built from real `runSimCall` and `runSimText` results show every verdict word, reason, transcript line and summary part the simulator shows, and the word "Simulated"; a failed fetch renders the plain failure and the simulator link and no result text; every scene has a label and one criterion tag; facts are escaped; scene 9 shows every eval number from `evals/results.json` including non-zero real-caller figures; scene 11 lists every README item marked "not yet tested on a real phone"; no "calling from", no em dash, no outside product names; property: no rendered scene contains an http link other than the three allowed end card links), `tests/web/pitch-source.test.ts` (the pitch source has no `fetch` to anything but `/api/sim/`, no external URL in a script or style, no audio or video element, and the CSP constant is unchanged)
+    - _Requirements: 26.7 to 26.14, 26.16, 26.17_
+  - [x] 27.2 `pitch.html`, `src/web/pitch/render.ts`, `pitch.css`, `main.ts` (poster, controls, keyboard, cues, aria-live, error message), Vite input, link "Watch the 2 minute pitch" on the home page and a link on the simulator page
+    - _Requirements: 26.1 to 26.17_
+
+- [x] 28. Pitch end to end, docs and close out
+  - [x] 28.1 Tests first, seen failing: `e2e/pitch.spec.ts` at 1280 and 375 (the poster, Play, every scene reachable, Next and Back, keyboard, reduced motion shows no auto-advance, every simulated scene shows "Simulated", the configured total under 2 minutes 50 seconds, no console errors, no external request, failed API shows the plain message); the pitch states added to `e2e/states.ts` so the contrast and target-size checks cover them; pitch specs and states use their own local servers (simulator rate limit)
+    - _Requirements: 26.2 to 26.17_
+  - [x] 28.2 README "Try it in 2 minutes" and layout; `docs/KIRO-LOG.md` line under Sessions dated 2026-12-01
+    - _Requirements: 26.1_
+
+- [x] 29. Pitch page: one marked future idea in scene 11
+  - [x] 29.1 Tests first, seen failing: the item is present under what is next with the exact words and "not built" in the same list item; it has no link, image or partnership word; Ring and Amazon appear in no other scene or source file; scene 11 time is at least 12 s and the total stays under the cap
+    - _Requirements: 26.14, 26.22_
+  - [x] 29.2 `IDEA_NOT_BUILT` in `src/web/pitch/render.ts`, scene 11 time 13 s, end card later; e2e check; `npm run pitch-facts`; extend the KIRO-LOG line
+    - _Requirements: 26.22_

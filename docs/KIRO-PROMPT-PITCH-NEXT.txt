@@ -1,0 +1,7 @@
+Small follow-up to the pitch page (Requirement 26). The owner asked for the pitch to speak to Ring and Amazon. The app uses no Ring or Amazon data, so it may only appear as a future idea.
+
+Do:
+1. In scene 11 ("What is not done yet" and what is next), add one item under what is next, clearly marked as an idea that is not built. Wording: "Idea, not built: share scam warnings with neighborhood safety networks, such as Ring's Neighbors, and run the scam network on Amazon's cloud services. Ghost Operator uses no Ring or Amazon data today." Text only: no logo, no link, no claim of partnership.
+2. Add an acceptance criterion to Requirement 26 for it, and a test first (seen failing) that the item is present, carries the words "not built" in the same list item, and that no other scene mentions Ring or Amazon (the gift card pattern text in engine output is exempt only if it comes from the real engine; check the static pitch copy).
+3. Keep the total auto-play time under the cap; extend scene 11 by a few seconds if the text needs it and keep the duration test passing.
+4. Run npm run pitch-facts if needed, npm run gate (exit code, test count) and npm run e2e (count). Extend your 2026-12-01 pitch line in docs/KIRO-LOG.md with one sentence. No em dashes. Edit with file tools, not PowerShell strings. Stop and summarize.
