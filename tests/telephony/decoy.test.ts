@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { decoyCheck, MAX_DECOY_WORDS } from '../../src/decoy/check.js';
 import { loadStallBank } from '../../src/decoy/stall-load.js';
 import { intentForTurn, parseStallBank, pickEndLine, pickStallLine } from '../../src/decoy/stall.js';
@@ -8,13 +8,26 @@ import { buildReviewCard } from '../../src/owner/card.js';
 import { decisionLog } from '../../src/owner/lists.js';
 import { buildReport } from '../../src/report/draft.js';
 import { DECOY_MAX_MS, DECOY_SOFT_STOP_MS, RECORDING_NOTICE } from '../../src/telephony/flow.js';
-import { OWNER, Phone, find, runInterview, spoken, startHarness, verbs, type Harness, type HarnessOptions } from '../helpers/voice-sim.js';
+import { OWNER, Phone, START, find, runInterview, spoken, startHarness, verbs, type Harness, type HarnessOptions } from '../helpers/voice-sim.js';
 
 let h: Harness | undefined;
 const hh = (): Harness => {
   if (h === undefined) throw new Error('no harness');
   return h;
 };
+// Guard: decoy-clock-guard.test.ts reruns this file with the system date moved days past START.
+// Only Date is faked. Every cap and expiry here must follow the harness clock, so results must not change.
+const FAKE_DAYS_LATER = Number(process.env['GHOST_FAKE_DAYS_LATER'] ?? '0');
+beforeAll(() => {
+  if (FAKE_DAYS_LATER > 0) {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(START + FAKE_DAYS_LATER * 86_400_000);
+  }
+});
+afterAll(() => {
+  if (FAKE_DAYS_LATER > 0) vi.useRealTimers();
+});
+
 afterEach(async () => {
   if (h !== undefined) await h.close();
   h = undefined;
@@ -154,7 +167,8 @@ describe('12.2 decoy starts only on a high-confidence scam with decoy mode on (R
     h = undefined;
 
     const caps = createCapTracker({ ...DEFAULT_LIMITS, minutes: 1 });
-    caps.tryConsume('minutes', 1, Date.now());
+    // Use the harness clock start (START), not Date.now(), so the cap lands on the same day as the call.
+    caps.tryConsume('minutes', 1, START);
     const second = await engaged({ caps });
     expect(hh().store.get().calls[second.phone.callId]?.decoy).toBeUndefined();
   });

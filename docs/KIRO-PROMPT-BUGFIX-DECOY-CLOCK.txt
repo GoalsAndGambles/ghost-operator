@@ -1,0 +1,6 @@
+Bugfix, test only. In tests/telephony/decoy.test.ts, the test "with no stall bank, or the daily minutes cap used up, the decoy does not start" uses up the daily minutes cap with Date.now(), while the call runs on the harness's fixed clock (2026-11-30 UTC). Since UTC passed midnight into 2026-12-01 the two land on different days, the cap looks unused and the test fails (913 of 914). It also breaks the Render build, which runs the gate.
+1. Fix the test to use the harness clock (hh().clock.now) for caps.tryConsume. Keep every assertion as strict as it is.
+2. Search all tests for other places that mix Date.now() or new Date() with the harness's fixed clock on day-based caps or expiry, and fix the same way. List each one.
+3. Add a guard so this cannot come back silently: run the decoy test file once with the system time faked to a day after the harness date (vi.useFakeTimers with setSystemTime, or an equivalent), and it must pass.
+4. Then, only if the gate exits 0: in .kiro/specs/ghost-operator/tasks.md mark task 12 done (12.1 and 12.2 are already checked). Do not tick task 0.
+Rules: no app code changes unless a test proves app code itself mixes clocks (then stop and report instead of changing it). No em dashes. Run npm run gate (exit code, test count). Do not add a KIRO-LOG line; Claude Code will. Summarize.

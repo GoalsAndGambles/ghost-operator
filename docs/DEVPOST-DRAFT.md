@@ -9,7 +9,7 @@ Ghost Operator
 The switchboard operator, resurrected: an AI that screens the calls you don't want, on the phone you already have.
 
 ## Category
-Resurrection. Bonus entries: Best Startup Project (GG Software Labs), Best Kiro Crew App (Scam Watch), Blog, Social Blitz. Best Demo is automatic.
+Resurrection. Bonus entries: Best Startup Project (GG Software Labs), Blog, Social Blitz. Not entering Best Kiro Crew App (Scam Watch is not built). Best Demo is automatic.
 
 ## Inspiration
 About 2 billion robocalls hit US phones every month, and people who lost money to a phone scam in early 2026 lost about $3,973 each ([PIRG](https://pirg.org/edfund/resources/ringing-in-our-fears-2026/), [ConsumerAffairs](https://www.consumeraffairs.com/news/robocall-scams-are-costing-consumers-more-in-2026-report-finds-102026.html)). You still can't ignore unknown numbers, because it might be the doctor, the school or a new customer. Switchboard operators used to decide which calls got through, and old landlines let family dial a code to ring through. We brought both back.
@@ -23,7 +23,6 @@ Status as of Nov 29: built and tested in simulation; no real call made yet. Mark
 - **Confuse and report:** a decoy keeps high-confidence scammers busy for up to 10 minutes, and a ready-to-file FTC report is one tap away (you submit it yourself). **[built; decoy not yet tested on a real phone]**
 - **Texts:** links are read as text and never opened. **[built]**
 - **Scam network:** installs share small signals through the Scam Exchange, which has an MCP server. **[built]**
-- **Scam Watch (Kiro Crew):** **[not built: planning docs only]**
 - **Your own voice for the decoy, opt-in:** after a spoken consent, you record short phrases live on the owner page and the decoy plays them; delete everything with one button. **[built: task 13; not yet tested on a real phone]**
 
 ## How we built it (the Kiro write-up)
@@ -57,7 +56,7 @@ Each line answers one of the contest's Kiro questions. Every claim has a commit,
 - Most scam calls now start inside the US on rented, cycled numbers, so a verified caller ID is not proof of safety (`docs/SCAM-TACTICS.md`).
 
 ## What's next
-A real-phone test on the AT&T line and the Scam Watch Crew app.
+A real-phone test on the AT&T line, then Scam Watch: an agent that reads FTC and FCC scam alerts and proposes new rules for the owner to approve.
 
 ## Built with
 Kiro (CLI, specs, bugfix specs, steering, custom agents, hooks, MCP, Figma power), TypeScript, Node.js, Vite, Vitest, fast-check. Twilio Voice and Lookup, FTC Do Not Call API, Playwright, the MCP TypeScript SDK. Render (planned deploy).

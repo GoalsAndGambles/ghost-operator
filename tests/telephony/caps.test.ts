@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createCapTracker, DEFAULT_LIMITS } from '../../src/server/caps.js';
 import { createRateLimiter } from '../../src/server/rate-limit.js';
 import { CALLS_PER_HOUR } from '../../src/telephony/flow.js';
-import { Phone, find, runInterview, spoken, startHarness, verbs, type Harness } from '../helpers/voice-sim.js';
+import { Phone, START, find, runInterview, spoken, startHarness, verbs, type Harness } from '../helpers/voice-sim.js';
 
 let h: Harness | undefined;
 const hh = (): Harness => {
@@ -19,7 +19,7 @@ const NORMAL = { target: 'The owner', reason: 'A dentist appointment on Friday',
 
 function usedUpMinutes() {
   const caps = createCapTracker({ ...DEFAULT_LIMITS, minutes: 1 });
-  caps.tryConsume('minutes', 1, Date.now());
+  caps.tryConsume('minutes', 1, START);
   return caps;
 }
 
