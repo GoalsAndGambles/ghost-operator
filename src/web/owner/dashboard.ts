@@ -7,6 +7,7 @@ import type { ReportDraft, ReportKind } from '../../report/draft.js';
 import { renderCallbacks, renderCodes, renderLists, renderLog, renderPasteResult, renderTexts, type DashboardData } from './render-dashboard.js';
 import type { PasteReview } from '../../owner/texts.js';
 import { mountVoice } from './voice.js';
+import { inDemo, ownerFetch, setDemo } from './demo.js';
 import { renderEvidence, renderHotspots, renderRecent, type EvidenceView, type HotspotsView, type RecentView } from './render-network.js';
 
 const KEY_NAME = 'ghost-owner-key';
@@ -27,15 +28,16 @@ interface Api {
 }
 
 async function call(path: string, key: string, body?: unknown): Promise<{ status: number; json: Api & Partial<DashboardData> & { result?: PasteReview; card?: ReviewCard; draft?: ReportDraft; filed?: Partial<Record<ReportKind, number>> } }> {
-  const res = await fetch(path, {
+  const res = await ownerFetch(path, {
     method: body === undefined ? 'GET' : 'POST',
-    headers: { 'x-owner-key': key, 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  }, key);
   return { status: res.status, json: (await res.json().catch(() => ({ ok: false }))) as never };
 }
 
-export function mountDashboard(host: HTMLElement): void {
+export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = {}): void {
+  setDemo(options.demo === true);
   let tab: Tab = 'log';
   let data: DashboardData | undefined;
   let hotspots: HotspotsView | undefined;
@@ -59,6 +61,15 @@ export function mountDashboard(host: HTMLElement): void {
 
   async function refresh(): Promise<void> {
     const r = await call('/api/owner/state', key());
+    if (inDemo()) {
+      if (r.status !== 200) {
+        host.innerHTML = '<p class="error" role="alert">' + escapeHtml(r.json.error ?? 'The demo could not start. Reload the page.') + '</p>';
+      } else {
+        data = r.json as DashboardData;
+        draw();
+      }
+      return;
+    }
     if (r.status === 503) return showKeyForm(r.json.error);
     if (r.status !== 200) {
       sessionStorage.removeItem(KEY_NAME);
@@ -91,7 +102,7 @@ export function mountDashboard(host: HTMLElement): void {
       return;
     }
     const draft = r.json.draft;
-    mountReportPanel(view, draft, r.json.filed ?? {}, { allowMarkFiled: true }, (kind) => {
+    mountReportPanel(view, draft, r.json.filed ?? {}, { allowMarkFiled: true, demo: inDemo() }, (kind) => {
       void call('/api/owner/report/filed', key(), { id, kind }).then((m) => {
         if (m.status === 200) {
           data = m.json as DashboardData;
@@ -220,6 +231,6 @@ export function mountDashboard(host: HTMLElement): void {
     return renderHotspots(hotspots) + renderRecent(recent);
   }
 
-  if (key() === '') showKeyForm();
-  else void refresh();
+  if (inDemo() || key() !== '') void refresh();
+  else showKeyForm();
 }

@@ -1,0 +1,61 @@
+// Walks every page and state the judge can reach, calling a check in each. Shared by the
+// contrast and target-size specs so both cover the same screens. Simulated data only.
+import { expect, type Page } from '@playwright/test';
+import { VOICE_PORT } from '../playwright.config';
+
+export const BASE = `http://localhost:${VOICE_PORT}`;
+
+export async function forEachState(page: Page, check: (where: string) => Promise<void>): Promise<number> {
+  let n = 0;
+  const at = async (where: string): Promise<void> => { n += 1; await check(where); };
+
+  await page.goto(`${BASE}/`);
+  await expect(page.getByRole('heading', { name: 'Ghost Operator' })).toBeVisible();
+  await at('home');
+
+  await page.goto(`${BASE}/simulator.html`);
+  await expect(page.locator('.scenario-card')).toHaveCount(7);
+  await at('simulator-before');
+  await page.getByRole('button', { name: 'Make your own caller' }).click();
+  await expect(page.locator('#own-caller')).toBeVisible();
+  await at('simulator-own-caller');
+  await page.getByRole('button', { name: 'Hard scam (failed caller ID, gift cards, arrest threat)', exact: true }).click();
+  await expect(page.getByText('Made-up call. Do not file this.')).toBeVisible();
+  await expect(page.locator('#lost-money')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Try the owner desk with demo data' })).toBeVisible();
+  await at('simulator-after-call');
+
+  await page.goto(`${BASE}/setup.html`);
+  await expect(page.locator('h1').first()).toBeVisible();
+  await at('setup');
+
+  await page.goto(`${BASE}/owner.html`);
+  await expect(page.locator('h1').first()).toBeVisible();
+  await at('owner-entry');
+
+  await page.goto(`${BASE}/owner.html?demo=1`);
+  await expect(page.getByRole('heading', { name: 'Decision log' })).toBeVisible();
+  await at('desk-log');
+  await page.getByRole('button', { name: /Report ready, tap to file/ }).first().click();
+  await expect(page.getByText('Made-up call. Do not file this.')).toBeVisible();
+  await page.getByRole('button', { name: 'Open card' }).first().click();
+  await expect(page.getByText('Simulated call.').first()).toBeVisible();
+  await at('desk-log-open');
+  for (const [name, ready] of [
+    ['Texts', 'Texts'], ['Allow and block', 'Allow and block lists'], ['Callbacks', 'Callback list'],
+    ['Access codes', 'Access codes'], ['Scam network', 'Last 7 days'], ['Your voice', 'Step 1. Consent'],
+  ] as const) {
+    await page.getByRole('button', { name, exact: true }).click();
+    await expect(page.getByRole('heading', { name: ready }).first()).toBeVisible();
+    await at(`desk-${name}`);
+  }
+
+  await page.goto(`${BASE}/privacy.html`);
+  await expect(page.locator('h1').first()).toBeVisible();
+  await at('privacy');
+
+  await page.goto(`${BASE}/no-such-page.html`);
+  await expect(page.locator('body')).toBeVisible();
+  await at('404');
+  return n;
+}

@@ -3,6 +3,7 @@
 import { cleanOwnerName } from '../../decoy/consent.js';
 import { encodeWav } from '../../decoy/wav.js';
 import { playRecording, startRecorder, type ActiveRecorder, type Recording } from './voice-recorder.js';
+import { ownerFetch } from './demo.js';
 import { renderVoice, type VoiceUi, type VoiceView } from './render-voice.js';
 
 interface VoiceReply extends Partial<VoiceView> {
@@ -11,11 +12,11 @@ interface VoiceReply extends Partial<VoiceView> {
 }
 
 async function api(path: string, key: string, method: 'GET' | 'POST', body?: Uint8Array): Promise<{ status: number; json: VoiceReply }> {
-  const res = await fetch(path, {
+  const res = await ownerFetch(path, {
     method,
-    headers: { 'x-owner-key': key, ...(body === undefined ? {} : { 'content-type': 'audio/wav' }) },
+    headers: body === undefined ? {} : { 'content-type': 'audio/wav' },
     body: body === undefined ? undefined : (body as unknown as BodyInit),
-  });
+  }, key);
   return { status: res.status, json: (await res.json().catch(() => ({ ok: false }))) as VoiceReply };
 }
 

@@ -3,6 +3,7 @@
 // tested in plain node and reused by the judge simulator.
 
 import type { ReviewCard } from '../../owner/card.js';
+import { plainAction } from '../shared/labels.js';
 
 export function escapeHtml(text: string): string {
   return text
@@ -57,7 +58,7 @@ export function renderReviewCard(card: ReviewCard): string {
 
   parts.push(
     '<section class="suggest" aria-label="Suggested decision"><h3>Suggested decision: ' +
-      escapeHtml(card.suggestion.action.replace('_', ' ')) +
+      escapeHtml(plainAction(card.suggestion.action)) +
       ' (risk ' + escapeHtml(card.suggestion.risk) + ')</h3><ul>' +
       card.suggestion.reasons.map((r) => '<li>' + escapeHtml(r) + '</li>').join('') +
       '</ul></section>',

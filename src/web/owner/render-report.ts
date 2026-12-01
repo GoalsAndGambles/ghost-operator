@@ -11,6 +11,8 @@ export interface RenderReportOptions {
   readonly allowMarkFiled: boolean;
   // The owner ticked I lost money or personal information. Only then is the FBI IC3 page offered.
   readonly lostMoney?: boolean;
+  // The judge demo desk: the draft is a made-up call, but the owner can still try marking it filed.
+  readonly demo?: boolean;
 }
 
 function when(ms: number): string {
@@ -36,7 +38,7 @@ function renderTarget(
       t.kind + '">Copy text and open ' + escapeHtml(host(t.url)) + ' (new tab)</a>' +
       '<button type="button" class="small" data-copy-report="' + t.kind + '">Copy text only</button></p>',
   ];
-  if (opts.allowMarkFiled && !simulated && (t.kind === 'ftc' || t.kind === 'dnc')) {
+  if (opts.allowMarkFiled && (!simulated || opts.demo === true) && (t.kind === 'ftc' || t.kind === 'dnc')) {
     parts.push(
       filedAt !== undefined
         ? '<p class="note">You marked this report as filed on ' + escapeHtml(when(filedAt)) + '. Ghost Operator did not file anything.</p>'
@@ -59,7 +61,7 @@ export function renderReportPanel(
     renderTarget(draft.ftc, filed.ftc, opts, draft.simulated) +
     renderTarget(draft.dnc, filed.dnc, opts, draft.simulated) +
     renderTarget(draft.fcc, undefined, opts, draft.simulated) +
-    '<p><label><input id="lost-money" type="checkbox"' + (opts.lostMoney === true ? ' checked' : '') +
+    '<p><label class="check"><input id="lost-money" type="checkbox"' + (opts.lostMoney === true ? ' checked' : '') +
     '> I lost money or personal information</label></p>' +
     (opts.lostMoney === true ? renderTarget(draft.ic3, undefined, opts, draft.simulated) : '') +
     renderTarget(draft.txag, undefined, opts, draft.simulated) +

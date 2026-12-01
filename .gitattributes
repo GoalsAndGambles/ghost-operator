@@ -1,0 +1,14 @@
+# Keep text files LF in every checkout (Windows git would otherwise use CRLF).
+* text=auto eol=lf
+
+# Binary files: never convert.
+*.png binary
+*.ico binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.wav binary
+*.mp3 binary
+*.woff binary
+*.woff2 binary

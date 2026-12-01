@@ -1,6 +1,7 @@
 // Pure HTML for the owner dashboard tabs. Every dynamic value is escaped.
 
 import { escapeHtml } from './render.js';
+import { plainAction } from '../shared/labels.js';
 import type { LogEntry, PublicCode } from '../../owner/lists.js';
 import type { CallbackEntry } from '../../owner/state.js';
 import type { PasteReview, TextRecord } from '../../owner/texts.js';
@@ -36,7 +37,7 @@ export function renderLog(log: readonly LogEntry[]): string {
           '<li><div><strong>' + escapeHtml(ACTION_LABEL[e.action] ?? e.action) + '</strong> for ' + escapeHtml(e.number) +
           '<br><span class="note">' + escapeHtml(when(e.decidedAt)) + ', ' +
           (e.decidedBy === 'owner' ? 'you decided' : e.decidedBy === 'rules' ? 'decided right away by the rules' : e.decidedBy === 'caller' ? 'chosen by the caller' : 'decided by the 45 second rule') +
-          '. Suggested: ' + escapeHtml(e.recommended.replace('_', ' ')) + ' (risk ' + escapeHtml(e.risk) + ').' +
+          '. Suggested: ' + escapeHtml(plainAction(e.recommended)) + ' (risk ' + escapeHtml(e.risk) + ').' +
           (e.codeName ? ' Access code used: ' + escapeHtml(e.codeName) + '.' : '') +
           '</span><br><span class="note">' + e.reasons.map(escapeHtml).join(' ') + '</span></div>' +
           '<span class="row">' +

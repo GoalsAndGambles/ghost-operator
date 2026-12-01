@@ -16,6 +16,7 @@ import { retentionDaysFromEnv } from "../owner/retention.js";
 import { securityHeaders } from "./security-headers.js";
 import { createSimRoutes } from "./simulator.js";
 import { createSetupRoutes } from "./setup-route.js";
+import { createDemoRoutes, type DemoDeskLimits } from "./demo-desk.js";
 import { createSmsRoutes } from "./sms-route.js";
 import { createLookupsFromEnv, type LookupSet } from "../lookup/index.js";
 import { loadBadDomains } from "../lookup/domain-list.js";
@@ -145,6 +146,8 @@ export interface AppOptions {
   // OWNER_NAME: the owner's first name, so a caller who names the owner counts as grounded in the
   // voice bot check (Requirement 20.1). Optional. With none, the check works as before.
   readonly ownerName?: string;
+  // Judge demo desk limits (sessions, lifetime, sizes, request rate). The defaults suit a public host.
+  readonly demoDesk?: DemoDeskLimits;
   // Extra route handlers (the judge simulator registers here). Return true when handled.
   readonly extraRoutes?: readonly ((req: IncomingMessage, res: ServerResponse, path: string) => Promise<boolean>)[];
 }
@@ -243,7 +246,10 @@ export function createRequestHandler(options: AppOptions = {}) {
     now,
     authToken: options.twilioAuthToken,
     publicBaseUrl: options.publicBaseUrl,
-  });  const extra = [createSimRoutes(createRateLimiter(30, 60_000), now), createSetupRoutes(options.ghostNumber), ...(options.extraRoutes ?? [])];
+  });
+  // The demo desk is given no store, lookups, Twilio client or key: see demo-desk.ts.
+  const demoRoutes = createDemoRoutes({ now, stallBank: options.stallBank, limits: options.demoDesk });
+  const extra = [createSimRoutes(createRateLimiter(30, 60_000), now), createSetupRoutes(options.ghostNumber), demoRoutes, ...(options.extraRoutes ?? [])];
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     try {

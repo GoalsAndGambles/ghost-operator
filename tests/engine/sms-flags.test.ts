@@ -113,7 +113,7 @@ describe('links are never opened (grounding rule 7)', () => {
     for (const f of files) {
       // Type-only imports (for example node:http types) are erased and cannot make requests.
       const src = readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8')
-        .split('\n')
+        .split(/\r?\n/)
         .filter((line) => !line.startsWith('import type'))
         .join('\n');
       expect(src, f).not.toMatch(/\bfetch\s*\(/);

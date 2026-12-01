@@ -17,6 +17,8 @@ export interface VoiceView {
   readonly consent: { readonly name: string; readonly statement: string; readonly recordedAt: number; readonly sessionId: string } | null;
   readonly lines: readonly VoiceLineView[];
   readonly limits: { readonly clipSeconds: number; readonly consentSeconds: number };
+  // The judge demo desk: the steps are shown, but nothing can be recorded or uploaded.
+  readonly demo?: boolean;
 }
 
 export interface VoiceUi {
@@ -40,7 +42,8 @@ const INTENT_LABEL: Readonly<Record<string, string>> = {
   end: 'Saying goodbye',
 };
 
-function controls(slot: string, ui: VoiceUi, limit: number, saved: boolean): string {
+function controls(slot: string, ui: VoiceUi, limit: number, saved: boolean, demo = false): string {
+  if (demo) return '<span class="note">Recording is off in the demo.</span>';
   const attr = (act: string): string => ' data-voice-act="' + act + '" data-slot="' + escapeHtml(slot) + '"';
   if (ui.recording === slot) {
     return '<span role="status">Recording, up to ' + String(limit) + ' seconds.</span> <button type="button" class="small primary"' + attr('stop') + '>Stop</button>';
@@ -70,19 +73,19 @@ function consentStep(view: VoiceView, ui: VoiceUi): string {
     '<p><label for="voice-name">Your name</label> <input id="voice-name" type="text" maxlength="60" autocomplete="name" value="' + escapeHtml(ui.name) + '"></p>' +
     '<p>Read this aloud, in your own voice, when you press Record:</p>' +
     '<blockquote id="consent-text">' + escapeHtml(statement) + '</blockquote>' +
-    '<p>' + controls('consent', ui, view.limits.consentSeconds, view.consent !== null) + '</p>'
+    '<p>' + controls('consent', ui, view.limits.consentSeconds, view.consent !== null, view.demo === true) + '</p>'
   );
 }
 
 function clipsStep(view: VoiceView, ui: VoiceUi): string {
-  if (view.consent === null) {
+  if (view.consent === null && view.demo !== true) {
     return '<h3>Step 2. Your phrases</h3><p class="note">Save your consent first. Clips can be recorded only after that.</p>';
   }
   const rows = view.lines
     .map(
       (l) =>
         '<li data-clip="' + escapeHtml(l.clip) + '"><strong>' + escapeHtml(INTENT_LABEL[l.intent] ?? l.intent) + ':</strong> &ldquo;' + escapeHtml(l.text) + '&rdquo; ' +
-        '<span class="clip-state">' + (l.recorded ? 'Recorded.' : 'Not recorded.') + '</span> ' + controls(l.clip, ui, view.limits.clipSeconds, l.recorded) + '</li>',
+        '<span class="clip-state">' + (l.recorded ? 'Recorded.' : 'Not recorded.') + '</span> ' + controls(l.clip, ui, view.limits.clipSeconds, l.recorded, view.demo === true) + '</li>',
     )
     .join('');
   const count = view.lines.filter((l) => l.recorded).length;
@@ -103,7 +106,9 @@ function deleteStep(view: VoiceView, ui: VoiceUi): string {
 }
 
 export function renderVoice(view: VoiceView, ui: VoiceUi): string {
-  const mode = view.mimicMode
+  const mode = view.demo === true
+    ? '<p class="banner-sim"><strong>Recording is off in the demo.</strong> Nothing is recorded, uploaded or saved. The steps and the phrase list below are what you would see on your own desk.</p>'
+    : view.mimicMode
     ? '<p class="note">Mimic mode is on for this server. On a high-confidence scam call only, the decoy plays your clips for the lines you recorded.</p>'
     : '<p class="note">Mimic mode is off on this server (MIMIC_MODE is not set to on). Nothing you record is played. The decoy uses the plain voice.</p>';
   return (

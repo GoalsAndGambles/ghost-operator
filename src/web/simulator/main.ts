@@ -195,9 +195,10 @@ async function playCall(): Promise<void> {
   const out = $('output');
   out.innerHTML =
     '<div class="result-top"><div id="decision"></div>' +
-    '<section class="panel transcript"><h2>The call</h2><p class="banner-sim"><strong>Simulated call.</strong></p><ul class="chat" id="chat" aria-label="Call transcript"></ul></section></div>' +
+    '<section class="panel transcript"><h2>The call</h2><p class="banner-sim"><strong>Simulated call.</strong></p><ul class="chat" id="chat" tabindex="0" aria-label="Call transcript"></ul></section></div>' +
     '<div id="owner-card-wrap"><section class="panel" id="owner-card"></section></div><div id="decoy"></div><div id="report"></div>' +
-    '<p><button id="again" type="button" class="small">Play another caller</button></p>';
+    '<p><button id="again" type="button" class="small">Play another caller</button></p>' +
+    '<p class="note">See what the owner sees after a call: <a class="btn-link" href="/owner.html?demo=1">Try the owner desk with demo data</a></p>';
   $('decision').innerHTML = renderScreening();
   $('decoy').hidden = true;
   $('report').hidden = true;

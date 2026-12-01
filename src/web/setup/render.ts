@@ -15,7 +15,7 @@ export function renderStep(step: SetupStep): string {
       )
       .join('') +
     (step.id === 'test'
-      ? '<p><label><input id="test-heard" type="checkbox"> I called from another phone and heard Ghost Operator answer (my own check, kept in this browser only)</label></p>'
+      ? '<p><label class="check"><input id="test-heard" type="checkbox"> I called from another phone and heard Ghost Operator answer (my own check, kept in this browser only)</label></p>'
       : '') +
     '</section>'
   );

@@ -1,14 +1,18 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const yaml = readFileSync('render.yaml', 'utf8');
+const rawYaml = readFileSync('render.yaml', 'utf8');
 const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
 
-function keys(): string[] {
+function keysOf(yaml: string): string[] {
   return [...yaml.matchAll(/^\s+- key: (\S+)$/gm)].map((m) => m[1] ?? '');
 }
 
-describe('render.yaml (deploy prep, nothing is deployed)', () => {
+// A fresh clone on Windows checks files out with CRLF (core.autocrlf). The checks run on both.
+const variants: readonly (readonly [string, string])[] = [['LF', rawYaml.replace(/\r\n/g, '\n')], ['CRLF', rawYaml.replace(/\r?\n/g, '\r\n')]];
+
+describe.each(variants)('render.yaml, %s line endings (deploy prep, nothing is deployed)', (_name, yaml) => {
+  const keys = (): string[] => keysOf(yaml);
   it('describes one free web service with the agreed commands and health check', () => {
     expect(yaml.match(/^\s+- type: /gm)).toHaveLength(1);
     expect(yaml).toMatch(/^\s+- type: web$/m);
@@ -36,8 +40,8 @@ describe('render.yaml (deploy prep, nothing is deployed)', () => {
     const names = keys();
     expect(names.length).toBeGreaterThan(10);
     expect(yaml.match(/^\s+sync: false$/gm)).toHaveLength(names.length - 1);
-    expect(yaml.match(/^\s+value:.*$/gm)).toEqual(['        value: "on"']);
-    expect(yaml).toMatch(/- key: TRUST_PROXY\n\s+value: "on"/);
+    expect(yaml.match(/^[ \t]+value:[^\r\n]*$/gm)).toEqual(['        value: "on"']);
+    expect(yaml).toMatch(/- key: TRUST_PROXY\r?\n\s+value: "on"/);
     expect(names).toEqual(expect.arrayContaining(['RETENTION_DAYS', 'TRUST_PROXY']));
     expect(yaml).not.toMatch(/generateValue/);
     expect(new Set(names).size).toBe(names.length);

@@ -1,0 +1,5 @@
+One regression in your uncommitted work. In tests/engine/sms-flags.test.ts line 99 your edit double-encoded a character: the test input 'https://bücher.example/' (b, u with umlaut, cher) became 'https://bÃ¼cher.example/' (mojibake). That changes what the test checks (an international domain name). Claude Code found it by reading the diff bytes; no other tracked or changed file has the pattern.
+1. Restore the original character exactly (compare with git show HEAD:tests/engine/sms-flags.test.ts). Keep your .split(/\r?\n/) change.
+2. Add a small guard test (tests/deploy or tests/scripts) that scans tracked text files in src, tests, e2e, scripts, docs and the root HTML files for common double-encoding sequences (U+00C3 followed by U+0080 to U+00BF, and U+00E2 U+20AC) and fails with the file and line. It must fail on the broken line before you restore it. Build the patterns from code points so the test file does not match itself.
+3. Say how the corruption happened (which tool or write path) so it can be avoided.
+Rules: nothing else changes. No em dashes. Run npm run gate (exit code, test count). Do not add a KIRO-LOG line.

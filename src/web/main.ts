@@ -24,6 +24,7 @@ if (root) {
     '<p class="note center">No phone, no login. Everything in the demo is simulated.</p>' +
     '<nav class="small-links" aria-label="More pages">' +
     '<a href="/simulator.html">Pick another caller</a>' +
+    '<a href="/owner.html?demo=1">Owner desk with demo data</a>' +
     '<a href="/owner.html">Owner desk</a>' +
     '<a href="/setup.html">Setup</a>' +
     '<a href="/privacy.html">Privacy</a>' +

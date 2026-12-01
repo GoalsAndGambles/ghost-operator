@@ -2,6 +2,19 @@
 
 **The switchboard operator, resurrected.** An AI gatekeeper for your real phone number, built with Kiro for Kiroween 2026 (Resurrection category). Three jobs: **protect** you from spam calls, **confuse** scammers by wasting their time, and **report** them.
 
+## Try it in 2 minutes
+Needs Node 20 or newer. No keys, accounts or phone.
+
+```
+npm install
+npm run build
+npm run dev:server
+```
+
+Then open http://localhost:3000. Play a scam call from the home page, or try the owner desk with demo data (fictional numbers, nothing is saved, no key needed) at http://localhost:3000/owner.html?demo=1.
+
+The full `npm run gate` also runs a secret scan and a dependency audit, so it needs [gitleaks](https://github.com/gitleaks/gitleaks) installed and network access (for `npm audit`). You do not need either to try the app.
+
 ## Status
 Built and tested: the decision engine (rules, reasons, grounding check), lookups (each off unless its key is set), access codes and the screening question bank, the owner page (review card, decision log, allow and block lists, access codes, report drafts, scam network hotspots and evidence packs), the setup wizard, text screening (links are read as text and never opened), the judge simulator, safety caps, report drafts, spoofing signals, the voice bot check, the scam network (signals, scoring, hotspots), the Scam Exchange routes and its MCP server. See `docs/STATUS.md` and `docs/KIRO-LOG.md` for the history.
 
@@ -20,14 +33,14 @@ Needs Node 20 or newer. No keys, accounts or environment variables are needed fo
 
 ```
 npm install              install dependencies
-npm run gate             typecheck, unit and property tests, and build (must exit 0 before a commit)
+npm run gate             secret scan (needs gitleaks), typecheck, dependency audit (needs network), unit and property tests, and build; must exit 0 before a commit
 npm run eval             score the scripted callers and write the numbers (see evals/DECISIONS.md)
 npm run build            build the pages into dist/
 npm run dev:server       start the server on http://localhost:3000 (set PORT to change it); needs npm run build first
 npm run e2e              build, start two local servers and run the browser tests (needs Google Chrome installed)
 ```
 
-**Judge simulator:** run `npm run build` then `npm run dev:server`, and open http://localhost:3000/simulator.html. Pick a caller (or type one), or paste a text. Everything is simulated: fictional numbers, fixture lookups, no phone and no paid service. Other pages: `/setup.html` (forwarding wizard, shows codes only when `GHOST_OPERATOR_NUMBER` is set), `/owner.html` (owner desk, opens with `OWNER_KEY`).
+**Judge simulator:** run `npm run build` then `npm run dev:server`, and open http://localhost:3000/simulator.html. Pick a caller (or type one), or paste a text. Everything is simulated: fictional numbers, fixture lookups, no phone and no paid service. Other pages: `/setup.html` (forwarding wizard, shows codes only when `GHOST_OPERATOR_NUMBER` is set), `/owner.html` (owner desk, opens with `OWNER_KEY`) and `/owner.html?demo=1` (the same desk with fictional demo data: no key, no calls, no lookups, never the real owner data; each browser tab gets a temporary in-memory sandbox on the server, capped at 200 visitors, rate limited, dropped after 30 minutes without use; recording your voice is off in the demo).
 
 `npm run e2e` drives the simulator (every scenario, both texts), the setup page and the owner Scam network tab in the installed Google Chrome. It does not download a browser, and it is not part of `npm run gate`, because the Render build has no browser. `npm start` is what Render runs. `render.yaml` describes one free web service; nothing is deployed until the owner approves it. See `.env.example` for every variable name.
 ## The problem
@@ -47,11 +60,11 @@ Every caller hears "This call is screened by an automated assistant and may be r
 
 Prior art: O2's "Daisy" (UK, 2024) wasted scammers' time with an AI granny. Ghost Operator is personal (it guards one person's real number with their rules), can use the owner's own consented voice, and ends every scam call with a report ready to file.
 
-## Companion: Scam Watch (Kiro Crew app, separate repo)
-A Kiro Crew agent that reads FTC complaint data every day. It spots local scam surges, flags scam types aimed at older adults (inferred from the scam subject, since the data has no ages), sends families a weekly brief, and feeds a watch list to Ghost Operator.
+## What's next
+Scam Watch: an agent that reads FTC and FCC scam alerts and proposes rules the owner approves; not built yet.
 
 ## Scam Exchange MCP server
-The Exchange (where installs share signals) has an MCP server so an agent, such as Scam Watch, can read it. It talks to a running Ghost Operator server over HTTP.
+The Exchange (where installs share signals) has an MCP server so an agent can read it. It talks to a running Ghost Operator server over HTTP.
 
 Run it (the Ghost Operator server must be running, `npm run dev:server`, which serves simulated demo data when no data file is set):
 
@@ -73,7 +86,7 @@ On PowerShell: `$env:EXCHANGE_URL="http://localhost:3000"; npm run mcp`. It spea
 }
 ```
 
-Tools: `lookup_number`, `recent_signals` and `hotspots` are read-only and return only the number, category and area code (plus counts). `publish_watchlist` replaces the Scam Watch list and works only when the server has `EXCHANGE_PUBLISH_KEY` set and the MCP process is given the same key in `EXCHANGE_PUBLISH_KEY`. Keep that key out of shared configs. Reports are unverified, and demo data is labeled "simulated".
+Tools: `lookup_number`, `recent_signals` and `hotspots` are read-only and return only the number, category and area code (plus counts). `publish_watchlist` replaces the watch list and works only when the server has `EXCHANGE_PUBLISH_KEY` set and the MCP process is given the same key in `EXCHANGE_PUBLISH_KEY`. Keep that key out of shared configs. Reports are unverified, and demo data is labeled "simulated".
 ## Kiro agents and hooks
 
 Everything lives in `.kiro/` (agents, hooks, steering, specs). Run an agent with `kiro-cli chat --agent <name>`. Check a config with `kiro-cli agent validate --path .kiro/agents/<name>.json`.

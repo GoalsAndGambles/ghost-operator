@@ -7,6 +7,7 @@ import { renderReviewCard, escapeHtml } from './render.js';
 import { mountDashboard } from './dashboard.js';
 import { mountAlertsButton } from './alerts.js';
 import { mountWaiting } from './waiting.js';
+import { DEMO_DETAIL, DEMO_HREF, DEMO_LABEL, DEMO_NOTICE, isDemoUrl } from './demo.js';
 
 const root = document.getElementById('owner-app');
 
@@ -59,8 +60,20 @@ async function loadReview(host: HTMLElement, token: string): Promise<void> {
   }
 }
 
-if (root) {
-  root.innerHTML = masthead('Owner desk') + '<section class="panel" id="waiting" aria-label="Caller waiting"></section><section class="panel" id="review" aria-live="polite"></section>' +
+if (root && isDemoUrl(window.location.search)) {
+  // The judge demo desk: fictional data in a sandbox, no owner key, no call alerts, no live calls.
+  root.innerHTML = masthead('Owner desk (demo)') +
+    '<section class="panel" aria-label="Demo notice"><p class="banner-sim"><strong>' + DEMO_NOTICE + '</strong></p><p>' + DEMO_DETAIL + '</p>' +
+    '<p><a class="btn-link" href="/owner.html">Leave the demo</a></p></section>' +
+    '<section class="panel" id="dashboard"></section>' +
+    '<footer class="small-links"><a href="/privacy.html">Privacy</a></footer>';
+  const dash = document.getElementById('dashboard');
+  if (dash) mountDashboard(dash, { demo: true });
+} else if (root) {
+  root.innerHTML = masthead('Owner desk') +
+    '<section class="panel" id="demo-entry" aria-label="Demo"><h2>Just looking?</h2><p>See the whole owner desk with made-up data. No key needed, and nothing real is touched.</p>' +
+    '<p><a class="btn-link" id="demo-link" href="' + DEMO_HREF + '">' + DEMO_LABEL + '</a></p></section>' +
+    '' + '<section class="panel" id="waiting" aria-label="Caller waiting"></section><section class="panel" id="review" aria-live="polite"></section>' +
     '<section class="panel" id="alerts"></section><section class="panel" id="dashboard"></section>' +
     '<footer class="small-links"><a href="/privacy.html">Privacy</a></footer>';
   const host = document.getElementById('review');
