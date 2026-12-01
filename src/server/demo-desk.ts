@@ -86,6 +86,9 @@ const POST_ROUTES: ReadonlySet<string> = new Set([
   // The trusted contact setting works in the sandbox. The sandbox service has no mail sender, so no email is ever sent.
   '/owner/trusted',
   '/owner/trusted/remove',
+  // The family phrase works in the sandbox. It is kept in memory for this visitor only.
+  '/owner/family-phrase',
+  '/owner/family-phrase/remove',
 ]);
 
 export function createDemoRoutes(options: DemoDeskOptions) {

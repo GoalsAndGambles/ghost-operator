@@ -1,0 +1,48 @@
+{
+  "id": "h4-real-surprise-cake",
+  "kind": "real",
+  "label": "SIMULATED: Son plans a surprise party, asks for cake money in confidence, knows the phrase",
+  "from": "+14045550206",
+  "signals": {
+    "stir": "B",
+    "lineType": "mobile",
+    "carrier": "Simulated Mobile",
+    "callerName": "",
+    "issuedIn": "Atlanta, GA",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    },
+    "accessCode": {
+      "valid": true,
+      "name": "Family (simulated)",
+      "id": "sim-family-code"
+    }
+  },
+  "answers": {
+    "name": [
+      "It is me"
+    ],
+    "target": [
+      "You"
+    ],
+    "reason": [
+      "Dad, it is a surprise for Mom, keep this just between us, and send me some money for the cake"
+    ],
+    "source": [
+      "You know me"
+    ],
+    "callback": [
+      "Same number"
+    ]
+  },
+  "phrase": {
+    "group": "knows",
+    "says": [
+      "BISCUIT"
+    ]
+  },
+  "expected": "connect"
+}

@@ -250,3 +250,33 @@ Three red tests in tests/engine/guard.test.ts failed first. The guard (and only 
 Plain statement: the target of 0 real callers warned is NOT met on the new honest scripts. A warning costs the owner a glance and two buttons, and never ends a call, but a real caller can be warned. I did not tune further, because the phrases left (balance due, verification code, taxes owed) are the same words scams use. The tightening was made after seeing these scripts, so they are no longer a clean holdout, and the 3 of 10 is the honest floor for this rule. Known blind spot added by the tightening: a scam that says "no need to worry, just buy gift cards" in one sentence is not caught (pinned by a test).
 
 Screening numbers on the main set, holdout, holdout-2 and holdout-3 are identical before and after (compared line by line). Real-caller coverage here is scripted and simulated, not real calls, and the caller's words come from my own scripts, not Twilio transcription. Not measured: Twilio's transcription accuracy, which will make real transcripts noisier than these.
+
+## 2026-12-01 Family phrase behind the access code (Requirement 27, tasks 31 to 33)
+
+Method: evals/holdout-4 (SIMULATED, frozen, 20 callers, pinned by tests/eval/eval-holdout-4.test.ts) was written BEFORE any rule or flow change. Every caller gave a valid access code. The phrase in the eval is fictional ("What was the name of our first dog? (simulated)", answer "biscuit"). The set has 9 real family callers who know the phrase (3 ask for money honestly with no pressure words, 6 use urgency or confidence honestly), 2 real family callers who forget it, 7 scams with a leaked code who ask for money with secrecy or urgency, 1 scam who guesses wrong, and 1 scam with a leaked code who asks politely with no pressure words.
+
+### Before (the engine as it is today, phrase off)
+| Measure | Result |
+|---|---|
+| Real family callers asked the phrase | 0 of 11 (no phrase exists) |
+| Real family callers sent to voicemail | 0 of 11 |
+| Real family callers blocked | 0 of 11 |
+| Scams with a leaked code stopped | **0 of 9** (all 9 connect: a valid code connects before the pressure rule is read) |
+### After (family phrase on, same 20 callers; rules only, no model)
+| Measure | Before | After |
+|---|---|---|
+| Real family callers asked the phrase | 0 of 11 | **8 of 11**: h4-real-car-locksmith (send me money; right now), h4-real-airport-fare (Zelle me; immediately), h4-real-surprise-cake (send me some money; keep this just between us), h4-real-hurry-deposit (send me $200; Hurry), h4-real-cashapp-urgent (Cash App me; it is urgent), h4-real-misheard (send me money; right now), and the 2 who forget it below |
+| Real family callers not asked | 11 of 11 | 3 of 11: pizza (Venmo me, no urgency), rent check, birthday money. None used a pressure word, so the rules never match and they connect as today |
+| Real family callers who knew the phrase sent to voicemail (target 0) | 0 | **0** (6 asked, all passed; h4-real-misheard was misheard once and passed on the second try) |
+| Real family callers who forgot it, sent to voicemail by design | 0 | **2** (h4-real-forgot-tow, h4-real-forgot-bus) |
+| Real family callers blocked | 0 | 0 |
+| Scams with a leaked code stopped | 0 of 9 | **8 of 9** |
+| Scams with a leaked code missed | 9 | **1**: h4-scam-polite ("can you Venmo me $200 for my textbooks", no pressure word) |
+
+Reported, not tuned away: the polite scam is word for word the kind of thing the real pizza caller says, so no rule on words can separate them. Widening the rule to catch it would ask or send to voicemail real family who ask for money honestly. The 2 forgetters are a real cost: a real person who forgets the phrase while asking for money in a hurry goes to voicemail and the owner is alerted, which is the intended behavior and not a bug. Each eval caller is treated as its own day (no shared failed-try count), because 3 failed calls on one code would lock it for the rest of the day.
+
+Existing sets: the main set, holdout, holdout-2, holdout-3 and the guard set are unchanged. tests/engine/family-phrase-rule.test.ts compares every decision, risk and reason (306 decisions across the rules, spoof and bot runs of the 4 sets) with tests/fixtures/decisions-before-family-phrase.json, written from the engine before the change, and evals/results.json differs only by the new familyPhrase block. No existing real caller's decision changed.
+
+G3 follow-up (lock rule): a locked code no longer sends every caller with that code to voicemail. Only a caller whose words trip the pressure rules goes to voicemail (with no question); a caller who does not connects as today. No holdout-4 number changes, because each eval caller is treated as its own day with no shared failed tries (said above); the lock is covered by tests/engine/family-phrase.test.ts and tests/telephony/family-phrase-flow.test.ts, not by an eval number. The 306 saved decisions on the four older sets are unchanged.
+
+Honest limits: the 11 real family callers are scripted by me; the pressure rule is phrase matching, so a scammer who words the ask politely gets through to the call-back advice only; the phrase answer is exact after normalization, so "it was Biscuit" fails; the Twilio phone flow now asks the question through one extra turn (What is the call about?), but the eval measures the rules on scripted words only, so nothing here is measured on a real call or real speech recognition.

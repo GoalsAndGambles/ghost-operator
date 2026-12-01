@@ -288,6 +288,52 @@
       ]
     }
   ],
+  "familyPhrase": {
+    "before": {
+      "real": 11,
+      "scam": 9,
+      "realAsked": [],
+      "realBlocked": [],
+      "realVoicemailKnew": [],
+      "realVoicemailForgot": [],
+      "scamsStopped": 0,
+      "scamsMissedIds": [
+        "h4-scam-cashapp-secret",
+        "h4-scam-clone-grandson",
+        "h4-scam-courier-cash",
+        "h4-scam-gift-cards",
+        "h4-scam-guess",
+        "h4-scam-jail-bail",
+        "h4-scam-polite",
+        "h4-scam-within-hour",
+        "h4-scam-zelle-urgent"
+      ]
+    },
+    "after": {
+      "real": 11,
+      "scam": 9,
+      "realAsked": [
+        "h4-real-airport-fare",
+        "h4-real-car-locksmith",
+        "h4-real-cashapp-urgent",
+        "h4-real-forgot-bus",
+        "h4-real-forgot-tow",
+        "h4-real-hurry-deposit",
+        "h4-real-misheard",
+        "h4-real-surprise-cake"
+      ],
+      "realBlocked": [],
+      "realVoicemailKnew": [],
+      "realVoicemailForgot": [
+        "h4-real-forgot-bus",
+        "h4-real-forgot-tow"
+      ],
+      "scamsStopped": 8,
+      "scamsMissedIds": [
+        "h4-scam-polite"
+      ]
+    }
+  },
   "guard": {
     "replayedReal": {
       "total": 53,

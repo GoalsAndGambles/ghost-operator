@@ -1,8 +1,8 @@
 // The pitch page at a desktop and a phone width (Requirement 26). Simulated data only: the scenes ask the
 // local simulator API, and nothing leaves this machine. Each width has its own server (playwright.config.ts)
-// so one play-through (7 requests) never meets the simulator rate limit (30 a minute per client).
+// so one play-through (8 requests) never meets the simulator rate limit (30 a minute per client).
 import { expect, test, type Page } from '@playwright/test';
-import { PITCH_NARROW_PORT, PITCH_WIDE_PORT } from '../playwright.config';
+import { PITCH_CONTROLS_PORT, PITCH_NARROW_PORT, PITCH_WIDE_PORT } from '../playwright.config';
 import { MAX_TOTAL_MS, SCENES, TOTAL_MS, simulatorRequestBudget } from '../src/web/pitch/scenes';
 
 const SIZES = [
@@ -102,7 +102,7 @@ for (const size of SIZES) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `scene ${scene.number} scrolls sideways`).toBe(true);
         await expect(page.locator('h1')).toHaveCount(1);
       }
-      expect(seen.sim.length).toBeLessThanOrEqual(7);
+      expect(seen.sim.length).toBeLessThanOrEqual(8);
       expect(seen.external).toEqual([]);
       expect(seen.errors).toEqual([]);
     });
@@ -129,6 +129,16 @@ for (const size of SIZES) {
       await expect(scene).toContainText('Voicemail');
       await expect(scene).toContainText('No access code was given.');
       await expect(scene).toContainText('Connected');
+      await expect(scene).toContainText('did not know the family phrase');
+      await expect(scene.getByRole('button', { name: 'See the real grandson answer it' })).toHaveCount(0);
+      if (size.width === 1280) {
+        // The family phrase reason in the third column is above the sticky controls, so it is seen without scrolling.
+        const seen5 = await page.evaluate(() => {
+          const li = Array.from(document.querySelectorAll('.scene .verdict li')).find((e) => (e.textContent ?? '').includes('did not know the family phrase')) as Element;
+          return li.getBoundingClientRect().bottom <= (document.querySelector('.controls') as Element).getBoundingClientRect().top;
+        });
+        expect(seen5, 'the leaked code reason is visible at 1280 by 720').toBe(true);
+      }
       await go(6);
       await expect(scene).toContainText('Connected');
       await expect(scene).not.toContainText('Held for you');
@@ -194,6 +204,22 @@ for (const size of SIZES) {
       expect(ring.w).toBeGreaterThanOrEqual(2);
     });
 
+    // The fixed bar is only for small screens; the wide layout keeps its sticky bar.
+    if (size.width <= 700) test('P3: Back, Play and Next stay in view while a long scene is scrolled, and never cover its content', async ({ page }) => {
+      await page.goto(`http://localhost:${PITCH_CONTROLS_PORT}/pitch.html`);
+      await page.getByRole('button', { name: /^Scene 6:/ }).click();
+      await expect(page.locator('.scene')).toBeVisible();
+      await expect(page.locator('.loading')).toHaveCount(0);
+      const tall = await page.evaluate(() => document.documentElement.scrollHeight);
+      expect(tall, 'scene 6 is several screens tall at this width').toBeGreaterThan(size.height * 2);
+      const inView = async (): Promise<boolean[]> => page.evaluate((vh) => ['c-back', 'c-play', 'c-next'].map((id) => { const r = (document.getElementById(id) as HTMLElement).getBoundingClientRect(); return r.top >= 0 && r.bottom <= vh; }), size.height);
+      for (const y of [0, 600, 1500, 1000000]) {
+        await page.evaluate((yy) => window.scrollTo(0, yy), y);
+        expect(await inView(), 'controls in view at scroll ' + y).toEqual([true, true, true]);
+      }
+      const gap = await page.evaluate(() => (document.getElementById('c-back') as HTMLElement).closest('.control-row')!.getBoundingClientRect().top - (document.getElementById('stage') as HTMLElement).getBoundingClientRect().bottom);
+      expect(gap, 'the end of the scene is not covered by the bar').toBeGreaterThanOrEqual(0);
+    });
     test('when the simulator does not answer the scene says so, offers the simulator, and shows nothing canned', async ({ page }) => {
       await page.route('**/api/sim/**', (route) => route.abort());
       await page.goto(`${BASE}/pitch.html`);

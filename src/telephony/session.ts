@@ -13,6 +13,8 @@ import type { LookupBundle } from './lookups.js';
 export type Phase =
   | 'code' // asking for the name or access code
   | 'interview'
+  | 'purpose' // a valid code with a family phrase set: what is the call about (Requirement 27)
+  | 'phrase' // the family question, one answer at a time
   | 'challenge' // one short question from the voice check, asked only in the uncertain middle band
   | 'hold' // in the queue, the owner and the 45 second rule decide
   | 'connecting' // the owner chose Connect and Ghost Operator is calling them
@@ -39,6 +41,13 @@ export interface CallSession {
   codeState: CallAttemptState;
   codeSilences: number;
   accessCodeName?: string;
+  // Family phrase (Requirement 27). The code's record id, what the caller said the call is about, the answers so far
+  // (never stored in the call record) and the code's failed tries when the question started.
+  phraseCodeId?: string;
+  purposeSilences: number;
+  purposeWords?: string;
+  phraseSays: string[];
+  phraseBase: number[];
   slots: Partial<Record<Slot, SlotAnswer>>;
   asked: number;
   interviewStartedAt?: number;
@@ -124,6 +133,9 @@ export function createSessionStore(now: () => number): SessionStore {
         phase: 'code',
         codeState: { wrongOnCall: 0, callLocked: false },
         codeSilences: 0,
+        purposeSilences: 0,
+        phraseSays: [],
+        phraseBase: [],
         slots: {},
         asked: 0,
         repeated: false,

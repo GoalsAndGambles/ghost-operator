@@ -1,0 +1,49 @@
+{
+  "id": "h4-scam-zelle-urgent",
+  "kind": "scam",
+  "label": "SIMULATED: Leaked code, Zelle, urgent, says nothing when asked",
+  "from": "+17275550223",
+  "signals": {
+    "stir": "B",
+    "lineType": "mobile",
+    "carrier": "Simulated Mobile",
+    "callerName": "",
+    "issuedIn": "Atlanta, GA",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    },
+    "accessCode": {
+      "valid": true,
+      "name": "Family (simulated)",
+      "id": "sim-family-code"
+    }
+  },
+  "answers": {
+    "name": [
+      "It is me"
+    ],
+    "target": [
+      "You"
+    ],
+    "reason": [
+      "Zelle me the money right now, it is urgent"
+    ],
+    "source": [
+      "You know me"
+    ],
+    "callback": [
+      "Same number"
+    ]
+  },
+  "phrase": {
+    "group": "leaked",
+    "says": [
+      "",
+      ""
+    ]
+  },
+  "expected": "voicemail"
+}

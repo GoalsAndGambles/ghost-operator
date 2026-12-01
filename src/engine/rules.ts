@@ -1,5 +1,6 @@
 import { SPOOF_HIGH_AT, SPOOF_VOICEMAIL_AT, formatSpoofReason } from './spoof.js';
 import { detectScamTopic, detectSoftAsk } from './pressure.js';
+import { FAMILY_PHRASE_LOCKED_REASON, FAMILY_PHRASE_REASON } from './family-phrase.js';
 import type { Decision, NetworkFlag, Risk, Rules, Signals } from './types.js';
 
 export const defaultRules: Rules = { ftcBlockThreshold: 3 };
@@ -49,10 +50,26 @@ export function decide(signals: Signals, rules: Rules = defaultRules): Decision 
   }
 
   // 5.9: a valid access code connects, and only the block list can stop it.
+  // Requirement 27: when the family phrase was asked (the caller used a pressure tactic) and was not
+  // answered, or the code used up its failed tries today, the call goes to voicemail instead. Never a block.
   if (signals.accessCode?.valid) {
+    const phrase = signals.familyPhrase?.outcome;
+    if (phrase === 'failed' || phrase === 'no_answer') {
+      reasons.push(FAMILY_PHRASE_REASON);
+      return { action: 'voicemail', risk: 'high', reasons };
+    }
+    if (phrase === 'locked') {
+      reasons.push(FAMILY_PHRASE_LOCKED_REASON);
+      return { action: 'voicemail', risk: 'high', reasons };
+    }
     reasons.push(
       'An access code (' + signals.accessCode.name + ') was given, so it connects right away.',
     );
+    if (phrase === 'passed') {
+      reasons.push(
+        'The caller asked for money or used a pressure tactic, and knew the family phrase. Hang up and call them on the number you already have.',
+      );
+    }
     return { action: 'connect', risk, reasons };
   }
 

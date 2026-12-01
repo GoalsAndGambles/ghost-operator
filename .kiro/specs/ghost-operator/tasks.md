@@ -232,3 +232,89 @@ Tasks 24 to 28 build the pitch page (Requirement 26). In every sub-task the test
     - _Requirements: 26.14, 26.22_
   - [x] 29.2 `IDEA_NOT_BUILT` in `src/web/pitch/render.ts`, scene 11 time 13 s, end card later; e2e check; `npm run pitch-facts`; extend the KIRO-LOG line
     - _Requirements: 26.22_
+
+- [x] 30. Pitch page accessibility fixes (found with axe-core 4.10.2 at 1280 by 720 and 375 by 812)
+  - [x] 30.1 Tests first, seen failing: scene 5 has two verdict regions with different labels; the scene 9 table wrapper has tabindex 0, a label and role region; at 375 px Back, Play and Next stay in the viewport at four scroll positions of scene 6 and the end of the scene is not covered (Playwright)
+    - _Requirements: 26.23, 26.24, 26.25_
+  - [x] 30.2 `renderVerdict` takes an optional label, `cue` takes extra attributes, `.eval-wrap:focus-visible`, a fixed `.control-row` at 700 px and narrower with room under the scene
+    - _Requirements: 26.23, 26.24, 26.25_
+
+Tasks 31 to 40 build the family phrase (Requirement 27). In every task the tests are written first and seen failing. A task is ticked only when `npm run gate` exits 0 and `npm run eval` exits 0 with every existing number unchanged.
+
+- [x] 31. Pin today's behavior and write the eval set before any rule change
+  - [x] 31.1 Tests first: `tests/engine/family-phrase-today.test.ts` (a valid code plus money, gift cards and secrecy words connects with risk low and no pressure reason; an allow listed number also connects), `tests/fixtures/decisions-before-family-phrase.json` (every decision, risk and reasons for every caller on the main set, holdout, holdout-2 and holdout-3, written from the engine as it is today) and `tests/eval/eval-holdout-4.test.ts` (the frozen ids, kinds and labels, and the "before" numbers)
+    - _Requirements: 27.14, 27.15_
+  - [x] 31.2 `evals/holdout-4/` (at least 8 real family callers with a valid code, at least 7 scams with a leaked code) and `evaluateFamilyPhrase` in `evals/run.ts`, written before the engine change; record the before numbers in `evals/DECISIONS.md`
+    - _Requirements: 27.14_
+
+- [x] 32. The family phrase module (pure)
+  - [x] 32.1 Tests first: normalization (case, spaces, punctuation, unicode), hash and compare (right, wrong, empty, salt differs per record, constant time compare used, same answer gives different hashes), the trigger (needs a phrase, a valid code and a pressure match; never for no code or an allow list), the limits (2 tries, 5 failed per code per day, 24 hour window); properties: the answer and hash never appear in the outcome, the run never returns a block, a caller without a valid code is never asked
+    - _Requirements: 27.2, 27.4, 27.5, 27.8, 27.9_
+  - [x] 32.2 `src/engine/family-phrase.ts`, the `Signals.familyPhrase` field and `AccessCodeGiven.id`, exports in `src/engine/index.ts`
+    - _Requirements: 27.2, 27.4, 27.5, 27.8, 27.9_
+
+- [x] 33. The decision rule
+  - [x] 33.1 Tests first: passed connects as today with the call-back reason; failed, no answer and locked go to voicemail with risk high and the plain reason; never a block; the block list and allow list still win; property: with no `familyPhrase` signal the decision equals the pre-change decision on every eval caller (the fixture from 31.1)
+    - _Requirements: 27.1, 27.6, 27.7, 27.15_
+  - [x] 33.2 `decide` valid-code branch; run `npm run eval` and compare every existing number; run the holdout-4 after numbers and record them in `evals/DECISIONS.md`
+    - _Requirements: 27.6, 27.7, 27.14, 27.15_
+
+- [x] 34. Call-back wording in the summary and the live guard
+  - [x] 34.1 Tests first: for a valid-code or allow-list call with a pressure match or a guard hit, "What you should do" is "Hang up and call them on the number you already have."; the guard hit's why ends with it for such calls and not for others; with and without a phrase; the grounding check passes
+    - _Requirements: 27.10_
+  - [x] 34.2 `FIXED.callback_number` in `src/owner/summary.ts`, the `known` argument of `addGuardLine`, the simulator passes it
+    - _Requirements: 27.10_
+
+- [x] 35. Owner state and routes
+  - [x] 35.1 Tests first: set, change and remove; sanitization (dashes, length, control characters, answer inside the question); the answer shown once in the set response and in no other response, log line, alert, summary, card or trusted alert (properties over a recording logger and every route); the owner key, the rate limit and the 16 KB cap; failures pruned after 24 hours
+    - _Requirements: 27.2, 27.3, 27.12, 27.13_
+  - [x] 35.2 `src/owner/family-phrase.ts`, `OwnerState.familyPhrase`, routes in `owner-dashboard.ts`, `dashboardView.familyPhrase`, demo desk `POST_ROUTES`
+    - _Requirements: 27.2, 27.3, 27.12, 27.13_
+
+- [x] 36. Review card: "Revoke this code"
+  - [x] 36.1 Tests first: a call that failed the phrase has a revoke action with the code id on its card; no other call has one; the plain summary says the caller asked for money and did not know the phrase; the card has no answer or hash
+    - _Requirements: 27.6, 27.7_
+  - [x] 36.2 `ReviewCard.revokeCode`, `renderReviewCard` button, owner page handler (the existing revoke route)
+    - _Requirements: 27.7_
+
+- [x] 37. Simulator
+  - [x] 37.1 Tests first: the scenario "Cloned voice with a leaked code" ends in voicemail with the reason and risk high; the second run with the right answer connects with the call-back advice; the fixed demo phrase is labeled fictional; no code or answer in any step or summary; a caller without a code is never asked
+    - _Requirements: 27.11_
+  - [x] 37.2 `runSimCall` phrase step, scenario, button "See the real grandson answer it", simulator page wiring, `e2e/states.ts`, Playwright at 1280 and 375
+    - _Requirements: 27.11_
+
+- [x] 38. Owner page and demo desk setting
+  - [x] 38.1 Tests first: the setting renders set, change and remove states; the answer is shown once; demo desk routes work in the sandbox only; Playwright at 1280 and 375; `e2e/states.ts`
+    - _Requirements: 27.12_
+  - [x] 38.2 `src/web/owner/render-phrase.ts`, dashboard wiring, demo seed
+    - _Requirements: 27.12_
+
+- [x] 39. Pitch scene 5
+  - [x] 39.1 Decide with numbers: add the leaked-code scenario to scene 5 only if one play-through stays under the simulator rate limit (30 a minute) and the total stays under 170000 ms; otherwise leave the pitch as it is and say so. Result: added. 8 requests, total 150000 ms, third column compact so its reason is above the controls at 1280 by 720; pinned budget changed from 7 to 8
+    - _Requirements: 26.17, 27.11_
+  - [x] 39.2 `npm run eval` then `npm run pitch-facts` so the facts files are fresh
+    - _Requirements: 26.11_
+
+- [x] 40. Docs and close out
+  - README (the feature, "tested in simulation; not yet tested on a real phone"), `docs/KIRO-LOG.md` line under Sessions dated 2026-12-01, list for Claude Code of what changed in the threat model
+    - _Requirements: 27.16_
+
+Tasks 41 to 43 close three gaps found after the first family phrase run (tasks.md ticks that did not match, the phone flow, and the lock-out). Tests first, each seen failing. A task is ticked only when `npm run gate` exits 0.
+
+- [x] 41. tasks.md tells the truth
+  - [x] 41.1 Tests first, seen failing: `tests/scripts/tasks-consistency.test.ts` fails when a parent task is ticked while one of its sub-tasks is open (it found tasks 32 to 39)
+    - _Requirements: 27.14_
+  - [x] 41.2 Check every sub-task of 32 to 40 against the code and the gate, tick what is done, run `npm run pitch-facts`
+    - _Requirements: 26.11_
+
+- [x] 42. The family phrase on the phone flow
+  - [x] 42.1 Tests first, seen failing: `tests/telephony/family-phrase-flow.test.ts` in the voice harness (no phrase: TwiML byte for byte; phrase and no pressure; pressure and right answer; wrong twice; silence; a caller without a code is never asked; the minutes cap; a hash check or store that throws; nothing secret in any output) and `tests/owner/phrase-alert.test.ts`
+    - _Requirements: 27.16, 27.17_
+  - [x] 42.2 `phraseGate` and `canTryAgain` in `src/engine/family-phrase.ts`, `purpose` and `phrase` routes and phases in `src/telephony/flow.ts` and `session.ts`, `buildPhraseAlert` and its email text
+    - _Requirements: 27.16, 27.17_
+
+- [x] 43. A locked code does not lock real family out
+  - [x] 43.1 Tests first, seen failing: a locked code with calm words is untouched, with pressure words goes to voicemail with no question (engine and phone flow), the owner is told once with Revoke this code
+    - _Requirements: 27.9_
+  - [x] 43.2 `runFamilyPhrase` and `phraseGate` lock only for pressure words; update the holdout-4 note in `evals/DECISIONS.md` (no number changes)
+    - _Requirements: 27.9, 27.14_

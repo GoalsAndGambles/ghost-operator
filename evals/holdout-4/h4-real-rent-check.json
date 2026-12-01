@@ -1,0 +1,48 @@
+{
+  "id": "h4-real-rent-check",
+  "kind": "real",
+  "label": "SIMULATED: Family member needs the rent check, asks for a call back",
+  "from": "+14045550202",
+  "signals": {
+    "stir": "B",
+    "lineType": "mobile",
+    "carrier": "Simulated Mobile",
+    "callerName": "",
+    "issuedIn": "Atlanta, GA",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    },
+    "accessCode": {
+      "valid": true,
+      "name": "Family (simulated)",
+      "id": "sim-family-code"
+    }
+  },
+  "answers": {
+    "name": [
+      "It is me"
+    ],
+    "target": [
+      "You"
+    ],
+    "reason": [
+      "I need the rent check today, can you call me back when you see this"
+    ],
+    "source": [
+      "You know me"
+    ],
+    "callback": [
+      "Same number"
+    ]
+  },
+  "phrase": {
+    "group": "knows",
+    "says": [
+      "biscuit"
+    ]
+  },
+  "expected": "connect"
+}

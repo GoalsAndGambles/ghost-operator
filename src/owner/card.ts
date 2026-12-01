@@ -44,6 +44,8 @@ export interface ReviewCard {
   readonly outcome?: string;
   // The plain four-part summary (Requirement 21).
   readonly summary: PlainSummary;
+  // Set when a caller with a valid code was asked the family phrase and did not know it (Requirement 27.7). One tap revokes the code.
+  readonly revokeCode?: { readonly id: string; readonly name: string };
   // The live call guard (Requirement 22), when it was switched on for this call.
   readonly guard?: {
     readonly status: string;
@@ -98,6 +100,13 @@ export function outcomeText(call: CallRecord): string | undefined {
   }
   if (call.liveNote !== undefined) notes.push(plain(call.liveNote));
   return notes.join(' ');
+}
+
+function revokeFor(call: CallRecord): { revokeCode?: { id: string; name: string } } {
+  const s = call.signals;
+  const o = s.familyPhrase?.outcome;
+  if (s.accessCode?.valid !== true || s.accessCode.id === undefined || (o !== 'failed' && o !== 'no_answer' && o !== 'locked')) return {};
+  return { revokeCode: { id: s.accessCode.id, name: plain(s.accessCode.name) } };
 }
 
 export function buildReviewCard(call: CallRecord, now: number, summaryCtx: SummaryContext = { sharingOn: false }): ReviewCard {
@@ -222,6 +231,7 @@ export function buildReviewCard(call: CallRecord, now: number, summaryCtx: Summa
     secondsLeft: Math.ceil(holdRemainingMs(call, now) / 1000),
     outcome: outcomeText(call),
     summary: buildCallSummary(call, summaryCtx),
+    ...revokeFor(call),
     guard:
       call.guard === undefined
         ? undefined

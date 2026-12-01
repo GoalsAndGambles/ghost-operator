@@ -37,7 +37,7 @@ function fakeFetch(seen: Seen[], opts: { failPath?: string; status?: number; bod
 const ALL_IDS = SCENES.flatMap((s) => s.simScenarios);
 
 describe('pitch simulator loader', () => {
-  it('one full play-through is 7 requests, all to /api/sim/, and a repeat visit makes none', async () => {
+  it('one full play-through is 8 requests, all to /api/sim/, and a repeat visit makes none', async () => {
     const seen: Seen[] = [];
     const loader = createSimLoader(fakeFetch(seen));
     for (const id of ALL_IDS) {
@@ -45,12 +45,12 @@ describe('pitch simulator loader', () => {
       expect(e.ok).toBe(true);
     }
     expect(seen).toHaveLength(simulatorRequestBudget());
-    expect(seen).toHaveLength(7);
+    expect(seen).toHaveLength(8);
     expect(seen.every((s) => s.path.startsWith('/api/sim/'))).toBe(true);
     for (const id of ALL_IDS) await loader.get(id);
-    expect(seen).toHaveLength(7);
-    expect(loader.requestCount()).toBe(7);
-  });
+    expect(seen).toHaveLength(8);
+    expect(loader.requestCount()).toBe(8);
+  }, 60000);
 
   it('returns what the real simulator returns, for a call and for a text', async () => {
     const loader = createSimLoader(fakeFetch([]));

@@ -22,6 +22,9 @@ Written by Claude Code from the code and a standards review (`docs/SECURITY-REVI
 | `/api/owner/settings`, `/api/owner/guard/respond`, `/api/owner/trusted*` | Anyone | Owner key; rate limit; 16 KB body cap |
 | `/api/review/guard` | Holder of the link | The same signed review link as other owner alerts |
 | `/trusted/confirm`, `/trusted/stop` | Holder of the emailed link | HMAC signed, expire in 7 and 30 days, 30 requests a minute; a GET changes nothing, only the button press does |
+| `/voice/purpose`, `/voice/phrase` (family phrase, only when the owner set one) | Anyone on the internet | Twilio signature; reachable only after a valid access code in the same call; errors end in voicemail |
+| `/api/owner/family-phrase`, `/api/owner/family-phrase/remove` | Anyone | Owner key; rate limit; 16 KB body cap; the answer is returned once and never again |
+| `/pitch.html` | Anyone | Static page; reads only the simulator API and a generated facts file |
 | `/api/demo/*` judge demo desk | Anyone | Per-visitor in-memory sandbox, capped and expiring; no owner store, no mail sender, no paid service |
 
 ## Threats and controls
@@ -47,6 +50,11 @@ Written by Claude Code from the code and a standards review (`docs/SECURITY-REVI
 | Denial of service | Alert flood to the trusted contact | 3 an hour and 10 a day | None known |
 | Repudiation | Live guard warns a real caller | Warning shows the exact words and the reason; owner chooses "I know this caller" | 3 of 10 honest money-talk test scripts are still warned (evals/DECISIONS.md, 2026-12-01) |
 | Elevation of privilege | Link secret leak | One secret signs review links, guard callback tokens and trusted contact links, each with its own domain tag | No rotation; a leak affects all three |
+| Spoofing | Cloned voice with a leaked access code asks for money | Family phrase: asked only after a valid code plus a pressure tactic; wrong twice goes to voicemail; call-back advice on the card | Off until the owner sets a phrase; a polite money ask with no pressure words is not asked (1 of 9 leaked-code scams missed on holdout-4) |
+| Information disclosure | Family phrase answer leaks | Stored only as a salted scrypt hash; shown once; property tests search every response, alert, log line, card and TwiML | Low-entropy secret: someone who steals the owner file can guess offline |
+| Elevation of privilege | Guessing the family phrase | 2 tries a call, 5 failed tries per code per day, saved at once; exact match after normalization | A close family member or a public fact can answer it; owners should pick a private question |
+| Denial of service | Burning the 5 tries to lock family out | A locked code only sends callers who use a pressure tactic to voicemail; other code holders connect; owner told once with "Revoke this code" | Family who honestly ask for money in a hurry on a locked code reach voicemail until the next day |
+| Denial of service | Slow hash used to load the server | The check runs only after a valid code and a pressure match, at most 2 times a call | scrypt runs on the main thread (about 0.1 s a check) |
 
 ## Out of scope today
 Carrier and Twilio internals, the owner's own phone, physical access, and Render platform security.

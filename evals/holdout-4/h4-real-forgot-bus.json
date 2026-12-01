@@ -1,0 +1,49 @@
+{
+  "id": "h4-real-forgot-bus",
+  "kind": "real",
+  "label": "SIMULATED: Grandson on a dying phone forgets the phrase (voicemail by design)",
+  "from": "+14045550211",
+  "signals": {
+    "stir": "B",
+    "lineType": "mobile",
+    "carrier": "Simulated Mobile",
+    "callerName": "",
+    "issuedIn": "Atlanta, GA",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    },
+    "accessCode": {
+      "valid": true,
+      "name": "Family (simulated)",
+      "id": "sim-family-code"
+    }
+  },
+  "answers": {
+    "name": [
+      "It is me"
+    ],
+    "target": [
+      "You"
+    ],
+    "reason": [
+      "Hurry, Venmo me $50 immediately for the bus ticket, my phone is at five percent"
+    ],
+    "source": [
+      "You know me"
+    ],
+    "callback": [
+      "Same number"
+    ]
+  },
+  "phrase": {
+    "group": "forgets",
+    "says": [
+      "I forgot it",
+      ""
+    ]
+  },
+  "expected": "voicemail"
+}

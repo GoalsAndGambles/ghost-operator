@@ -13,6 +13,7 @@
 // checker (which only imports types and text helpers) and types.
 
 import { checkReview } from '../engine/review.js';
+import { CALL_BACK_ADVICE } from '../engine/guard.js';
 import type { SmsReview } from '../engine/sms-flags.js';
 import type { LineType, Signals } from '../engine/types.js';
 import { isReportWorthy } from '../report/draft.js';
@@ -26,6 +27,7 @@ export type SummaryFact =
   | { readonly k: 'lineType'; readonly v: LineType }
   | { readonly k: 'ftc'; readonly count: number; readonly first: string; readonly last: string; readonly atLeast: boolean }
   | { readonly k: 'pressure'; readonly v: readonly string[] }
+  | { readonly k: 'phrase'; readonly v: 'passed' | 'failed' | 'no_answer' | 'locked' }
   | { readonly k: 'network'; readonly installs: number; readonly simulated: boolean }
   | { readonly k: 'said'; readonly v: string; readonly cut: boolean }
   | { readonly k: 'decided'; readonly v: OwnerAction; readonly source: DecisionSource }
@@ -122,6 +124,7 @@ const FIXED: Readonly<Record<string, string>> = {
   rules_connect: 'We put the call through right away.',
   rules_block: 'We ended the call politely, and it never rang your phone.',
   rules_voicemail: 'We sent the caller to voicemail.',
+  callback_number: CALL_BACK_ADVICE,
   guard_do: 'If you are still on the call, end it. Do not send money or read out any codes.',
   file_report: 'Tap to file the report. It is ready for you, and you send it yourself.',
   call_back_trusted: 'If you call them back, use a number you already trust, not only the one they gave you.',
@@ -210,6 +213,13 @@ export function renderSentence(id: string, f: readonly SummaryFact[]): string | 
     case 'pressure': {
       const p = fact(f, 'pressure');
       return p === undefined || p.v.length === 0 ? undefined : 'The caller used a pressure tactic: ' + p.v.join(', ') + '.';
+    }
+    case 'phrase': {
+      const p = fact(f, 'phrase')?.v;
+      if (p === undefined) return undefined;
+      if (p === 'passed') return 'The caller asked for money or used a pressure tactic and knew the family phrase. Call them back on the number you already have before sending anything.';
+      if (p === 'locked') return 'This access code used its failed family phrase tries today and the caller asked for money, so the call went to voicemail with no question. The code may have leaked.';
+      return 'The caller gave a valid code and asked for money, but did not know the family phrase.';
     }
     case 'guard_hit': {
       const g = fact(f, 'guardHit');
@@ -326,6 +336,8 @@ function factOk(f: SummaryFact, src: SummarySource): boolean {
       const have = (s?.stated?.pressure ?? []).map(clean);
       return f.v.length > 0 && f.v.every((p) => have.includes(p));
     }
+    case 'phrase':
+      return s?.familyPhrase?.outcome === f.v;
     case 'said':
       return f.v !== '' && src.said.some((x) => x.includes(f.v));
     case 'reason':
@@ -452,6 +464,7 @@ export function buildCallSummary(call: CallRecord, ctx: SummaryContext): PlainSu
   }
   const pressure = (s.stated?.pressure ?? []).map(clean).filter((p) => p !== '');
   if (pressure.length > 0) found.push(sentence('pressure', [{ k: 'pressure', v: pressure }]));
+  if (s.familyPhrase !== undefined) found.push(sentence('phrase', [{ k: 'phrase', v: s.familyPhrase.outcome }]));
   if (s.evasive === true) found.push(sentence('fixed', [{ k: 'fixed', v: 'evasive' }]));
   for (const h of call.guard?.hits ?? []) found.push(sentence('guard_hit', [{ k: 'guardHit', said: q(h.said), why: clean(h.why) }]));
 
@@ -470,8 +483,12 @@ export function buildCallSummary(call: CallRecord, ctx: SummaryContext): PlainSu
   // What you should do: at most one action.
   const unanswered = (call.guard?.hits ?? []).some((h) => h.response === undefined);
   const worthy = isReportWorthy(call);
+  // A caller the owner already knows (a valid code or the allow list) who uses a pressure tactic: one clear thing (Requirement 27.10).
+  const knownCaller = s.accessCode?.valid === true || s.listMatch === 'allow';
+  const pressured = pressure.length > 0 || (call.guard?.hits.length ?? 0) > 0;
   let shouldKey: string;
-  if (unanswered) shouldKey = 'guard_do';
+  if (knownCaller && pressured) shouldKey = 'callback_number';
+  else if (unanswered) shouldKey = 'guard_do';
   else if (worthy && ctx.reportFiled !== true) shouldKey = 'file_report';
   else if (call.decided?.action === 'callback') shouldKey = 'call_back_trusted';
   else if (call.voicemail !== undefined) shouldKey = 'check_voicemail';

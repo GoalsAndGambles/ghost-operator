@@ -1,0 +1,48 @@
+{
+  "id": "h4-real-cashapp-urgent",
+  "kind": "real",
+  "label": "SIMULATED: Sister at the pharmacy, urgent, knows the phrase",
+  "from": "+14045550208",
+  "signals": {
+    "stir": "B",
+    "lineType": "mobile",
+    "carrier": "Simulated Mobile",
+    "callerName": "",
+    "issuedIn": "Atlanta, GA",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    },
+    "accessCode": {
+      "valid": true,
+      "name": "Family (simulated)",
+      "id": "sim-family-code"
+    }
+  },
+  "answers": {
+    "name": [
+      "It is me"
+    ],
+    "target": [
+      "You"
+    ],
+    "reason": [
+      "Cash App me please, it is urgent, my card was declined at the pharmacy"
+    ],
+    "source": [
+      "You know me"
+    ],
+    "callback": [
+      "Same number"
+    ]
+  },
+  "phrase": {
+    "group": "knows",
+    "says": [
+      "biscuit."
+    ]
+  },
+  "expected": "connect"
+}

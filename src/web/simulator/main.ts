@@ -11,7 +11,7 @@ import { buildReviewCard } from '../../owner/card.js';
 import { applyDecision, timeoutAction, HOLD_LIMIT_MS, isOwnerAction, type CallRecord } from '../../owner/calls.js';
 import type { SimCallInput, SimCallResult, SimTextResult } from '../../server/simulator.js';
 import type { SimScenario } from '../../server/sim-scenarios.js';
-import { renderVerdict, renderScreening, renderDecoyNote, renderStep, renderTextResult, CLONE_ID } from './render.js';
+import { renderVerdict, renderScreening, renderDecoyNote, renderStep, renderTextResult, CLONE_ID, LEAKED_ID } from './render.js';
 import { mountReportPanel } from '../owner/render-report.js';
 
 const root = document.getElementById('sim-app');
@@ -23,6 +23,10 @@ interface Extras {
   callerName?: string;
   issuedIn?: string;
   liveLines?: readonly string[];
+  callerWords?: string;
+  familyPhrase?: true;
+  phraseAnswers?: readonly string[];
+  realGrandson?: true;
 }
 
 let demoCode = '';
@@ -80,6 +84,7 @@ const CARD_CAPTIONS: Readonly<Record<string, { caption: string; lamp: string; ki
   'hard-scam': { caption: 'The scary one. Watch the ghost handle it.', lamp: 'lamp-cracked', kind: 'Call' },
   'friendly-then-gift-cards': { caption: 'Sounds like the bank. Then asks for gift cards.', lamp: 'lamp-blink-slow', kind: 'Call' },
   'voice-clone': { caption: 'Sounds like your grandson. Doesn\'t know the code.', lamp: 'lamp-dark', kind: 'Call' },
+  'leaked-code': { caption: 'A leaked code and a cloned voice. The family question stops it.', lamp: 'lamp-dark', kind: 'Call' },
   'text-scam': { caption: 'A text with a link. Nothing is opened.', lamp: 'lamp-dark', kind: 'Text' },
   'text-lookalike': { caption: 'A parcel text with a lookalike domain.', lamp: 'lamp-dark', kind: 'Text' },
 };
@@ -107,6 +112,9 @@ function fillForm(input: SimCallInput): void {
     callerName: input.lookups.callerName,
     issuedIn: input.lookups.issuedIn,
     liveLines: input.liveLines,
+    callerWords: input.callerWords,
+    familyPhrase: input.familyPhrase,
+    phraseAnswers: input.phraseAnswers,
   };
 }
 
@@ -127,6 +135,10 @@ function readForm(): SimCallInput {
     codeAttempts: $<HTMLInputElement>('f-codes').value.split(',').map((s) => s.trim()).filter((s) => s.length > 0).slice(0, 3),
     networkFlagged: $<HTMLInputElement>('f-network').checked,
     ...(extras.liveLines !== undefined ? { liveLines: extras.liveLines } : {}),
+    ...(extras.callerWords !== undefined ? { callerWords: extras.callerWords } : {}),
+    ...(extras.familyPhrase === true ? { familyPhrase: true as const } : {}),
+    ...(extras.phraseAnswers !== undefined ? { phraseAnswers: extras.phraseAnswers } : {}),
+    ...(extras.realGrandson === true ? { realGrandson: true as const } : {}),
   };
 }
 
@@ -207,7 +219,7 @@ async function playCall(scenarioId?: string): Promise<void> {
   const out = $('output');
   out.innerHTML =
     '<div class="result-top"><div id="decision"></div>' +
-    '<section class="panel transcript"><h2>The call</h2><p class="banner-sim"><strong>Simulated call.</strong>' + (scenarioId === CLONE_ID ? ' These are typed words standing in for a cloned voice. No real voice, audio or model output is used.' : '') + '</p><ul class="chat" id="chat" tabindex="0" aria-label="Call transcript"></ul></section></div>' +
+    '<section class="panel transcript"><h2>The call</h2><p class="banner-sim"><strong>Simulated call.</strong>' + (scenarioId === CLONE_ID || scenarioId === LEAKED_ID ? ' These are typed words standing in for a cloned voice. No real voice, audio or model output is used.' : '') + '</p><ul class="chat" id="chat" tabindex="0" aria-label="Call transcript"></ul></section></div>' +
     '<div id="guard-wrap" hidden></div><div id="owner-card-wrap"><section class="panel" id="owner-card"></section></div><div id="decoy"></div><div id="report"></div>' +
     '<p><button id="again" type="button" class="small">Play another caller</button></p>' +
     '<p class="note">See what the owner sees after a call: <a class="btn-link" href="/owner.html?demo=1">Try the owner desk with demo data</a></p>';
@@ -227,6 +239,13 @@ async function playCall(scenarioId?: string): Promise<void> {
     $('decision').querySelector<HTMLButtonElement>('button[data-play]')?.addEventListener('click', (e) => {
       const target = (e.currentTarget as HTMLButtonElement).dataset['play'];
       if (target !== undefined) runScenario(target);
+    });
+    $('decision').querySelector<HTMLButtonElement>('button[data-real-grandson]')?.addEventListener('click', () => {
+      // The same caller, now the real grandson who knows the phrase. The answer is filled in by the server, never sent from here.
+      extras = { ...extras, realGrandson: true };
+      void playCall(scenarioId).finally(() => {
+        extras = { ...extras, realGrandson: undefined };
+      });
     });
     $('decoy').innerHTML = renderDecoyNote(result);
     $('decoy').hidden = false;

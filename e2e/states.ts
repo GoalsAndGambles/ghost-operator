@@ -15,7 +15,7 @@ export async function forEachState(page: Page, check: (where: string) => Promise
   await at('home');
 
   await page.goto(`${BASE}/simulator.html`);
-  await expect(page.locator('.scenario-card')).toHaveCount(9);
+  await expect(page.locator('.scenario-card')).toHaveCount(10);
   await at('simulator-before');
   await page.getByRole('button', { name: 'Make your own caller' }).click();
   await expect(page.locator('#own-caller')).toBeVisible();
@@ -34,6 +34,14 @@ export async function forEachState(page: Page, check: (where: string) => Promise
   await page.getByRole('button', { name: 'See the real grandson get through' }).click();
   await expect(page.locator('#verdict-word')).toHaveText('Connected');
   await at('simulator-voice-clone-pointer');
+
+  await page.getByRole('button', { name: 'Cloned voice with a leaked code', exact: true }).click();
+  await expect(page.locator('#verdict-word')).toHaveText('Voicemail');
+  await expect(page.locator('.clone-note')).toBeVisible();
+  await at('simulator-leaked-code');
+  await page.getByRole('button', { name: 'See the real grandson answer it' }).click();
+  await expect(page.locator('#verdict-word')).toHaveText('Connected');
+  await at('simulator-leaked-code-real-grandson');
 
   await page.getByRole('button', { name: 'Friendly at first, then asks for gift cards', exact: true }).click();
   await expect(page.locator('#guard-sim .guard-buttons')).toBeVisible();
@@ -93,6 +101,17 @@ export async function forEachState(page: Page, check: (where: string) => Promise
   await page.getByRole('button', { name: 'Pretend they confirmed (demo only)' }).click();
   await expect(page.locator('#trusted-state')).toContainText('Confirmed');
   await at('desk-trusted-confirmed');
+  await expect(page.getByRole('region', { name: 'Family phrase' })).toBeVisible();
+  await at('desk-family-phrase-off');
+  await page.getByLabel('Question only your family can answer').fill('What was the name of our first dog?');
+  await page.getByLabel('The answer', { exact: true }).fill('Biscuit');
+  await page.getByRole('button', { name: 'Save family phrase' }).click();
+  await expect(page.locator('#phrase-shown')).toBeVisible();
+  await at('desk-family-phrase-saved');
+  await page.getByRole('button', { name: 'Decision log', exact: true }).click();
+  await page.locator('[data-open-card="demo-leaked-code"]').click();
+  await expect(page.getByRole('button', { name: 'Revoke this code' })).toBeVisible();
+  await at('desk-card-revoke-code');
 
   await page.goto(`${BASE}/privacy.html`);
   await expect(page.locator('h1').first()).toBeVisible();

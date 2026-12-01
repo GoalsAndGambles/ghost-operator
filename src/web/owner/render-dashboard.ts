@@ -2,6 +2,7 @@
 
 import { escapeHtml } from './render.js';
 import { plainAction } from '../shared/labels.js';
+import { renderFamilyPhrase, type FamilyPhraseOptions, type FamilyPhrasePageView } from './render-phrase.js';
 import type { LogEntry, PublicCode } from '../../owner/lists.js';
 import type { CallbackEntry } from '../../owner/state.js';
 import type { PasteReview, TextRecord } from '../../owner/texts.js';
@@ -18,6 +19,7 @@ export interface DashboardData {
   readonly settings?: { readonly liveGuard: boolean; readonly available: boolean };
   readonly guardWarnings?: readonly GuardWarning[];
   readonly trusted?: TrustedPageView;
+  readonly familyPhrase?: FamilyPhrasePageView;
 }
 
 // The trusted contact as the page sees it (src/server/trusted-routes.ts trustedView).
@@ -208,7 +210,7 @@ export function renderTexts(data: DashboardData): string {
   );
 }
 // Safety settings: the live call guard (Requirement 22.1). Off unless the owner turns it on.
-export function renderSettings(data: DashboardData): string {
+export function renderSettings(data: DashboardData, phraseOpts: FamilyPhraseOptions = {}): string {
   const s = data.settings ?? { liveGuard: false, available: false };
   return (
     '<h2>Safety settings</h2>' +
@@ -223,7 +225,8 @@ export function renderSettings(data: DashboardData): string {
         : 'On in your settings, but this server has not switched the guard on (LIVE_GUARD), so nothing listens yet.'
       : 'Off. Nothing listens to your calls.') +
     '</p><p id="guard-error" class="error" role="alert"></p></section>' +
-    renderTrusted(data.trusted ?? { emailReady: false })
+    renderTrusted(data.trusted ?? { emailReady: false }) +
+    renderFamilyPhrase(data.familyPhrase ?? { set: false }, phraseOpts)
   );
 }
 

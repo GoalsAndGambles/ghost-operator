@@ -5,7 +5,7 @@
 import { writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { evaluate, evaluateGuard, loadBotContext, loadGuardScripts, loadSimulatedNetwork, loadSpoofContext, type EvalResult } from './run.js';
+import { evaluate, evaluateFamilyPhrase, evaluateGuard, loadBotContext, loadGuardScripts, loadSimulatedNetwork, loadSpoofContext, type EvalResult } from './run.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const RESULTS_FILE = join(HERE, 'results.json');
@@ -38,11 +38,24 @@ export interface GuardNumbers {
   readonly scamAsks: { readonly total: number; readonly caught: number; readonly missedIds: readonly string[] };
 }
 
+// Holdout-4 (Requirement 27): callers with a valid access code, before and after the family phrase. Simulated.
+export interface FamilyPhraseNumbers {
+  readonly real: number;
+  readonly scam: number;
+  readonly realAsked: readonly string[];
+  readonly realBlocked: readonly string[];
+  readonly realVoicemailKnew: readonly string[];
+  readonly realVoicemailForgot: readonly string[];
+  readonly scamsStopped: number;
+  readonly scamsMissedIds: readonly string[];
+}
+
 export interface EvalResultsFile {
   readonly simulated: true;
   readonly note: string;
   readonly sets: readonly SetNumbers[];
   readonly guard: GuardNumbers;
+  readonly familyPhrase: { readonly before: FamilyPhraseNumbers; readonly after: FamilyPhraseNumbers };
 }
 
 function numbers(run: string, r: EvalResult): RunNumbers {
@@ -70,6 +83,20 @@ const SETS: readonly { id: string; label: string; dir: string; network: boolean 
   { id: 'holdout-3', label: 'Holdout 3', dir: 'holdout-3', network: false },
 ];
 
+function phraseNumbers(on: boolean): FamilyPhraseNumbers {
+  const r = evaluateFamilyPhrase(on);
+  return {
+    real: r.real,
+    scam: r.scam,
+    realAsked: r.realAsked.map((a) => a.id),
+    realBlocked: r.realBlocked,
+    realVoicemailKnew: r.realVoicemailKnew,
+    realVoicemailForgot: r.realVoicemailForgot,
+    scamsStopped: r.scamsStopped,
+    scamsMissedIds: r.scamsMissedIds,
+  };
+}
+
 export function buildEvalResults(): EvalResultsFile {
   const sets: SetNumbers[] = SETS.map((s) => {
     const dir = join(HERE, s.dir);
@@ -84,6 +111,7 @@ export function buildEvalResults(): EvalResultsFile {
     simulated: true,
     note: 'Simulated and scripted callers. Not real calls.',
     sets,
+    familyPhrase: { before: phraseNumbers(false), after: phraseNumbers(true) },
     guard: {
       replayedReal: { total: g.replayedReal.total, warned: g.replayedReal.warned, warnedIds: g.replayedReal.warnedIds },
       newReal: { total: g.newReal.total, warned: g.newReal.warned, warnedIds: g.newReal.warnedIds },

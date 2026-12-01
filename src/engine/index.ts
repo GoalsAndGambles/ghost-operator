@@ -3,6 +3,7 @@
 // telephony, server, web or network code.
 export type {
   AccessCodeGiven,
+  FamilyPhraseSignal,
   Action,
   BankQuestion,
   CallAttemptState,
@@ -33,6 +34,7 @@ export type {
   BotChallengeState,
   BotResult,
 } from './types.js';
+export * from './family-phrase.js';
 export { decide, defaultRules, isNetworkHighConfidence } from './rules.js';
 export {
   checkCode,

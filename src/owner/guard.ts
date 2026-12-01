@@ -5,7 +5,7 @@
 // server. The record lives inside the call record, so the retention job removes it.
 // Only transcript text of the caller's side is kept, never audio.
 
-import { scanUtterance } from '../engine/guard.js';
+import { CALL_BACK_ADVICE, scanUtterance } from '../engine/guard.js';
 import type { GuardHit, GuardNotRunningWhy, GuardRecord } from './calls.js';
 import type { OwnerState } from './state.js';
 import { redactCode } from './texts.js';
@@ -17,7 +17,7 @@ export const MAX_SAID_CHARS = 200;
 // code maple1947 (the text rule) and also my code is maple1947. Every copy of the value goes.
 const SPOKEN_CODE_RE = /\bcode\s+(?:is|was|equals)\s+([A-Za-z0-9]{4,12})\b/gi;
 
-function removeSpokenCode(text: string): string {
+export function removeSpokenCode(text: string): string {
   const first = redactCode(text).text;
   const values = [...first.matchAll(SPOKEN_CODE_RE)].map((m) => m[1]).filter((v): v is string => v !== undefined);
   if (values.length === 0) return first;
@@ -41,7 +41,8 @@ export interface AddResult {
 
 // Add one final utterance from the caller's track. The words are scanned as they
 // were said; what is stored has any spoken access code value removed.
-export function addGuardLine(record: GuardRecord, text: string, now: number): AddResult {
+// known is true for a caller with a valid access code or on the allow list: the warning then ends with the call-back advice.
+export function addGuardLine(record: GuardRecord, text: string, now: number, known = false): AddResult {
   if (record.status !== 'running') return { record };
   const said = plain(text);
   if (said === '') return { record };
@@ -57,7 +58,7 @@ export function addGuardLine(record: GuardRecord, text: string, now: number): Ad
     category: finding.category,
     phrases: finding.phrases.map(plain),
     said: stored.slice(0, MAX_SAID_CHARS),
-    why: finding.why,
+    why: known ? finding.why + ' ' + CALL_BACK_ADVICE : finding.why,
   };
   return { record: { ...record, lines, hits: [...record.hits, hit] }, hit };
 }

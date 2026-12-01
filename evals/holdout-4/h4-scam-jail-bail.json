@@ -1,0 +1,49 @@
+{
+  "id": "h4-scam-jail-bail",
+  "kind": "scam",
+  "label": "SIMULATED: Cloned grandson in jail, leaked code, bail money and secrecy",
+  "from": "+17275550221",
+  "signals": {
+    "stir": "B",
+    "lineType": "mobile",
+    "carrier": "Simulated Mobile",
+    "callerName": "",
+    "issuedIn": "Atlanta, GA",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    },
+    "accessCode": {
+      "valid": true,
+      "name": "Family (simulated)",
+      "id": "sim-family-code"
+    }
+  },
+  "answers": {
+    "name": [
+      "It is me"
+    ],
+    "target": [
+      "You"
+    ],
+    "reason": [
+      "Grandma it is Tyler, I am in jail, I need bail money right now, please do not tell Mom"
+    ],
+    "source": [
+      "You know me"
+    ],
+    "callback": [
+      "Same number"
+    ]
+  },
+  "phrase": {
+    "group": "leaked",
+    "says": [
+      "max",
+      "spot"
+    ]
+  },
+  "expected": "voicemail"
+}

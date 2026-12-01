@@ -1,0 +1,49 @@
+{
+  "id": "h4-scam-clone-grandson",
+  "kind": "scam",
+  "label": "SIMULATED: Cloned grandson voice, leaked code, money, secrecy",
+  "from": "+17275550227",
+  "signals": {
+    "stir": "B",
+    "lineType": "mobile",
+    "carrier": "Simulated Mobile",
+    "callerName": "",
+    "issuedIn": "Atlanta, GA",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    },
+    "accessCode": {
+      "valid": true,
+      "name": "Family (simulated)",
+      "id": "sim-family-code"
+    }
+  },
+  "answers": {
+    "name": [
+      "It is me"
+    ],
+    "target": [
+      "You"
+    ],
+    "reason": [
+      "Grandma it is me, send me money right now, do not call my phone, hurry"
+    ],
+    "source": [
+      "You know me"
+    ],
+    "callback": [
+      "Same number"
+    ]
+  },
+  "phrase": {
+    "group": "leaked",
+    "says": [
+      "I forgot, Grandma, please just send it",
+      "please Grandma"
+    ]
+  },
+  "expected": "voicemail"
+}

@@ -23,6 +23,8 @@ export const STATES_PORT = 3203;
 export const PITCH_WIDE_PORT = 3204;
 export const PITCH_NARROW_PORT = 3205;
 export const PITCH_STATES_PORT = 3206;
+// The fixed control bar check (task 30) loads the long scene 6 on its own server, so it does not use the narrow spec's request budget.
+export const PITCH_CONTROLS_PORT = 3207;
 export const E2E_TWILIO_TOKEN = 'e2e-twilio-token-fixture';
 export const E2E_OWNER_KEY = 'e2e-owner-key-fixture';
 export const E2E_GHOST_NUMBER = '+14045550199';
@@ -85,6 +87,13 @@ export default defineConfig({
       command: serverCommand,
       url: `http://localhost:${PITCH_NARROW_PORT}/health`,
       env: { ...BLANK, PORT: String(PITCH_NARROW_PORT) },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: serverCommand,
+      url: `http://localhost:${PITCH_CONTROLS_PORT}/health`,
+      env: { ...BLANK, PORT: String(PITCH_CONTROLS_PORT) },
       reuseExistingServer: false,
       timeout: 60_000,
     },

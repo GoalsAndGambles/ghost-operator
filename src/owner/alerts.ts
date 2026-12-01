@@ -21,7 +21,7 @@ export interface AlertDetail {
 
 export interface Alert {
   // 'guard' is the live call guard warning (Requirement 22). Absent means a caller on hold.
-  readonly kind?: 'guard';
+  readonly kind?: 'guard' | 'phrase';
   readonly title: string;
   readonly body: string;
   readonly url: string;
@@ -112,6 +112,38 @@ export function buildGuardAlert(params: { callId: string; baseUrl: string; secre
     title: GUARD_ALERT_TITLE,
     body: 'Something said on your call looks like a scam tactic. Open the review card to see what it was and what to do.',
     url: buildReviewUrl(params.baseUrl, token),
+  };
+}
+
+// A call that gave a valid access code and failed the family phrase (Requirement 27). Like the other alerts it carries
+// no number, name, words, answer or code: push travels through the browser vendor. The plain reason is the body.
+export const PHRASE_ALERT_TITLE = 'Possible scam: family phrase not known';
+
+export function buildPhraseAlert(params: {
+  callId: string;
+  baseUrl: string;
+  secret: string;
+  now: number;
+  // 'failed' the caller could not answer; 'error' the phrase could not be checked.
+  why: 'failed' | 'error';
+  // True when this call used up the code's 5 failed tries for the day, so the code may have leaked.
+  codeMayHaveLeaked: boolean;
+  detail?: AlertDetail;
+}): Alert {
+  const token = signReviewToken(params.callId, params.secret, params.now);
+  const reason =
+    params.why === 'failed'
+      ? 'A caller gave a valid access code and asked for money, but did not know the family phrase. The call went to voicemail. The code is not revoked.'
+      : 'A caller gave a valid access code, but Ghost Operator could not check the family phrase, so the call went to voicemail.';
+  const leak = params.codeMayHaveLeaked
+    ? ' This code has now had 5 failed family phrase tries today, so it may have leaked. Open the review card and tap Revoke this code.'
+    : ' Open the review card to see what to do.';
+  return {
+    kind: 'phrase',
+    title: PHRASE_ALERT_TITLE,
+    body: reason + leak,
+    url: buildReviewUrl(params.baseUrl, token),
+    ...(params.detail === undefined ? {} : { detail: params.detail }),
   };
 }
 

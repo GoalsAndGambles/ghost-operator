@@ -29,7 +29,7 @@ function lampHtml(card: ReviewCard): string {
   );
 }
 
-export function renderReviewCard(card: ReviewCard, opts: { readonly guardButtons?: boolean } = {}): string {
+export function renderReviewCard(card: ReviewCard, opts: { readonly guardButtons?: boolean; readonly revokeButton?: boolean } = {}): string {
   const parts: string[] = [];
   parts.push('<article class="card" aria-label="Review card" data-call-id="' + escapeHtml(card.callId) + '">');
   if (card.simulated) {
@@ -80,6 +80,12 @@ export function renderReviewCard(card: ReviewCard, opts: { readonly guardButtons
     );
   }
   parts.push('</div>');
+  if (card.revokeCode !== undefined && opts.revokeButton === true) {
+    parts.push(
+      '<div class="revoke-box"><p class="note">The code is not revoked for you. If you think it has leaked, one tap revokes it and you can make a new one.</p>' +
+        '<button type="button" class="btn btn-revoke" data-revoke-code="' + escapeHtml(card.revokeCode.id) + '">Revoke this code</button></div>',
+    );
+  }
   parts.push('</article>');
   return parts.join('');
 }

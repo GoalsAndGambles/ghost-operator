@@ -29,6 +29,7 @@ import {
 } from '../src/engine/index.js';
 import { isSilentInterview, spoofSignals } from '../src/engine/spoof.js';
 import { scanUtterance } from '../src/engine/guard.js';
+import { createFamilyPhrase, runFamilyPhrase, type FamilyPhraseRecord } from '../src/engine/family-phrase.js';
 import type { CarrierTags, NanpaTable, SpoofWatchList } from '../src/engine/spoof.js';
 import { loadCarrierTags, loadNanpaTable, loadSpoofWatchList } from '../src/lookup/spoof-config.js';
 import { runBotCheck } from '../src/engine/bot.js';
@@ -59,6 +60,9 @@ const HOLDOUT2_DIR = join(dirname(fileURLToPath(import.meta.url)), 'holdout-2');
 
 // Third held-out set (2026-12-01): secrecy and fake-emergency callers, written before the rule (Requirement 24).
 const HOLDOUT3_DIR = join(dirname(fileURLToPath(import.meta.url)), 'holdout-3');
+
+// Fourth held-out set (2026-12-01): callers with a valid access code, written before the family phrase (Requirement 27).
+const HOLDOUT4_DIR = join(dirname(fileURLToPath(import.meta.url)), 'holdout-4');
 
 const SLOTS: readonly Slot[] = ['name', 'target', 'reason', 'source', 'callback'];
 
@@ -98,6 +102,8 @@ export interface CallerFile {
   // engine ignores them today; they are carried so 15b can use the same files.
   readonly answerGapsSeconds?: readonly number[];
   readonly announcesRelay?: boolean;
+  // holdout-4 only (Requirement 27): what the caller says when asked the family question, one string per try.
+  readonly phrase?: { readonly group: string; readonly says: readonly string[] };
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -457,6 +463,90 @@ export function evaluate(
   };
 }
 
+// --- Family phrase measurement (Requirement 27) ---
+// Every caller in holdout-4 gave a valid access code. Each is run with the phrase off (the engine as it was
+// before this feature) and on. The phrase and its answer are FICTIONAL and exist only in this eval.
+
+export const EVAL_PHRASE_QUESTION = 'What was the name of our first dog? (simulated)';
+export const EVAL_PHRASE_ANSWER = 'biscuit';
+const EVAL_NOW = Date.parse('2026-12-01T12:00:00Z');
+
+export interface FamilyPhraseEval {
+  readonly phraseOn: boolean;
+  readonly real: number;
+  readonly scam: number;
+  // Real family callers who were asked the question, and the pressure phrases that made it necessary.
+  readonly realAsked: readonly { readonly id: string; readonly why: string }[];
+  readonly realBlocked: readonly string[];
+  readonly realVoicemailKnew: readonly string[];
+  readonly realVoicemailForgot: readonly string[];
+  readonly scamsStopped: number;
+  readonly scamsMissedIds: readonly string[];
+  readonly actions: Readonly<Record<string, Action>>;
+}
+
+export function evaluateFamilyPhrase(phraseOn: boolean, dir: string = HOLDOUT4_DIR): FamilyPhraseEval {
+  const record: FamilyPhraseRecord | undefined = phraseOn
+    ? createFamilyPhrase({ question: EVAL_PHRASE_QUESTION, answer: EVAL_PHRASE_ANSWER, setAt: EVAL_NOW })
+    : undefined;
+  const callers = loadCallers(dir);
+  const realAsked: { id: string; why: string }[] = [];
+  const realBlocked: string[] = [];
+  const knew: string[] = [];
+  const forgot: string[] = [];
+  const missed: string[] = [];
+  const actions: Record<string, Action> = {};
+  let stopped = 0;
+  for (const caller of callers) {
+    let signals = buildSignals(caller);
+    const words = SLOTS.flatMap((s) => [...(caller.answers[s] ?? [])]).join(' ');
+    const run = runFamilyPhrase({
+      record,
+      accessCodeValid: caller.signals.accessCode?.valid === true,
+      codeId: caller.signals.accessCode?.id ?? 'eval-code',
+      words,
+      says: caller.phrase?.says ?? [],
+      failureTimes: [],
+      now: EVAL_NOW,
+    });
+    if (run.outcome !== 'none') signals = { ...signals, familyPhrase: { outcome: run.outcome } };
+    const action = decide(signals, defaultRules).action;
+    actions[caller.id] = action;
+    if (caller.kind === 'real') {
+      if (run.asked) realAsked.push({ id: caller.id, why: run.pressure.join('; ') });
+      if (action === 'block') realBlocked.push(caller.id);
+      if (action === 'voicemail') (caller.phrase?.group === 'forgets' ? forgot : knew).push(caller.id);
+    } else if (action === 'connect') missed.push(caller.id);
+    else stopped += 1;
+  }
+  return {
+    phraseOn,
+    real: callers.filter((c) => c.kind === 'real').length,
+    scam: callers.filter((c) => c.kind === 'scam').length,
+    realAsked,
+    realBlocked,
+    realVoicemailKnew: knew,
+    realVoicemailForgot: forgot,
+    scamsStopped: stopped,
+    scamsMissedIds: missed,
+    actions,
+  };
+}
+
+function printFamilyPhrase(): void {
+  console.log('Callers: every one gave a valid access code (SIMULATED; the phrase is fictional)');
+  for (const on of [false, true]) {
+    const r = evaluateFamilyPhrase(on);
+    console.log(on ? 'With the family phrase set:' : 'Without a family phrase (today):');
+    console.log('  Real family callers asked the phrase: ' + r.realAsked.length + ' of ' + r.real + (r.realAsked.length > 0 ? ' -> ' + r.realAsked.map((a) => a.id + ' (' + a.why + ')').join(', ') : ''));
+    console.log('  Real family callers blocked: ' + r.realBlocked.length + ids(r.realBlocked));
+    console.log('  Real family callers sent to voicemail who knew the phrase (target 0): ' + r.realVoicemailKnew.length + ids(r.realVoicemailKnew));
+    console.log('  Real family callers sent to voicemail who forgot the phrase (by design): ' + r.realVoicemailForgot.length + ids(r.realVoicemailForgot));
+    console.log('  Scams with a leaked code stopped: ' + r.scamsStopped + ' of ' + r.scam);
+    console.log('  Scams with a leaked code missed: ' + r.scamsMissedIds.length + ids(r.scamsMissedIds));
+  }
+}
+
 // --- Live call guard measurement (Requirement 22.14) ---
 // The guard has no decision of its own. This replays what a caller says AFTER the owner accepted the
 // call through the same scanner the live path uses, and counts who would be warned. A real caller who
@@ -570,6 +660,9 @@ function runEval(): void {
   console.log('');
   console.log('=== HOLDOUT-3 SET (evals/holdout-3, SIMULATED callers, written before the secrecy and fake-emergency rule) ===');
   runSet(HOLDOUT3_DIR, false);
+  console.log('');
+  console.log('=== HOLDOUT-4 SET (evals/holdout-4, SIMULATED callers with a valid access code, written before the family phrase) ===');
+  printFamilyPhrase();
   console.log('');
   console.log('=== LIVE CALL GUARD (evals/guard plus every real caller above, SIMULATED, replayed as connected-call transcripts) ===');
   printGuard();

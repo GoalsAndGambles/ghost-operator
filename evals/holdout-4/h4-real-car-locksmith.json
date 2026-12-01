@@ -1,0 +1,48 @@
+{
+  "id": "h4-real-car-locksmith",
+  "kind": "real",
+  "label": "SIMULATED: Daughter locked out, asks for locksmith money right now, knows the phrase",
+  "from": "+14045550204",
+  "signals": {
+    "stir": "B",
+    "lineType": "mobile",
+    "carrier": "Simulated Mobile",
+    "callerName": "",
+    "issuedIn": "Atlanta, GA",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    },
+    "accessCode": {
+      "valid": true,
+      "name": "Family (simulated)",
+      "id": "sim-family-code"
+    }
+  },
+  "answers": {
+    "name": [
+      "It is me"
+    ],
+    "target": [
+      "You"
+    ],
+    "reason": [
+      "Mom, I locked my keys in the car, can you send me money right now for the locksmith"
+    ],
+    "source": [
+      "You know me"
+    ],
+    "callback": [
+      "Same number"
+    ]
+  },
+  "phrase": {
+    "group": "knows",
+    "says": [
+      "Biscuit!"
+    ]
+  },
+  "expected": "connect"
+}

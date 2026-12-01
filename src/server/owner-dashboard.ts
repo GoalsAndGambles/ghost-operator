@@ -6,6 +6,7 @@ import { buildReviewCard } from '../owner/card.js';
 import { summaryContextFor } from '../owner/summary.js';
 import { guardWarnings, respondToHit } from '../owner/guard.js';
 import { getSettings, setLiveGuard } from '../owner/settings.js';
+import { familyPhraseView, removeFamilyPhrase, setFamilyPhrase } from '../owner/family-phrase.js';
 import { trustedView } from './trusted-routes.js';
 import {
   addAccessCode,
@@ -64,6 +65,8 @@ export function dashboardView(state: OwnerState, now: number, smsConfig: SmsRepl
     texts: listTexts(state).slice(0, MAX_TEXTS_SHOWN),
     settings: settingsView(state, liveGuardEnv),
     trusted: trustedView(state, trustedEmailReady, demo),
+    // The question and the date only. The answer and its hash are never sent (Requirement 27.3).
+    familyPhrase: familyPhraseView(state),
     // Live call guard warnings that wait for an answer (Requirement 22.5).
     guardWarnings: guardWarnings(state, now),
     // Requirement 9.6: say so while any condition for text replies is not met.
@@ -240,6 +243,28 @@ export async function handleDashboard(
     }
     case '/api/owner/trusted/remove': {
       deps.trusted?.remove();
+      sendJson(res, 200, { ok: true, ...view(deps.store.get()) });
+      return true;
+    }
+    case '/api/owner/family-phrase': {
+      const r = setFamilyPhrase(state, { question: str(b['question']), answer: str(b['answer']) }, now);
+      if (!r.ok) {
+        const msg: Record<string, string> = {
+          invalid_question: 'Give a question of 8 to 120 characters.',
+          answer_too_short: 'The answer must be at least 3 letters or digits.',
+          answer_too_long: 'The answer must be 80 characters or fewer.',
+          answer_in_question: 'The question must not contain the answer.',
+        };
+        fail(msg[r.reason] ?? 'Could not save the family phrase.');
+        return true;
+      }
+      deps.store.set(r.state);
+      // The one time the answer is returned: the normalized form that will be compared. Never stored in this form.
+      sendJson(res, 200, { ok: true, ...view(deps.store.get()), answerShownOnce: r.shownOnce });
+      return true;
+    }
+    case '/api/owner/family-phrase/remove': {
+      deps.store.set(removeFamilyPhrase(state));
       sendJson(res, 200, { ok: true, ...view(deps.store.get()) });
       return true;
     }

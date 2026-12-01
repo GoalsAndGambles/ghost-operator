@@ -28,6 +28,8 @@ export const DEMO_BLOCK_NUMBER = '+14045550155';
 
 export function seedDemoState(now: number): OwnerState {
   let state: OwnerState = emptyOwnerState;
+  // The access code the simulated leaked-code caller used, so the Revoke button works in the sandbox.
+  let leakedCodeId: string | undefined;
   const calls = SIM_SCENARIOS.filter((s) => s.kind === 'call' && s.call !== undefined);
   calls.forEach((scenario, i) => {
     if (scenario.call === undefined) return;
@@ -42,6 +44,7 @@ export function seedDemoState(now: number): OwnerState {
         : { ...sim.guard, hits: sim.guard.hits.map((h) => ({ ...h, response: { kind: 'end' as const, at: receivedAt + 60_000 } })) };
     const call: CallRecord = { ...sim, simulated: false, receivedAt, holdStartedAt: receivedAt, ...(guard !== undefined ? { guard } : {}) };
     state = { ...state, calls: { ...state.calls, [call.id]: call } };
+    if (scenario.id === 'leaked-code') leakedCodeId = call.signals.accessCode?.id;
     const choice = CHOICES[scenario.id];
     if (call.status === 'on_hold' && choice !== undefined) {
       const r = decideCall(state, call.id, choice.action, receivedAt + 20_000, choice.source);
@@ -55,5 +58,9 @@ export function seedDemoState(now: number): OwnerState {
   // The value is random and never shown: a code is shown once, when it is made.
   const code = addAccessCode(state, { name: 'Neighbors (demo)', value: 'n' + randomBytes(5).toString('hex'), expiresAt: now + 7 * DAY }, now, 'demo-code-1');
   if (code.ok) state = code.state;
+  if (leakedCodeId !== undefined) {
+    const family = addAccessCode(state, { name: 'Family (demo)', value: 'f' + randomBytes(5).toString('hex'), expiresAt: now + 7 * DAY }, now, leakedCodeId);
+    if (family.ok) state = family.state;
+  }
   return state;
 }

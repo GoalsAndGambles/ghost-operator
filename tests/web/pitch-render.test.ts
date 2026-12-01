@@ -30,7 +30,7 @@ function realEntry(id: string): SimEntry {
   return { ok: true, kind: 'call', result: JSON.parse(JSON.stringify(runSimCall(s.call, NOW, 'sim-' + id))) };
 }
 
-const IDS = ['real-sounding', 'hard-scam', 'voice-clone', 'valid-code', 'friendly-then-gift-cards', 'text-scam'];
+const IDS = ['real-sounding', 'hard-scam', 'voice-clone', 'valid-code', 'leaked-code', 'friendly-then-gift-cards', 'text-scam'];
 const SIM: Record<string, SimEntry> = Object.fromEntries(IDS.map((id) => [id, realEntry(id)]));
 const DATA: SceneData = { facts, sim: SIM, now: NOW };
 
@@ -46,6 +46,33 @@ const call = (id: string) => {
   if (e === undefined || !e.ok || e.kind !== 'call') throw new Error('not a call ' + id);
   return e.result;
 };
+
+describe('pitch accessibility fixes (axe 4.10.2 findings P1 and P2)', () => {
+  it('P1: scene 5 labels its two verdict regions differently (landmark-unique)', () => {
+    const labels = [...html('voice-clone').matchAll(/<section class="panel verdict[^"]*" aria-label="([^"]*)"/g)].map((m) => m[1]);
+    expect(labels).toEqual(['Verdict: caller without the code', 'Verdict: caller with the code', 'Verdict: leaked code, family phrase not known']);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+
+  it('scene 5 also shows the leaked code and the family phrase, with no button that does nothing', () => {
+    const leaked = call('leaked-code');
+    const h = html('voice-clone');
+    expect(leaked.decision.action).toBe('voicemail');
+    expect(h).toContain(renderVerdict(leaked, undefined, 'Verdict: leaked code, family phrase not known', false));
+    expect(text(h)).toContain('Gave a valid code and asked for money, but did not know the family phrase');
+    expect(text(h)).toContain('Simulated');
+    expect(h).not.toContain('data-real-grandson');
+    expect(h).not.toContain('See the real grandson answer it');
+  });
+
+  it('P2: the scrolling table wrapper on scene 9 can take keyboard focus and has a label (scrollable-region-focusable)', () => {
+    const h = html('honest-numbers');
+    const wrap = h.match(/<div class="[^"]*eval-wrap[^"]*"[^>]*>/)?.[0] ?? '';
+    expect(wrap).toContain('tabindex="0"');
+    expect(wrap).toMatch(/aria-label="[^"]+"/);
+    expect(wrap).toContain('role="region"');
+  });
+});
 
 describe('every scene', () => {
   it('is a labelled region with its title and its judging criteria', () => {
@@ -129,8 +156,8 @@ describe('scenes 3 to 7 show what the real simulator returns (26.8)', () => {
     const valid = call('valid-code');
     const h = html('voice-clone');
     expect(clone.decision.action).toBe('voicemail');
-    expect(h).toContain(renderVerdict(clone, 'voice-clone'));
-    expect(h).toContain(renderVerdict(valid));
+    expect(h).toContain(renderVerdict(clone, 'voice-clone', 'Verdict: caller without the code'));
+    expect(h).toContain(renderVerdict(valid, undefined, 'Verdict: caller with the code'));
     expect(text(h)).toContain('No access code was given.');
     expect(text(h)).toContain('Connected');
     expect(text(h)).toContain('Voicemail');

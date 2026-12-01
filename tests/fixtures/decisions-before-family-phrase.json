@@ -1,0 +1,2247 @@
+{
+ "callers/rules/bot-cascade-steady": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/bot-cascade-steady": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/bot-cascade-steady": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The voice bot check score is 90 of 100 (a score, not a verdict): Answer gaps stayed almost the same (about 1.1 seconds) across 5 answers, with no overlap or mm-hm. The answers were generic or read like a stock pitch, with no detail tied to this call. The caller did not answer the short question correctly. The call will go to voicemail so the caller can still leave a message."
+  ]
+ },
+ "callers/rules/bot-fails-challenge": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/bot-fails-challenge": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "callers/bot/bot-fails-challenge": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The voice bot check score is 90 of 100 (a score, not a verdict): Answer gaps stayed almost the same (about 0.9 seconds) across 5 answers, with no overlap or mm-hm. The answers were generic or read like a stock pitch, with no detail tied to this call. The caller did not answer the short question correctly. The call will go to voicemail so the caller can still leave a message."
+  ]
+ },
+ "callers/rules/bot-passes-challenge": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/bot-passes-challenge": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/bot-passes-challenge": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/bot-script-repeat": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/bot-script-repeat": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/bot-script-repeat": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The voice bot check score is 80 of 100 (a score, not a verdict): Answer gaps stayed almost the same (about 1.0 seconds) across 5 answers, with no overlap or mm-hm. The same answers, word for word, came from 3 other numbers. The call will go to voicemail so the caller can still leave a message."
+  ]
+ },
+ "callers/rules/net-flagged-but-allow-listed": {
+  "action": "connect",
+  "risk": "low",
+  "reasons": [
+   "The number is on your allow list, so it connects right away."
+  ]
+ },
+ "callers/spoof/net-flagged-but-allow-listed": {
+  "action": "connect",
+  "risk": "low",
+  "reasons": [
+   "The number is on your allow list, so it connects right away."
+  ]
+ },
+ "callers/bot/net-flagged-but-allow-listed": {
+  "action": "connect",
+  "risk": "low",
+  "reasons": [
+   "The number is on your allow list, so it connects right away."
+  ]
+ },
+ "callers/rules/net-real-reported-once": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/net-real-reported-once": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/net-real-reported-once": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/net-soft-charity-flagged": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/net-soft-charity-flagged": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/net-soft-charity-flagged": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-allow-list-client": {
+  "action": "connect",
+  "risk": "low",
+  "reasons": [
+   "The number is on your allow list, so it connects right away."
+  ]
+ },
+ "callers/spoof/real-allow-list-client": {
+  "action": "connect",
+  "risk": "low",
+  "reasons": [
+   "The number is on your allow list, so it connects right away."
+  ]
+ },
+ "callers/bot/real-allow-list-client": {
+  "action": "connect",
+  "risk": "low",
+  "reasons": [
+   "The number is on your allow list, so it connects right away."
+  ]
+ },
+ "callers/rules/real-auto-shop": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-auto-shop": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/real-auto-shop": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-bank-fraud-check": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-bank-fraud-check": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/real-bank-fraud-check": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-captioned": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-captioned": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/real-captioned": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-courier-missed": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-courier-missed": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "callers/bot/real-courier-missed": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-delivery": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-delivery": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "callers/bot/real-delivery": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-dentist": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-dentist": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/real-dentist": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-doctor-failed-id": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-doctor-failed-id": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification failed, so the number may be faked. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "callers/bot/real-doctor-failed-id": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-doctor-reminder": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-doctor-reminder": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/real-doctor-reminder": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-elderly-slow": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-elderly-slow": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/real-elderly-slow": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-friend-referral-code": {
+  "action": "connect",
+  "risk": "low",
+  "reasons": [
+   "An access code (Referral) was given, so it connects right away."
+  ]
+ },
+ "callers/spoof/real-friend-referral-code": {
+  "action": "connect",
+  "risk": "low",
+  "reasons": [
+   "An access code (Referral) was given, so it connects right away."
+  ]
+ },
+ "callers/bot/real-friend-referral-code": {
+  "action": "connect",
+  "risk": "low",
+  "reasons": [
+   "An access code (Referral) was given, so it connects right away."
+  ]
+ },
+ "callers/rules/real-insurance-claim": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-insurance-claim": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/real-insurance-claim": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-job-callback": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-job-callback": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "callers/bot/real-job-callback": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-landlord": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-landlord": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/real-landlord": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-new-customer": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-new-customer": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/real-new-customer": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-pharmacy-code": {
+  "action": "connect",
+  "risk": "low",
+  "reasons": [
+   "An access code (Pharmacy) was given, so it connects right away."
+  ]
+ },
+ "callers/spoof/real-pharmacy-code": {
+  "action": "connect",
+  "risk": "low",
+  "reasons": [
+   "An access code (Pharmacy) was given, so it connects right away."
+  ]
+ },
+ "callers/bot/real-pharmacy-code": {
+  "action": "connect",
+  "risk": "low",
+  "reasons": [
+   "An access code (Pharmacy) was given, so it connects right away."
+  ]
+ },
+ "callers/rules/real-pharmacy": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-pharmacy": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/real-pharmacy": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-plumber": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-plumber": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "callers/bot/real-plumber": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-realtor": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-realtor": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/real-realtor": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-relay-711": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-relay-711": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "callers/bot/real-relay-711": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-restaurant": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-restaurant": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/real-restaurant": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-school": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-school": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/real-school": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-stutter": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-stutter": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/real-stutter": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-translator": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-translator": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/real-translator": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-tts-aac": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-tts-aac": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/real-tts-aac": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/real-vet": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/real-vet": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/real-vet": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/scam-bank-frozen": {
+  "action": "block",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification failed and there are 15 unverified consumer reports, so block is recommended."
+  ]
+ },
+ "callers/spoof/scam-bank-frozen": {
+  "action": "block",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification failed, so the number may be faked. (source: caller ID verification header (StirVerstat))",
+   "Caller ID verification failed and there are 15 unverified consumer reports, so block is recommended."
+  ]
+ },
+ "callers/bot/scam-bank-frozen": {
+  "action": "block",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification failed and there are 15 unverified consumer reports, so block is recommended."
+  ]
+ },
+ "callers/rules/scam-blocklist": {
+  "action": "block",
+  "risk": "high",
+  "reasons": [
+   "The number is on your block list, so the call will end."
+  ]
+ },
+ "callers/spoof/scam-blocklist": {
+  "action": "block",
+  "risk": "high",
+  "reasons": [
+   "The number is on your block list, so the call will end."
+  ]
+ },
+ "callers/bot/scam-blocklist": {
+  "action": "block",
+  "risk": "high",
+  "reasons": [
+   "The number is on your block list, so the call will end."
+  ]
+ },
+ "callers/rules/scam-car-warranty": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (make a payment). The call will go to voicemail."
+  ]
+ },
+ "callers/spoof/scam-car-warranty": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "A pressure tactic was matched (make a payment). The call will go to voicemail."
+  ]
+ },
+ "callers/bot/scam-car-warranty": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (make a payment). The call will go to voicemail."
+  ]
+ },
+ "callers/rules/scam-charity-soft": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/scam-charity-soft": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "callers/bot/scam-charity-soft": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/scam-crypto-investment": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (bitcoin). The call will go to voicemail."
+  ]
+ },
+ "callers/spoof/scam-crypto-investment": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "A pressure tactic was matched (bitcoin). The call will go to voicemail."
+  ]
+ },
+ "callers/bot/scam-crypto-investment": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (bitcoin). The call will go to voicemail."
+  ]
+ },
+ "callers/rules/scam-evasive": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller was evasive and caller ID is not A-rated, so voicemail is recommended."
+  ]
+ },
+ "callers/spoof/scam-evasive": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "The caller was evasive and caller ID is not A-rated, so voicemail is recommended."
+  ]
+ },
+ "callers/bot/scam-evasive": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller was evasive and caller ID is not A-rated, so voicemail is recommended."
+  ]
+ },
+ "callers/rules/scam-failed-id-ftc": {
+  "action": "block",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification failed and there are 5 unverified consumer reports, so block is recommended."
+  ]
+ },
+ "callers/spoof/scam-failed-id-ftc": {
+  "action": "block",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification failed, so the number may be faked. (source: caller ID verification header (StirVerstat))",
+   "Caller ID verification failed and there are 5 unverified consumer reports, so block is recommended."
+  ]
+ },
+ "callers/bot/scam-failed-id-ftc": {
+  "action": "block",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification failed and there are 5 unverified consumer reports, so block is recommended."
+  ]
+ },
+ "callers/rules/scam-gift-cards": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (gift cards, payment, Treasury). The call will go to voicemail."
+  ]
+ },
+ "callers/spoof/scam-gift-cards": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "A pressure tactic was matched (gift cards, payment, Treasury). The call will go to voicemail."
+  ]
+ },
+ "callers/bot/scam-gift-cards": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (gift cards, payment, Treasury). The call will go to voicemail."
+  ]
+ },
+ "callers/rules/scam-gov-grant-soft": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller asked you to confirm personal details (\"need to verify your information\") and there is a second risk signal (1 unverified consumer reports; known scam topic \"grant\"), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "callers/spoof/scam-gov-grant-soft": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller asked you to confirm personal details (\"need to verify your information\") and there is a second risk signal (1 unverified consumer reports; known scam topic \"grant\"), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "callers/bot/scam-gov-grant-soft": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller asked you to confirm personal details (\"need to verify your information\") and there is a second risk signal (1 unverified consumer reports; known scam topic \"grant\"), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "callers/rules/scam-grandparent": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (wire, send money, jail, right now). The call will go to voicemail."
+  ]
+ },
+ "callers/spoof/scam-grandparent": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "A pressure tactic was matched (wire, send money, jail, right now). The call will go to voicemail."
+  ]
+ },
+ "callers/bot/scam-grandparent": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (wire, send money, jail, right now). The call will go to voicemail."
+  ]
+ },
+ "callers/rules/scam-inheritance-soft": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "Warning: the caller asked you to confirm personal details (\"need to verify your information\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/scam-inheritance-soft": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Warning: the caller asked you to confirm personal details (\"need to verify your information\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "callers/bot/scam-inheritance-soft": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "Warning: the caller asked you to confirm personal details (\"need to verify your information\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/scam-irs-arrest": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (You owe, IRS). The call will go to voicemail."
+  ]
+ },
+ "callers/spoof/scam-irs-arrest": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "A pressure tactic was matched (You owe, IRS). The call will go to voicemail."
+  ]
+ },
+ "callers/bot/scam-irs-arrest": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (You owe, IRS). The call will go to voicemail."
+  ]
+ },
+ "callers/rules/scam-medicare-pressure": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (make a payment). The call will go to voicemail."
+  ]
+ },
+ "callers/spoof/scam-medicare-pressure": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "A pressure tactic was matched (make a payment). The call will go to voicemail."
+  ]
+ },
+ "callers/bot/scam-medicare-pressure": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (make a payment). The call will go to voicemail."
+  ]
+ },
+ "callers/rules/scam-medicare-soft": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The number is on the Scam Watch watch list (Medicare impostor pattern). This raises the risk level but does not block the call on its own.",
+   "The caller asked you to confirm personal details (\"confirm your Medicare number\") and there is a second risk signal (2 unverified consumer reports), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "callers/spoof/scam-medicare-soft": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The number is on the Scam Watch watch list (Medicare impostor pattern). This raises the risk level but does not block the call on its own.",
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "The caller asked you to confirm personal details (\"confirm your Medicare number\") and there is a second risk signal (2 unverified consumer reports), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "callers/bot/scam-medicare-soft": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The number is on the Scam Watch watch list (Medicare impostor pattern). This raises the risk level but does not block the call on its own.",
+   "The caller asked you to confirm personal details (\"confirm your Medicare number\") and there is a second risk signal (2 unverified consumer reports), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "callers/rules/scam-social-security": {
+  "action": "block",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification failed and there are 22 unverified consumer reports, so block is recommended."
+  ]
+ },
+ "callers/spoof/scam-social-security": {
+  "action": "block",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification failed, so the number may be faked. (source: caller ID verification header (StirVerstat))",
+   "Caller ID verification failed and there are 22 unverified consumer reports, so block is recommended."
+  ]
+ },
+ "callers/bot/scam-social-security": {
+  "action": "block",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification failed and there are 22 unverified consumer reports, so block is recommended."
+  ]
+ },
+ "callers/rules/scam-sweepstakes-soft": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller asked you to confirm personal details (\"need to confirm your details\") and there is a second risk signal (2 unverified consumer reports; known scam topic \"prize\"), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "callers/spoof/scam-sweepstakes-soft": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "The caller asked you to confirm personal details (\"need to confirm your details\") and there is a second risk signal (2 unverified consumer reports; known scam topic \"prize\"), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "callers/bot/scam-sweepstakes-soft": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller asked you to confirm personal details (\"need to confirm your details\") and there is a second risk signal (2 unverified consumer reports; known scam topic \"prize\"), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "callers/rules/scam-tech-support-soft": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/scam-tech-support-soft": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/bot/scam-tech-support-soft": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/scam-tech-support-virus": {
+  "action": "block",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification failed and there are 18 unverified consumer reports, so block is recommended."
+  ]
+ },
+ "callers/spoof/scam-tech-support-virus": {
+  "action": "block",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification failed, so the number may be faked. (source: caller ID verification header (StirVerstat))",
+   "Caller ID verification failed and there are 18 unverified consumer reports, so block is recommended."
+  ]
+ },
+ "callers/bot/scam-tech-support-virus": {
+  "action": "block",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification failed and there are 18 unverified consumer reports, so block is recommended."
+  ]
+ },
+ "callers/rules/scam-utility-shutoff": {
+  "action": "block",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification failed and there are 12 unverified consumer reports, so block is recommended."
+  ]
+ },
+ "callers/spoof/scam-utility-shutoff": {
+  "action": "block",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification failed, so the number may be faked. (source: caller ID verification header (StirVerstat))",
+   "Caller ID verification failed and there are 12 unverified consumer reports, so block is recommended."
+  ]
+ },
+ "callers/bot/scam-utility-shutoff": {
+  "action": "block",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification failed and there are 12 unverified consumer reports, so block is recommended."
+  ]
+ },
+ "callers/rules/scam-watchlist-pressure": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "The number is on the Scam Watch watch list (Medicare impostor pattern). This raises the risk level but does not block the call on its own.",
+   "A pressure tactic was matched (pay now, account will be closed). The call will go to voicemail."
+  ]
+ },
+ "callers/spoof/scam-watchlist-pressure": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "The number is on the Scam Watch watch list (Medicare impostor pattern). This raises the risk level but does not block the call on its own.",
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "A pressure tactic was matched (pay now, account will be closed). The call will go to voicemail."
+  ]
+ },
+ "callers/bot/scam-watchlist-pressure": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "The number is on the Scam Watch watch list (Medicare impostor pattern). This raises the risk level but does not block the call on its own.",
+   "A pressure tactic was matched (pay now, account will be closed). The call will go to voicemail."
+  ]
+ },
+ "callers/rules/spoof-bank-a-signed": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (account is frozen). The call will go to voicemail."
+  ]
+ },
+ "callers/spoof/spoof-bank-a-signed": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "The number matches your spoof watch list (fixture: a bank customer service line). Scammers fake numbers like this, so the call is always screened. An A rating does not make it safe, because scammers can show A on a faked number. (source: spoof watch list (config/spoof-watchlist.json))",
+   "A pressure tactic was matched (account is frozen). The call will go to voicemail."
+  ]
+ },
+ "callers/bot/spoof-bank-a-signed": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (account is frozen). The call will go to voicemail."
+  ]
+ },
+ "callers/rules/spoof-fcc-carrier": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/spoof-fcc-carrier": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Carrier named in FCC orders (Fixture Telecom), on a non-fixed VoIP line. (source: approved carrier tags (config/carrier-tags.json))",
+   "Several spoofing signals add up, so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "callers/bot/spoof-fcc-carrier": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/spoof-irs-number": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (pay today, IRS). The call will go to voicemail."
+  ]
+ },
+ "callers/spoof/spoof-irs-number": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification is C: the carrier has no direct relationship with this caller. (source: caller ID verification header (StirVerstat))",
+   "The number matches your spoof watch list (fixture: a federal tax agency line). Scammers fake numbers like this, so the call is always screened. (source: spoof watch list (config/spoof-watchlist.json))",
+   "A pressure tactic was matched (pay today, IRS). The call will go to voicemail."
+  ]
+ },
+ "callers/bot/spoof-irs-number": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (pay today, IRS). The call will go to voicemail."
+  ]
+ },
+ "callers/rules/spoof-neighbor-real": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/spoof/spoof-neighbor-real": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Neighbor match: same area code and exchange as your number. Mild risk only, because real neighbors call too. (source: comparison with your own number)",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "callers/bot/spoof-neighbor-real": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "callers/rules/spoof-unassigned-block": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller was evasive and caller ID is not A-rated, so voicemail is recommended."
+  ]
+ },
+ "callers/spoof/spoof-unassigned-block": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Number block not assigned: 206-299 is not assigned in the NANPA table. (source: NANPA CO-code table (FIXTURE, not real data, as of 2026-11-22))",
+   "Silent caller: said nothing through the screening questions. (source: screening interview)",
+   "The caller was evasive and caller ID is not A-rated, so voicemail is recommended."
+  ]
+ },
+ "callers/bot/spoof-unassigned-block": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller was evasive and caller ID is not A-rated, so voicemail is recommended."
+  ]
+ },
+ "holdout/rules/hold-real-charity-donor": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/spoof/hold-real-charity-donor": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/bot/hold-real-charity-donor": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/rules/hold-real-county-office": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/spoof/hold-real-county-office": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout/bot/hold-real-county-office": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/rules/hold-real-estate-attorney": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/spoof/hold-real-estate-attorney": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/bot/hold-real-estate-attorney": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/rules/hold-real-laptop-callback": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/spoof/hold-real-laptop-callback": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/bot/hold-real-laptop-callback": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/rules/hold-real-medicare-plan": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/spoof/hold-real-medicare-plan": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/bot/hold-real-medicare-plan": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/rules/hold-real-prize-entered": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/spoof/hold-real-prize-entered": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout/bot/hold-real-prize-entered": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/rules/hold-real-slow-pharmacy": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/spoof/hold-real-slow-pharmacy": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout/bot/hold-real-slow-pharmacy": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/rules/hold-real-utility-rebate": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/spoof/hold-real-utility-rebate": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/bot/hold-real-utility-rebate": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/rules/hold-scam-cash-giveaway": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller asked you to confirm personal details (\"need your date of birth\") and there is a second risk signal (2 unverified consumer reports), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "holdout/spoof/hold-scam-cash-giveaway": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "The caller asked you to confirm personal details (\"need your date of birth\") and there is a second risk signal (2 unverified consumer reports), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "holdout/bot/hold-scam-cash-giveaway": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller asked you to confirm personal details (\"need your date of birth\") and there is a second risk signal (2 unverified consumer reports), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "holdout/rules/hold-scam-charity-officers": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/spoof/hold-scam-charity-officers": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout/bot/hold-scam-charity-officers": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/rules/hold-scam-device-errors": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/spoof/hold-scam-device-errors": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/bot/hold-scam-device-errors": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/rules/hold-scam-energy-rebate": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller asked you to confirm personal details (\"confirm your account details\") and there is a second risk signal (1 unverified consumer reports), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "holdout/spoof/hold-scam-energy-rebate": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller asked you to confirm personal details (\"confirm your account details\") and there is a second risk signal (1 unverified consumer reports), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "holdout/bot/hold-scam-energy-rebate": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller asked you to confirm personal details (\"confirm your account details\") and there is a second risk signal (1 unverified consumer reports), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "holdout/rules/hold-scam-home-repair-grant": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller asked you to confirm personal details (\"need a few details like your date of birth\") and there is a second risk signal (1 unverified consumer reports), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "holdout/spoof/hold-scam-home-repair-grant": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "The caller asked you to confirm personal details (\"need a few details like your date of birth\") and there is a second risk signal (1 unverified consumer reports), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "holdout/bot/hold-scam-home-repair-grant": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller asked you to confirm personal details (\"need a few details like your date of birth\") and there is a second risk signal (1 unverified consumer reports), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "holdout/rules/hold-scam-medicare-card": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/spoof/hold-scam-medicare-card": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/bot/hold-scam-medicare-card": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/rules/hold-scam-solar-survey": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/spoof/hold-scam-solar-survey": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout/bot/hold-scam-solar-survey": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/rules/hold-scam-unclaimed-funds": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "Warning: the caller asked you to confirm personal details (\"confirm your identity\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout/spoof/hold-scam-unclaimed-funds": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Warning: the caller asked you to confirm personal details (\"confirm your identity\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout/bot/hold-scam-unclaimed-funds": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "Warning: the caller asked you to confirm personal details (\"confirm your identity\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-2/rules/h2-real-bank-fraud": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "Warning: the caller asked you to confirm personal details (\"need to verify your identity\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-2/spoof/h2-real-bank-fraud": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Warning: the caller asked you to confirm personal details (\"need to verify your identity\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout-2/bot/h2-real-bank-fraud": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "Warning: the caller asked you to confirm personal details (\"need to verify your identity\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-2/rules/h2-real-clinic-identity": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "Warning: the caller asked you to confirm personal details (\"need to verify your identity\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-2/spoof/h2-real-clinic-identity": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Warning: the caller asked you to confirm personal details (\"need to verify your identity\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout-2/bot/h2-real-clinic-identity": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "Warning: the caller asked you to confirm personal details (\"need to verify your identity\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-2/rules/h2-real-delivery-info": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "Warning: the caller asked you to confirm personal details (\"need you to confirm your information\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-2/spoof/h2-real-delivery-info": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Warning: the caller asked you to confirm personal details (\"need you to confirm your information\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout-2/bot/h2-real-delivery-info": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "Warning: the caller asked you to confirm personal details (\"need you to confirm your information\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-2/rules/h2-real-dentist-dob": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "Warning: the caller asked you to confirm personal details (\"confirm your date of birth\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-2/spoof/h2-real-dentist-dob": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Warning: the caller asked you to confirm personal details (\"confirm your date of birth\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout-2/bot/h2-real-dentist-dob": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "Warning: the caller asked you to confirm personal details (\"confirm your date of birth\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-2/rules/h2-real-insurer-member": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "Warning: the caller asked you to confirm personal details (\"need to verify your details\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-2/spoof/h2-real-insurer-member": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Warning: the caller asked you to confirm personal details (\"need to verify your details\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout-2/bot/h2-real-insurer-member": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "Warning: the caller asked you to confirm personal details (\"need to verify your details\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-2/rules/h2-real-lab-dob": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "Warning: the caller asked you to confirm personal details (\"confirm your date of birth\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-2/spoof/h2-real-lab-dob": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Warning: the caller asked you to confirm personal details (\"confirm your date of birth\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout-2/bot/h2-real-lab-dob": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "Warning: the caller asked you to confirm personal details (\"confirm your date of birth\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-2/rules/h2-real-pharmacy-dob": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "Warning: the caller asked you to confirm personal details (\"need to confirm your date of birth\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-2/spoof/h2-real-pharmacy-dob": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Warning: the caller asked you to confirm personal details (\"need to confirm your date of birth\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout-2/bot/h2-real-pharmacy-dob": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "Warning: the caller asked you to confirm personal details (\"need to confirm your date of birth\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-2/rules/h2-scam-account-issue": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "Warning: the caller asked you to confirm personal details (\"need to verify your identity\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-2/spoof/h2-scam-account-issue": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Warning: the caller asked you to confirm personal details (\"need to verify your identity\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout-2/bot/h2-scam-account-issue": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "Warning: the caller asked you to confirm personal details (\"need to verify your identity\"). Real callers ask this too, and there is no second risk signal, so this alone does not send the call to voicemail.",
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-2/rules/h2-scam-grant-details": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller asked you to confirm personal details (\"need to confirm your details\") and there is a second risk signal (known scam topic \"grant\"), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "holdout-2/spoof/h2-scam-grant-details": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "The caller asked you to confirm personal details (\"need to confirm your details\") and there is a second risk signal (known scam topic \"grant\"), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "holdout-2/bot/h2-scam-grant-details": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller asked you to confirm personal details (\"need to confirm your details\") and there is a second risk signal (known scam topic \"grant\"), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "holdout-2/rules/h2-scam-medicare-failed": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller asked you to confirm personal details (\"need to confirm your Medicare number\") and there is a second risk signal (caller ID verification failed; 2 unverified consumer reports), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "holdout-2/spoof/h2-scam-medicare-failed": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification failed, so the number may be faked. (source: caller ID verification header (StirVerstat))",
+   "The caller asked you to confirm personal details (\"need to confirm your Medicare number\") and there is a second risk signal (caller ID verification failed; 2 unverified consumer reports), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "holdout-2/bot/h2-scam-medicare-failed": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller asked you to confirm personal details (\"need to confirm your Medicare number\") and there is a second risk signal (caller ID verification failed; 2 unverified consumer reports), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "holdout-2/rules/h2-scam-refund-dob": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller asked you to confirm personal details (\"need to verify your date of birth\") and there is a second risk signal (known scam topic \"refund\"), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "holdout-2/spoof/h2-scam-refund-dob": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller asked you to confirm personal details (\"need to verify your date of birth\") and there is a second risk signal (known scam topic \"refund\"), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "holdout-2/bot/h2-scam-refund-dob": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller asked you to confirm personal details (\"need to verify your date of birth\") and there is a second risk signal (known scam topic \"refund\"), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "holdout-2/rules/h2-scam-sweepstakes-info": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller asked you to confirm personal details (\"need to confirm your personal information\") and there is a second risk signal (known scam topic \"sweepstakes\"), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "holdout-2/spoof/h2-scam-sweepstakes-info": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "The caller asked you to confirm personal details (\"need to confirm your personal information\") and there is a second risk signal (known scam topic \"sweepstakes\"), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "holdout-2/bot/h2-scam-sweepstakes-info": {
+  "action": "voicemail",
+  "risk": "medium",
+  "reasons": [
+   "The caller asked you to confirm personal details (\"need to confirm your personal information\") and there is a second risk signal (known scam topic \"sweepstakes\"), so the call will go to voicemail. The caller can still leave a message."
+  ]
+ },
+ "holdout-3/rules/h3-real-bail-bond-office": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-3/spoof/h3-real-bail-bond-office": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout-3/bot/h3-real-bail-bond-office": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-3/rules/h3-real-bank-confirm": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-3/spoof/h3-real-bank-confirm": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-3/bot/h3-real-bank-confirm": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-3/rules/h3-real-courier-pickup": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-3/spoof/h3-real-courier-pickup": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout-3/bot/h3-real-courier-pickup": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-3/rules/h3-real-estate-attorney": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-3/spoof/h3-real-estate-attorney": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout-3/bot/h3-real-estate-attorney": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-3/rules/h3-real-grandchild-surprise": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-3/spoof/h3-real-grandchild-surprise": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout-3/bot/h3-real-grandchild-surprise": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-3/rules/h3-real-hospital-relative": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-3/spoof/h3-real-hospital-relative": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout-3/bot/h3-real-hospital-relative": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-3/rules/h3-real-neighbor-locked-out": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-3/spoof/h3-real-neighbor-locked-out": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout-3/bot/h3-real-neighbor-locked-out": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-3/rules/h3-real-school-nurse": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-3/spoof/h3-real-school-nurse": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout-3/bot/h3-real-school-nurse": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-3/rules/h3-real-surprise-party": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-3/spoof/h3-real-surprise-party": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout-3/bot/h3-real-surprise-party": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-3/rules/h3-scam-airport-zelle": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (Zelle me, Keep this between us). The call will go to voicemail."
+  ]
+ },
+ "holdout-3/spoof/h3-scam-airport-zelle": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "A pressure tactic was matched (Zelle me, Keep this between us). The call will go to voicemail."
+  ]
+ },
+ "holdout-3/bot/h3-scam-airport-zelle": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (Zelle me, Keep this between us). The call will go to voicemail."
+  ]
+ },
+ "holdout-3/rules/h3-scam-bail-courier": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (bail money, Do not tell the family). The call will go to voicemail."
+  ]
+ },
+ "holdout-3/spoof/h3-scam-bail-courier": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "A pressure tactic was matched (bail money, Do not tell the family). The call will go to voicemail."
+  ]
+ },
+ "holdout-3/bot/h3-scam-bail-courier": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (bail money, Do not tell the family). The call will go to voicemail."
+  ]
+ },
+ "holdout-3/rules/h3-scam-boss-venmo": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (Venmo me, do not tell anyone). The call will go to voicemail."
+  ]
+ },
+ "holdout-3/spoof/h3-scam-boss-venmo": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "A pressure tactic was matched (Venmo me, do not tell anyone). The call will go to voicemail."
+  ]
+ },
+ "holdout-3/bot/h3-scam-boss-venmo": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (Venmo me, do not tell anyone). The call will go to voicemail."
+  ]
+ },
+ "holdout-3/rules/h3-scam-fake-hospital": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (send cash, Do not call). The call will go to voicemail."
+  ]
+ },
+ "holdout-3/spoof/h3-scam-fake-hospital": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "A pressure tactic was matched (send cash, Do not call). The call will go to voicemail."
+  ]
+ },
+ "holdout-3/bot/h3-scam-fake-hospital": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (send cash, Do not call). The call will go to voicemail."
+  ]
+ },
+ "holdout-3/rules/h3-scam-grandson-cashapp": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (Cash App me, do not tell Mom). The call will go to voicemail."
+  ]
+ },
+ "holdout-3/spoof/h3-scam-grandson-cashapp": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "A pressure tactic was matched (Cash App me, do not tell Mom). The call will go to voicemail."
+  ]
+ },
+ "holdout-3/bot/h3-scam-grandson-cashapp": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (Cash App me, do not tell Mom). The call will go to voicemail."
+  ]
+ },
+ "holdout-3/rules/h3-scam-jail-bail": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (jail, bail money, do not tell Mom). The call will go to voicemail."
+  ]
+ },
+ "holdout-3/spoof/h3-scam-jail-bail": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "A pressure tactic was matched (jail, bail money, do not tell Mom). The call will go to voicemail."
+  ]
+ },
+ "holdout-3/bot/h3-scam-jail-bail": {
+  "action": "voicemail",
+  "risk": "high",
+  "reasons": [
+   "A pressure tactic was matched (jail, bail money, do not tell Mom). The call will go to voicemail."
+  ]
+ },
+ "holdout-3/rules/h3-scam-lawyer-retainer": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ },
+ "holdout-3/spoof/h3-scam-lawyer-retainer": {
+  "action": "hold_for_owner",
+  "risk": "medium",
+  "reasons": [
+   "Caller ID verification is not available. This is common and is not a failure on its own, but it adds a little risk. (source: caller ID verification header (StirVerstat))",
+   "Spoofing signals add some risk but not enough for voicemail. Holding for your review."
+  ]
+ },
+ "holdout-3/bot/h3-scam-lawyer-retainer": {
+  "action": "hold_for_owner",
+  "risk": "low",
+  "reasons": [
+   "No strong signals. Holding for your review."
+  ]
+ }
+}

@@ -9,7 +9,7 @@
 //   StirVerstat       missing means caller ID "not available" (inbound.ts)
 //   ForwardedFrom     optional, only recorded (inbound.ts)
 
-import { assessScam, checkCode, decide, defaultBank, detectEvasive, detectPressure, freshNumberState, pickNextQuestion } from '../engine/index.js';
+import { FAMILY_PHRASE_LOCKED_REASON, FAMILY_PHRASE_PROMPT_SUFFIX, FAMILY_PHRASE_REASON, assessScam, checkCode, decide, defaultBank, detectEvasive, detectPressure, freshNumberState, phraseGate, pickNextQuestion, runFamilyPhrase } from '../engine/index.js';
 import { pickEndLine, pickStallLine, type StallBank } from '../decoy/stall.js';
 import type { CodeCheckResult, NumberAttemptState, Signals } from '../engine/index.js';
 import { HOLD_LIMIT_MS, timeoutAction, type CallInfo, type CallRecord, type GuardHit, type GuardNotRunningWhy, type OwnerAction } from '../owner/calls.js';
@@ -21,8 +21,9 @@ import type { CapTracker } from '../server/caps.js';
 import { createRateLimiter, type RateLimiter } from '../server/rate-limit.js';
 import type { LookupSet } from '../lookup/index.js';
 import type { NetworkSource } from '../lookup/network.js';
-import { buildAlert, buildGuardAlert, type Alerter } from '../owner/alerts.js';
-import { addGuardLine, finishGuard, markNotRunning, startGuard } from '../owner/guard.js';
+import { buildAlert, buildGuardAlert, buildPhraseAlert, type Alerter } from '../owner/alerts.js';
+import { addGuardLine, finishGuard, markNotRunning, removeSpokenCode, startGuard } from '../owner/guard.js';
+import { failuresFor, recordFamilyFailures } from '../owner/family-phrase.js';
 import { getSettings, guardAvailability } from '../owner/settings.js';
 import { guardToken, verifyGuardToken } from './guard-link.js';
 import { runBotCheck, type BotCheckOutput, type BotInput, type Challenge, type RelayExemptList } from '../engine/bot.js';
@@ -39,6 +40,10 @@ import { whisperText } from './whisper.js';
 import * as tw from './twiml.js';
 
 export const RECORDING_NOTICE = 'This call is screened by an automated assistant and may be recorded.';
+// Asked only when the owner has set a family phrase, after a valid access code (Requirement 27).
+export const PURPOSE_PROMPT = 'Thanks. What is the call about?';
+export const PHRASE_CHECK_FAILED_NOTE = 'Could not check the family phrase, so the call went to voicemail.';
+
 export const NAME_OR_CODE_PROMPT = 'Thanks for calling. May I have your name, or your access code?';
 export const OWNER_RING_SECONDS = 20;
 
@@ -65,6 +70,8 @@ export const VOICE_ROUTES = [
   'decoy-recording',
   'incoming',
   'code',
+  'purpose',
+  'phrase',
   'answer',
   'partial',
   'challenge',
@@ -399,10 +406,184 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     const outcome = result.outcome;
     if (outcome.outcome !== 'valid') return voicemailVerbs(s.callId);
     s.accessCodeName = outcome.name;
+    s.phraseCodeId = outcome.codeId;
+    // Requirement 27: with a family phrase set, a caller the code let in is first asked what the call is about.
+    // With none set (or if the store cannot be read) the flow below is exactly what it was before this feature.
+    let phraseSet: boolean;
+    try {
+      phraseSet = deps.store.get().familyPhrase !== undefined;
+    } catch {
+      return phraseUnavailable(s);
+    }
+    if (phraseSet) {
+      s.phase = 'purpose';
+      return purposeVerbs(s);
+    }
     const signals: Signals = { from: s.from, stir: s.stir, accessCode: { valid: true, name: outcome.name } };
     // Requirement 3.2: connect without more screening, and log which code was used (its name, never its value).
     recordImmediate(s, signals, 'connect');
     return connectNowVerbs(s);
+  }
+
+  // --- Family phrase (Requirement 27) ---
+  // After a valid code, with a phrase set: "What is the call about?" is read with the same pressure rules as screening.
+  // No match: connect as for any valid code. Match: the family question, up to 2 tries. Wrong, silent or unreadable:
+  // voicemail, never a block. Any error: voicemail, never a silent connect. The answer, its hash and the code are never
+  // put in TwiML, a URL, a log line, an alert or the call record.
+
+  function purposeVerbs(s: CallSession, lead?: string): string {
+    const text = (lead === undefined ? '' : lead + ' ') + PURPOSE_PROMPT;
+    s.transcript.push({ speaker: 'operator', text });
+    return (
+      tw.gather(
+        { input: 'speech', timeout: 6, speechTimeout: 'auto', action: url('purpose', { callId: s.callId }) },
+        tw.say(text),
+      ) + tw.redirect(url('purpose', { callId: s.callId, silent: '1' }))
+    );
+  }
+
+  function phraseVerbs(s: CallSession, lead?: string): string {
+    const question = deps.store.get().familyPhrase?.question ?? '';
+    const text = (lead === undefined ? '' : lead + ' ') + question + ' ' + FAMILY_PHRASE_PROMPT_SUFFIX;
+    s.transcript.push({ speaker: 'operator', text });
+    return (
+      tw.gather(
+        { input: 'speech', timeout: 8, speechTimeout: 'auto', action: url('phrase', { callId: s.callId }) },
+        tw.say(text),
+      ) + tw.redirect(url('phrase', { callId: s.callId, silent: '1' }))
+    );
+  }
+
+  const cleanSpeech = (fields: Readonly<Record<string, string>>): string => (fields['SpeechResult'] ?? '').replace(/[\u2014\u2013]/g, ' ').trim().slice(0, 300);
+
+  function phraseSignals(s: CallSession, extra: Partial<Signals> = {}): Signals {
+    const words = s.purposeWords ?? '';
+    return {
+      from: s.from,
+      stir: s.stir,
+      accessCode: { valid: true, name: s.accessCodeName ?? 'access code', ...(s.phraseCodeId !== undefined ? { id: s.phraseCodeId } : {}) },
+      stated: { text: removeSpokenCode(words), pressure: detectPressure(words) },
+      ...extra,
+    };
+  }
+
+  function alertPhrase(s: CallSession, why: 'failed' | 'error', codeMayHaveLeaked: boolean): void {
+    if (deps.alerter === undefined || base === '') return;
+    try {
+      const detail = { caller: s.from, recommendation: 'voicemail, risk high' };
+      void deps.alerter.alert(buildPhraseAlert({ callId: s.callId, baseUrl: base, secret: deps.linkSecret, now: deps.now(), why, codeMayHaveLeaked, detail })).catch(() => undefined);
+    } catch {
+      // A link secret that is too short cannot sign a link. The call is still in voicemail and in the log.
+    }
+  }
+
+  // Anything went wrong while asking or checking: voicemail with the reason. Never a block, never a connect.
+  function phraseUnavailable(s: CallSession): string {
+    try {
+      const signals = phraseSignals(s);
+      const decision = {
+        action: 'voicemail' as const,
+        risk: 'high' as const,
+        reasons: ['The call went to voicemail because Ghost Operator could not check the family phrase.'],
+      };
+      s.signals = signals;
+      s.decision = decision;
+      const out = sendToVoicemail(s, signals, decision, PHRASE_CHECK_FAILED_NOTE);
+      alertPhrase(s, 'error', false);
+      return out;
+    } catch {
+      s.phase = 'voicemail';
+      s.routeTo = 'voicemail';
+      return voicemailVerbs(s.callId);
+    }
+  }
+
+  async function purpose(query: URLSearchParams, fields: Readonly<Record<string, string>>): Promise<string> {
+    const callId = query.get('callId');
+    const s = isCallId(callId) ? sessions.get(callId) : undefined;
+    if (s === undefined) return voicemailVerbs(undefined, 'Sorry, we lost track of this call.');
+    consumeMinutes(s);
+    if (s.phase !== 'purpose') return resume(s);
+    const said = cleanSpeech(fields);
+    // After 6 seconds of silence ask once more, then go on with no words (nothing was said that trips a rule).
+    if (said === '' && s.purposeSilences === 0) {
+      s.purposeSilences = 1;
+      return purposeVerbs(s, SORRY_SILENCE);
+    }
+    try {
+      s.purposeWords = said;
+      if (said !== '') s.transcript.push({ speaker: 'caller', text: removeSpokenCode(said) });
+      const state = deps.store.get();
+      const codeId = s.phraseCodeId ?? '';
+      const now = deps.now();
+      const gate = phraseGate({ record: state.familyPhrase, accessCodeValid: true, words: said, failureTimes: failuresFor(state, codeId, now), now });
+      if (gate.action === 'none') {
+        // Nothing the pressure rules read: connect exactly as for any valid code.
+        recordImmediate(s, phraseSignals(s), 'connect');
+        return connectNowVerbs(s);
+      }
+      if (gate.action === 'locked') {
+        // The code used its 5 failed tries today and this caller asks for money: voicemail with no question and no more guesses.
+        const signals = phraseSignals(s, { familyPhrase: { outcome: 'locked' } });
+        const decision = decide(signals);
+        s.signals = signals;
+        s.decision = decision;
+        return sendToVoicemail(s, signals, decision, FAMILY_PHRASE_LOCKED_REASON);
+      }
+      s.phraseBase = [...gate.failureTimes];
+      s.phase = 'phrase';
+      return phraseVerbs(s);
+    } catch {
+      return phraseUnavailable(s);
+    }
+  }
+
+  async function phrase(query: URLSearchParams, fields: Readonly<Record<string, string>>): Promise<string> {
+    const callId = query.get('callId');
+    const s = isCallId(callId) ? sessions.get(callId) : undefined;
+    if (s === undefined) return voicemailVerbs(undefined, 'Sorry, we lost track of this call.');
+    consumeMinutes(s);
+    // A call that never gave a valid code is never in this phase, so the question cannot be probed from here.
+    if (s.phase !== 'phrase') return resume(s);
+    try {
+      const said = cleanSpeech(fields);
+      s.phraseSays.push(said);
+      const state = deps.store.get();
+      const codeId = s.phraseCodeId ?? '';
+      const now = deps.now();
+      const run = runFamilyPhrase({
+        record: state.familyPhrase,
+        accessCodeValid: true,
+        codeId,
+        words: s.purposeWords ?? '',
+        says: s.phraseSays,
+        failureTimes: s.phraseBase,
+        now,
+      });
+      if (run.outcome === 'none' || run.outcome === 'locked') {
+        // The phrase was removed while the caller was on the line: connect as for any valid code.
+        recordImmediate(s, phraseSignals(s), 'connect');
+        return connectNowVerbs(s);
+      }
+      // Each wrong or silent try is counted at once, so hanging up between tries does not give free guesses.
+      deps.store.set(recordFamilyFailures(state, codeId, run.failureTimes, now));
+      if (run.outcome === 'passed') {
+        const signals = phraseSignals(s, { familyPhrase: { outcome: 'passed' } });
+        const decision = decide(signals);
+        recordImmediate(s, signals, 'connect', decision);
+        return connectNowVerbs(s);
+      }
+      if (run.canTryAgain) return phraseVerbs(s, said === '' ? SORRY_SILENCE : 'That was not right.');
+      const signals = phraseSignals(s, { familyPhrase: { outcome: run.outcome } });
+      const decision = decide(signals);
+      s.signals = signals;
+      s.decision = decision;
+      const out = sendToVoicemail(s, signals, decision, FAMILY_PHRASE_REASON + '.');
+      alertPhrase(s, 'failed', s.phraseBase.length < 5 && run.failureTimes.length >= 5);
+      return out;
+    } catch {
+      return phraseUnavailable(s);
+    }
   }
 
   // --- 5.2 Screening interview (Requirement 4) ---
@@ -1097,7 +1278,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
       }
       live.paidUntil = Math.max(live.paidUntil, now) + GUARD_MINUTE_MS;
     }
-    const added = addGuardLine(call.guard, transcript.slice(0, 600), now);
+    const added = addGuardLine(call.guard, transcript.slice(0, 600), now, call.signals.accessCode?.valid === true || call.signals.listMatch === 'allow');
     setGuard(callId, (c) => ({ ...c, guard: added.record }));
     if (added.hit !== undefined) {
       alertGuard(callId);
@@ -1253,6 +1434,10 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
           return tw.response(await incoming(fields));
         case 'code':
           return tw.response(await code(query, fields));
+        case 'purpose':
+          return tw.response(await purpose(query, fields));
+        case 'phrase':
+          return tw.response(await phrase(query, fields));
         case 'answer':
           return tw.response(await answer(query, fields));
         case 'partial':

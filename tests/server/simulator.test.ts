@@ -102,7 +102,7 @@ describe('simulator scenarios', () => {
     for (const s of SIM_SCENARIOS) {
       const text = JSON.stringify(s.call?.answers ?? s.text ?? '');
       expect(text).not.toContain(DEMO_CODE);
-      if (s.id !== 'valid-code') expect(s.call?.codeAttempts ?? []).not.toContain(DEMO_CODE);
+      if (s.id !== 'valid-code' && s.id !== 'leaked-code') expect(s.call?.codeAttempts ?? []).not.toContain(DEMO_CODE);
     }
   });
 
@@ -258,7 +258,7 @@ describe('simulator HTTP routes with no environment variables', () => {
     const base = 'http://localhost:' + running.port;
 
     const list = (await (await fetch(base + '/api/sim/scenarios')).json()) as { demoCode: string; scenarios: { id: string; call?: unknown }[] };
-    expect(list.scenarios.map((s) => s.id)).toEqual(['valid-code', 'no-code', 'real-sounding', 'soft-scam', 'hard-scam', 'voice-clone', 'friendly-then-gift-cards', 'text-scam', 'text-lookalike']);
+    expect(list.scenarios.map((s) => s.id)).toEqual(['valid-code', 'no-code', 'real-sounding', 'soft-scam', 'hard-scam', 'voice-clone', 'leaked-code', 'friendly-then-gift-cards', 'text-scam', 'text-lookalike']);
 
     const call = await fetch(base + '/api/sim/call', { method: 'POST', body: JSON.stringify(SIM_SCENARIOS.find((s) => s.id === 'hard-scam')?.call) });
     const body = (await call.json()) as { result: SimCallResult };

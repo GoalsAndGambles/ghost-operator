@@ -33,8 +33,8 @@ const SIMULATOR = '/simulator.html';
 const DEMO_DESK = '/owner.html?demo=1';
 
 // A piece that fades in at `at` ms.
-function cue(at: number, inner: string, cls = '', id = ''): string {
-  return '<div class="cue ' + cls + '" data-at="' + at + '"' + (id !== '' ? ' id="' + id + '"' : '') + '>' + inner + '</div>';
+function cue(at: number, inner: string, cls = '', id = '', attrs = ''): string {
+  return '<div class="cue ' + cls + '" data-at="' + at + '"' + (id !== '' ? ' id="' + id + '"' : '') + attrs + '>' + inner + '</div>';
 }
 
 // Two pieces in the same place: `before` until `at`, then `after`. The cell keeps its size, so nothing shifts.
@@ -161,7 +161,7 @@ function sceneNumbers(scene: SceneDef, d: SceneData): string {
     cue(300,
       '<table class="eval-table"><caption>Rules only, per set. Scripted callers, not real calls.</caption><thead><tr><th scope="col">Set</th><th scope="col">Real callers blocked</th>' +
       '<th scope="col">Real callers sent to voicemail</th><th scope="col">Real callers challenged</th><th scope="col">Scams caught</th><th scope="col">Scams missed</th></tr></thead><tbody>' +
-      rows + '</tbody></table>', 'eval-wrap') +
+      rows + '</tbody></table>', 'eval-wrap', '', ' role="region" tabindex="0" aria-label="Eval results table, scrolls sideways"') +
     '<div class="eval-pair">' +
     cue(4500,
       '<div class="eval-notes"><h3>Also in the eval</h3>' +
@@ -295,11 +295,13 @@ function sceneVoiceClone(scene: SceneDef, d: SceneData): string {
   if (wait !== null) return wait;
   const clone = callOf(d, CLONE_ID);
   const valid = callOf(d, 'valid-code');
-  if (clone === undefined || valid === undefined) return wrap(scene, renderFailure());
+  const leaked = callOf(d, 'leaked-code');
+  if (clone === undefined || valid === undefined || leaked === undefined) return wrap(scene, renderFailure());
   return wrap(scene,
-    '<div class="cols cols-2">' +
-    cue(300, '<h3 class="col-title">No code</h3>' + renderVerdict(clone, CLONE_ID), 'col') +
-    cue(7500, '<h3 class="col-title">With the family code</h3>' + renderVerdict(valid), 'col', 'cue-valid') +
+    '<div class="cols cols-3">' +
+    cue(300, '<h3 class="col-title">No code</h3>' + renderVerdict(clone, CLONE_ID, 'Verdict: caller without the code'), 'col') +
+    cue(6500, '<h3 class="col-title">With the family code</h3>' + renderVerdict(valid, undefined, 'Verdict: caller with the code'), 'col', 'cue-valid') +
+    cue(13000, '<h3 class="col-title">Leaked code, family phrase</h3>' + renderVerdict(leaked, undefined, 'Verdict: leaked code, family phrase not known', false), 'col') +
     '</div>');
 }
 

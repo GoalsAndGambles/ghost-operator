@@ -45,6 +45,8 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
   let hotspots: HotspotsView | undefined;
   let recent: readonly RecentView[] = [];
   let networkError = '';
+  // The normalized answer, kept for exactly one draw right after saving (Requirement 27.3).
+  let shownOnce: string | undefined;
 
   const key = (): string => sessionStorage.getItem(KEY_NAME) ?? '';
 
@@ -156,11 +158,12 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
     if (data === undefined) return;
     const d = data;
     const body =
-      tab === 'log' ? renderLog(d.log) : tab === 'texts' ? renderTexts(d) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : tab === 'network' ? renderNetwork() : tab === 'voice' ? '<div id="voice-host"></div>' : tab === 'settings' ? renderSettings(d) : renderCodes(d);
+      tab === 'log' ? renderLog(d.log) : tab === 'texts' ? renderTexts(d) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : tab === 'network' ? renderNetwork() : tab === 'voice' ? '<div id="voice-host"></div>' : tab === 'settings' ? renderSettings(d, { shownOnce, demo: inDemo() }) : renderCodes(d);
     host.innerHTML =
       '<nav aria-label="Dashboard"><ul class="tabs">' +
       TABS.map((t) => '<li><button type="button" data-tab="' + t.id + '"' + (t.id === tab ? ' aria-current="true"' : '') + '>' + t.label + '</button></li>').join('') +
       '</ul></nav><div id="tab-body">' + body + '</div><div id="card-view" aria-live="polite"></div>';
+    shownOnce = undefined;
     host.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) =>
       b.addEventListener('click', () => {
         tab = b.dataset['tab'] as Tab;
@@ -175,7 +178,18 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
         void call('/api/owner/card?id=' + encodeURIComponent(b.dataset['openCard'] ?? ''), key()).then((r) => {
           const view = host.querySelector('#card-view');
           if (view && r.json.card) {
-            view.innerHTML = renderReviewCard(r.json.card);
+            view.innerHTML = renderReviewCard(r.json.card, { revokeButton: true });
+            // One tap revokes the code (Requirement 27.7). The card stays open and says what happened.
+            view.querySelectorAll<HTMLButtonElement>('[data-revoke-code]').forEach((rb) =>
+              rb.addEventListener('click', () => {
+                rb.disabled = true;
+                void call('/api/owner/codes/revoke', key(), { id: rb.dataset['revokeCode'] }).then((rr) => {
+                  if (rr.status === 200) data = rr.json as DashboardData;
+                  rb.insertAdjacentHTML('afterend', '<p role="status" class="note">' + (rr.status === 200 ? 'The code is revoked. Make a new one on the Access codes tab.' : escapeHtml(rr.json.error ?? 'That did not work.')) + '</p>');
+                  if (rr.status !== 200) rb.disabled = false;
+                });
+              }),
+            );
             wireGuardButtons(view, async (id, hitId, kind) => {
               const g = await call('/api/owner/guard/respond', key(), { id, hitId, kind });
               return String((g.json as { message?: string }).message ?? g.json.error ?? 'Saved.');
@@ -231,6 +245,24 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
     });
     host.querySelector('[data-trusted-remove]')?.addEventListener('click', () => void send('/api/owner/trusted/remove', {}, 'trusted-error'));
     host.querySelector('[data-trusted-demo-confirm]')?.addEventListener('click', () => void send('/api/owner/trusted/confirm', {}, 'trusted-error'));
+    host.querySelector('#phrase-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const question = (host.querySelector('#phrase-question') as HTMLInputElement).value;
+      const answerField = host.querySelector('#phrase-answer') as HTMLInputElement;
+      const answer = answerField.value;
+      answerField.value = '';
+      void call('/api/owner/family-phrase', key(), { question, answer }).then((r) => {
+        if (r.status === 200) {
+          data = r.json as DashboardData;
+          shownOnce = (r.json as { answerShownOnce?: string }).answerShownOnce;
+          draw();
+        } else {
+          const el = host.querySelector('#phrase-error');
+          if (el) el.textContent = r.json.error ?? 'That did not work.';
+        }
+      });
+    });
+    host.querySelector('[data-phrase-remove]')?.addEventListener('click', () => void send('/api/owner/family-phrase/remove', {}, 'phrase-error'));
     host.querySelector('#code-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const name = (host.querySelector('#code-name') as HTMLInputElement).value;

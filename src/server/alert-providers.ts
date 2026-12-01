@@ -82,6 +82,15 @@ export interface EmailOptions {
 // call facts. An access code value never reaches this function: the detail type
 // has no field for one.
 export function buildEmailText(alert: Alert): string {
+  if (alert.kind === 'phrase') {
+    return [
+      'Ghost Operator: ' + alert.body,
+      '',
+      ...(alert.detail === undefined ? [] : ['Caller ID number: ' + alert.detail.caller, '']),
+      'Open the review card:',
+      alert.url,
+    ].join('\n');
+  }
   if (alert.kind === 'guard') {
     return [
       'Ghost Operator: the live call guard saw a scam sign on a call you accepted.',

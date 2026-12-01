@@ -18,6 +18,9 @@ export interface GuardFinding {
   readonly why: string;
 }
 
+// Said to the owner when a caller they already know (a valid access code or the allow list) uses a pressure tactic (Requirement 27.10).
+export const CALL_BACK_ADVICE = 'Hang up and call them on the number you already have.';
+
 export const SECRECY_CATEGORY = 'secrecy and urgent money';
 
 export const GUARD_WHY: Readonly<Record<string, string>> = {

@@ -33,8 +33,8 @@ function shell(): string {
     '<button type="button" id="c-play" class="pitch-btn primary">Play</button>' +
     '<button type="button" id="c-next" class="pitch-btn">Next</button>' +
     '<button type="button" id="c-restart" class="pitch-btn">Restart</button>' +
-    '<p id="reduced-note" class="note" hidden>Reduced motion is on. Scenes change only when you press Next, Back or a scene number.</p>' +
     '</div>' +
+    '<p id="reduced-note" class="note" hidden>Reduced motion is on. Scenes change only when you press Next, Back or a scene number.</p>' +
     '<div class="progress-wrap"><div class="progress" role="progressbar" aria-label="Pitch progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Not started"><span id="bar"></span></div>' +
     '<p id="progress-name" class="progress-name">Press Play to start</p></div>' +
     '<ol class="scene-list" aria-label="Scenes">' +

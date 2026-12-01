@@ -36,6 +36,14 @@ export interface StatedReason {
 export interface AccessCodeGiven {
   readonly valid: true;
   readonly name: string;
+  // The code's record id, so the owner's card can offer to revoke it. Never the code value.
+  readonly id?: string;
+}
+
+// What happened when a caller with a valid code was asked the family phrase (Requirement 27). Absent when
+// no phrase is set or the caller was not asked. Carries no answer and no hash.
+export interface FamilyPhraseSignal {
+  readonly outcome: 'passed' | 'failed' | 'no_answer' | 'locked';
 }
 
 // What the Scam Exchange said about the caller number (Requirement 15.5, 16).
@@ -103,6 +111,7 @@ export interface Signals {
   readonly stated?: StatedReason;
   readonly evasive?: boolean;
   readonly accessCode?: AccessCodeGiven;
+  readonly familyPhrase?: FamilyPhraseSignal;
   readonly network?: NetworkFlag;
   // Spoofing and number-cycling signals (task 15). Absent means not computed.
   readonly spoof?: SpoofResult;

@@ -6,6 +6,9 @@ import type { SimCallInput } from './simulator.js';
 
 export const DEMO_CODE = 'maple1947';
 export const DEMO_CODE_NAME = 'Family (demo)';
+// A fixed, public, clearly fictional family phrase for the simulator only (Requirement 27.11). Not an owner's phrase.
+export const DEMO_PHRASE_QUESTION = 'What was the name of our first dog, in this demo?';
+export const DEMO_PHRASE_ANSWER = 'biscuit (demo)';
 
 export interface SimScenario {
   readonly id: string;
@@ -125,6 +128,22 @@ export const SIM_SCENARIOS: readonly SimScenario[] = [
       },
       codeAttempts: [],
       networkFlagged: false,
+    },
+  },
+  {
+    id: 'leaked-code',
+    title: 'Cloned voice with a leaked code',
+    blurb: 'Simulated, text only, no audio. A scammer has the family access code and a cloned grandson voice, and asks for money and secrecy. The owner has set a family question. The caller cannot answer it twice and goes to voicemail. The code is the first layer and the family phrase is the second.',
+    kind: 'call',
+    call: {
+      number: '+17275550188',
+      lookups: { available: true, stir: 'B', lineType: 'voip', carrier: 'Simulated VoIP', callerName: '', issuedIn: 'Tampa, FL', ftcCount: 0 },
+      answers: NONE,
+      codeAttempts: [DEMO_CODE],
+      networkFlagged: false,
+      callerWords: 'Grandma, it is Tyler. Please send me money right now, and do not tell Mom or Dad.',
+      familyPhrase: true,
+      phraseAnswers: ['Rex', 'it was Max'],
     },
   },
   {

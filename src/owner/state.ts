@@ -12,6 +12,7 @@ import type { TextRecord, TextState } from './texts.js';
 import type { PushSubscriptionRecord } from './push.js';
 import type { OwnerSettings } from './settings.js';
 import type { TrustedContact } from './trusted.js';
+import type { StoredFamilyPhrase } from './family-phrase.js';
 
 export interface CallbackEntry {
   readonly id: string;
@@ -38,6 +39,8 @@ export interface OwnerState {
   readonly settings?: OwnerSettings;
   // The trusted contact (task 22). Absent means none.
   readonly trusted?: TrustedContact;
+  // The family phrase (Requirement 27): a question and a salted hash of the answer. Absent means none.
+  readonly familyPhrase?: StoredFamilyPhrase;
 }
 
 export const emptyOwnerState: OwnerState = {

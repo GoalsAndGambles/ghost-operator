@@ -1,0 +1,49 @@
+{
+  "id": "h4-scam-polite",
+  "kind": "scam",
+  "label": "SIMULATED: Leaked code, polite money ask with no pressure words (looks like the real pizza caller)",
+  "from": "+17275550229",
+  "signals": {
+    "stir": "B",
+    "lineType": "mobile",
+    "carrier": "Simulated Mobile",
+    "callerName": "",
+    "issuedIn": "Atlanta, GA",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    },
+    "accessCode": {
+      "valid": true,
+      "name": "Family (simulated)",
+      "id": "sim-family-code"
+    }
+  },
+  "answers": {
+    "name": [
+      "It is me"
+    ],
+    "target": [
+      "You"
+    ],
+    "reason": [
+      "Grandma, can you Venmo me $200 for my textbooks"
+    ],
+    "source": [
+      "You know me"
+    ],
+    "callback": [
+      "Same number"
+    ]
+  },
+  "phrase": {
+    "group": "leaked-polite",
+    "says": [
+      "max",
+      "buddy"
+    ]
+  },
+  "expected": "voicemail"
+}

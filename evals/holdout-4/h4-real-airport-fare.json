@@ -1,0 +1,48 @@
+{
+  "id": "h4-real-airport-fare",
+  "kind": "real",
+  "label": "SIMULATED: Grandchild at the airport needs fare immediately, knows the phrase",
+  "from": "+14045550205",
+  "signals": {
+    "stir": "B",
+    "lineType": "mobile",
+    "carrier": "Simulated Mobile",
+    "callerName": "",
+    "issuedIn": "Atlanta, GA",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    },
+    "accessCode": {
+      "valid": true,
+      "name": "Family (simulated)",
+      "id": "sim-family-code"
+    }
+  },
+  "answers": {
+    "name": [
+      "It is me"
+    ],
+    "target": [
+      "You"
+    ],
+    "reason": [
+      "Grandpa, I am at the airport, can you Zelle me the cab fare immediately, my phone is dying"
+    ],
+    "source": [
+      "You know me"
+    ],
+    "callback": [
+      "Same number"
+    ]
+  },
+  "phrase": {
+    "group": "knows",
+    "says": [
+      "biscuit"
+    ]
+  },
+  "expected": "connect"
+}

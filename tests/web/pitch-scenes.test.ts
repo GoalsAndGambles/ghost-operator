@@ -60,7 +60,7 @@ describe('pitch scenes', () => {
     }
     expect(SCENES.find((s) => s.id === 'real-caller')?.simScenarios).toEqual(['real-sounding']);
     expect(SCENES.find((s) => s.id === 'scam-call')?.simScenarios).toEqual(['hard-scam']);
-    expect(SCENES.find((s) => s.id === 'voice-clone')?.simScenarios).toEqual(['voice-clone', 'valid-code']);
+    expect(SCENES.find((s) => s.id === 'voice-clone')?.simScenarios).toEqual(['voice-clone', 'valid-code', 'leaked-code']);
     expect(SCENES.find((s) => s.id === 'gift-cards')?.simScenarios).toEqual(['friendly-then-gift-cards']);
     expect(SCENES.find((s) => s.id === 'scam-text')?.simScenarios).toEqual(['text-scam']);
   });
@@ -71,8 +71,8 @@ describe('pitch scenes', () => {
     }
   });
 
-  it('one play-through makes at most 7 simulator requests, far under the 30 a minute limit', () => {
-    expect(simulatorRequestBudget()).toBe(7);
+  it('one play-through makes at most 8 simulator requests (7 plus the leaked code scene), far under the 30 a minute limit', () => {
+    expect(simulatorRequestBudget()).toBe(8);
     expect(simulatorRequestBudget()).toBeLessThan(30);
   });
 

@@ -22,7 +22,7 @@ export const SCENES: readonly SceneDef[] = [
   { number: 2, id: 'idea', title: 'The idea in one line', criteria: ['Innovation'], durationMs: 9_000, simulated: false, simScenarios: [] },
   { number: 3, id: 'real-caller', title: 'A real caller gets through', criteria: ['Design', 'Potential Impact'], durationMs: 14_000, simulated: true, simScenarios: ['real-sounding'] },
   { number: 4, id: 'scam-call', title: 'A scam call', criteria: ['Potential Impact', 'Innovation'], durationMs: 17_000, simulated: true, simScenarios: ['hard-scam'] },
-  { number: 5, id: 'voice-clone', title: 'A cloned family voice, no code', criteria: ['Innovation'], durationMs: 14_000, simulated: true, simScenarios: ['voice-clone', 'valid-code'] },
+  { number: 5, id: 'voice-clone', title: 'A cloned family voice and a leaked code', criteria: ['Innovation'], durationMs: 19_000, simulated: true, simScenarios: ['voice-clone', 'valid-code', 'leaked-code'] },
   { number: 6, id: 'gift-cards', title: 'Friendly at first, then gift cards', criteria: ['Innovation', 'Potential Impact'], durationMs: 18_000, simulated: true, simScenarios: ['friendly-then-gift-cards'] },
   { number: 7, id: 'scam-text', title: 'A scam text, link never opened', criteria: ['Potential Impact'], durationMs: 10_000, simulated: true, simScenarios: ['text-scam'] },
   { number: 8, id: 'owner-desk', title: 'The owner desk and a trusted contact', criteria: ['Design'], durationMs: 11_000, simulated: true, simScenarios: [] },

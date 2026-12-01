@@ -85,19 +85,40 @@ function cloneNote(result: SimCallResult): string {
   );
 }
 
-export function renderVerdict(result: SimCallResult, scenarioId?: string): string {
+export const LEAKED_ID = 'leaked-code';
+
+// The leaked code story (Requirement 27.11): the code got the caller in, the family question is the second layer.
+function phraseNote(result: SimCallResult, interactive: boolean): string {
+  const fp = result.familyPhrase;
+  // Where the page cannot act on the button (the pitch), the reasons list already says everything, so no extra note takes room.
+  if (fp === undefined || !interactive) return '';
+  const passed = fp.outcome === 'passed';
+  return (
+    '<div class="clone-note">' +
+    '<p class="banner-sim"><strong>Simulated text.</strong> No real or cloned voice is played or made here. The family question and its answer are fictional and only exist in this demo.</p>' +
+    '<p>' + (passed
+      ? 'The caller knew the family phrase, so the call connects as it does for any valid code. Because the caller asked for money, the advice is the same. Hang up and call them on the number you already have.'
+      : 'A leaked code lets a scammer in. The family question is a second layer, and the caller could not answer it. The call went to voicemail and the code was not revoked. The owner decides.') + '</p>' +
+    (passed || !interactive ? '' : '<p><button type="button" class="small primary" data-real-grandson>See the real grandson answer it</button></p>') +
+    '</div>'
+  );
+}
+
+// interactive is false where the page cannot act on the buttons (the pitch page), so no dead button is drawn.
+export function renderVerdict(result: SimCallResult, scenarioId?: string, label = 'Verdict', interactive = true): string {
   const d = result.decision;
   const clone = scenarioId === CLONE_ID && d.action !== 'connect';
   const v = verdictFor(result);
   const guardWarned = connectedWithGuardWarning(result);
   return (
-    '<section class="panel verdict ' + v.css + '" aria-label="Verdict">' +
+    '<section class="panel verdict ' + v.css + '" aria-label="' + escapeHtml(label) + '">' +
     '<div class="verdict-head">' + lampLabel(v.lamp, escapeHtml(v.lampText)) + '</div>' +
     '<p class="verdict-word" id="verdict-word">' + escapeHtml(v.word) + '</p>' +
     ghostGuide(clone ? CLONE_GUIDE : guideLine(result)) +
     '<h2 class="verdict-sub">Engine decision' + (guardWarned ? ' at screening' : '') + ': ' + escapeHtml(ACTION_WORDS[d.action] ?? d.action) + ' (risk ' + escapeHtml(d.risk) + ')</h2>' +
     (guardWarned ? '<p class="warn">Live guard warning: a scam sign was heard after you connected the call. The warning and its two buttons are on the call timeline.</p>' : '') +
     (clone ? cloneNote(result) : '') +
+    phraseNote(result, interactive) +
     '<p>' + (guardWarned ? 'The call was screened, you connected it, and the live call guard is listening.' : escapeHtml(result.summary)) + '</p><h3>' + (guardWarned ? 'Why it was held at screening' : 'Why') + '</h3><ul class="reasons">' +
     d.reasons.map((r) => '<li>' + escapeHtml(r) + '</li>').join('') + '</ul>' +
     (result.missing.length > 0

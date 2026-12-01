@@ -121,6 +121,7 @@
 
 /* Scene 9 */
 .eval-wrap { overflow-x: auto; }
+.eval-wrap:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .eval-table { width: 100%; border-collapse: collapse; font-size: 1.05rem; background: var(--panel); }
 .eval-table caption { text-align: left; padding: 4px 0 6px; color: var(--muted); }
 .eval-table th, .eval-table td { padding: 5px 10px; border: 1px solid #2b3a2f; text-align: left; vertical-align: top; }
@@ -184,7 +185,9 @@
   .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
-  .controls { position: static; }
+  /* Small screens: Back, Play, Next and Restart stay fixed at the bottom; the padding keeps the end of a long scene clear of the bar. */
+  .controls { position: static; padding-bottom: 72px; }
+  .control-row { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; flex-wrap: nowrap; gap: 6px; padding: 8px 8px 10px; background: #0b130e; border-top: 2px solid var(--brass-dark); }
   .pitch-head h1 { font-size: 1.35rem; }
   .pitch-head h1 span { display: block; margin: 0; }
   .scene-head h2 { font-size: 1.5rem; }
@@ -193,7 +196,7 @@
   .end-say { font-size: 1.9rem; }
   .poster-say { font-size: 1.8rem; }
   .pitch-card dl.facts { grid-template-columns: 1fr; }
-  .pitch-btn { flex: 1 1 40%; }
+  .pitch-btn { flex: 1 1 0; min-width: 0; padding: 8px 4px; font-size: 1rem; }
 }
 
 /* Motion. Only when the visitor has not asked for less. */

@@ -1,0 +1,49 @@
+{
+  "id": "h4-scam-gift-cards",
+  "kind": "scam",
+  "label": "SIMULATED: Leaked code, gift cards, urgent",
+  "from": "+17275550226",
+  "signals": {
+    "stir": "B",
+    "lineType": "mobile",
+    "carrier": "Simulated Mobile",
+    "callerName": "",
+    "issuedIn": "Atlanta, GA",
+    "ftc": {
+      "count": 0,
+      "subjects": [],
+      "first": "2025-09-01",
+      "last": "2025-11-20"
+    },
+    "accessCode": {
+      "valid": true,
+      "name": "Family (simulated)",
+      "id": "sim-family-code"
+    }
+  },
+  "answers": {
+    "name": [
+      "It is me"
+    ],
+    "target": [
+      "You"
+    ],
+    "reason": [
+      "Go buy gift cards immediately and read me the numbers on the back"
+    ],
+    "source": [
+      "You know me"
+    ],
+    "callback": [
+      "Same number"
+    ]
+  },
+  "phrase": {
+    "group": "leaked",
+    "says": [
+      "buddy",
+      "rex"
+    ]
+  },
+  "expected": "voicemail"
+}
