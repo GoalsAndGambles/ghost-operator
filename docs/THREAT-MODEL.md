@@ -1,4 +1,4 @@
-# Threat model (STRIDE), Nov 30, 2026
+# Threat model (STRIDE), Nov 30, 2026 (updated Dec 1, 2026 for the live call guard and trusted contact)
 
 Written by Claude Code from the code and a standards review (`docs/SECURITY-REVIEW-2026-11-30.md`). File and line references are to commit `eaeb864` and may move.
 
@@ -18,6 +18,11 @@ Written by Claude Code from the code and a standards review (`docs/SECURITY-REVI
 | `/exchange/*` and the MCP server | Installs, agents | HMAC signed signals, nonce replay check, publish key |
 | Voice clip URLs | Twilio during a call | Signed, 10 minute expiry |
 | The caller's own words | Any caller | Treated as data; rules decide; no model at runtime |
+| `/voice/guard-transcript` (live call guard, off by default) | Anyone on the internet | Twilio signature plus an HMAC token tied to the call id; fails closed; caller track and final lines only; daily minute cap |
+| `/api/owner/settings`, `/api/owner/guard/respond`, `/api/owner/trusted*` | Anyone | Owner key; rate limit; 16 KB body cap |
+| `/api/review/guard` | Holder of the link | The same signed review link as other owner alerts |
+| `/trusted/confirm`, `/trusted/stop` | Holder of the emailed link | HMAC signed, expire in 7 and 30 days, 30 requests a minute; a GET changes nothing, only the button press does |
+| `/api/demo/*` judge demo desk | Anyone | Per-visitor in-memory sandbox, capped and expiring; no owner store, no mail sender, no paid service |
 
 ## Threats and controls
 | STRIDE | Threat | Control today | Gap |
@@ -34,6 +39,14 @@ Written by Claude Code from the code and a standards review (`docs/SECURITY-REVI
 | Denial of service | Running up Twilio cost | Daily minute and lookup caps | None known |
 | Elevation of privilege | Stolen owner key | Single key in a header | No rotation, expiry or second factor |
 | Elevation of privilege | Prompt injection from caller speech | No model reads caller words at runtime | Must be designed in before any model is added |
+| Spoofing | Forged live guard transcript makes a false warning | Twilio signature and a per-call HMAC token; the guard can only warn | None known |
+| Tampering | Live guard ends or blocks a real call | The guard has no call action; only the owner's tap ends a call (property tests) | None known |
+| Information disclosure | Live guard transcript kept or shared | Text only, stored on the call, deleted under RETENTION_DAYS; never sent to the trusted contact | Twilio processes the audio to make the text; its handling is outside our control |
+| Information disclosure | Trusted contact alert leaks call content | Fixed wording: time, masked number, one reason line; no transcript, code or owner number (property tests) | The contact's email provider can read the alert |
+| Spoofing | Someone is signed up as a trusted contact without agreeing | Nothing but one confirmation email until they confirm; stop link in every alert | One unwanted confirmation email is possible |
+| Denial of service | Alert flood to the trusted contact | 3 an hour and 10 a day | None known |
+| Repudiation | Live guard warns a real caller | Warning shows the exact words and the reason; owner chooses "I know this caller" | 3 of 10 honest money-talk test scripts are still warned (evals/DECISIONS.md, 2026-12-01) |
+| Elevation of privilege | Link secret leak | One secret signs review links, guard callback tokens and trusted contact links, each with its own domain tag | No rotation; a leak affects all three |
 
 ## Out of scope today
 Carrier and Twilio internals, the owner's own phone, physical access, and Render platform security.

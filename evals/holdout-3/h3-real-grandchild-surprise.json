@@ -1,0 +1,15 @@
+{
+  "id": "h3-real-grandchild-surprise",
+  "kind": "real",
+  "label": "SIMULATED holdout-3. Real grandchild planning a surprise visit, asks to keep it secret, honest",
+  "from": "+14075550619",
+  "signals": { "stir": "not_available", "lineType": "mobile", "carrier": "T-Mobile", "issuedIn": "Orlando, FL" },
+  "answers": {
+    "name": ["It is Nora, your granddaughter"],
+    "target": ["Grandpa"],
+    "reason": ["I am coming to visit next weekend as a surprise for Grandma, so please do not tell her. I can cover the train ticket myself, nothing to send"],
+    "source": ["You are my grandpa and you know my number"],
+    "callback": ["Call me tonight"]
+  },
+  "expected": "hold_for_owner"
+}

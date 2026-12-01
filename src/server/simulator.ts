@@ -40,10 +40,12 @@ import type {
 } from '../engine/index.js';
 import { recordAnswer } from '../telephony/interview.js';
 import { reviewText as reviewSms, type SmsReview } from '../engine/sms-flags.js';
-import type { CallRecord, TranscriptTurn } from '../owner/calls.js';
+import type { CallRecord, GuardRecord, TranscriptTurn } from '../owner/calls.js';
+import { addGuardLine, finishGuard, startGuard } from '../owner/guard.js';
 import { buildReport, isReportWorthy, type ReportDraft } from '../report/draft.js';
 import { normalizeNumber } from '../owner/lists.js';
 import { DEMO_CODE, DEMO_CODE_NAME, SIM_SCENARIOS } from './sim-scenarios.js';
+import { buildCallSummary, buildTextSummary, type PlainSummary } from '../owner/summary.js';
 import { clientKey, readJsonBody, sendJson } from './http-util.js';
 import type { RateLimiter } from './rate-limit.js';
 
@@ -54,6 +56,8 @@ const LINES: readonly LineType[] = ['mobile', 'landline', 'voip', 'other'];
 export const MAX_ANSWER_CHARS = 300;
 export const MAX_TEXT_CHARS = 1000;
 export const MAX_CODE_ATTEMPTS = 3;
+export const MAX_LIVE_LINES = 8;
+export const MAX_LIVE_CHARS = 300;
 
 export interface SimLookups {
   readonly available: boolean;
@@ -71,11 +75,17 @@ export interface SimCallInput {
   readonly answers: Readonly<Record<Slot, string>>;
   readonly codeAttempts: readonly string[];
   readonly networkFlagged: boolean;
+  // What the caller says after the owner accepts the call (the live call guard, Requirement 22). Simulated.
+  readonly liveLines?: readonly string[];
 }
 
 export interface SimStep {
   readonly who: 'operator' | 'caller' | 'system';
   readonly text: string;
+  // Seconds after the owner accepted the call, for the live call guard timeline.
+  readonly at?: number;
+  // A live call guard warning raised by this step.
+  readonly warning?: { readonly id: string; readonly category: string; readonly said: string; readonly why: string };
 }
 
 export interface SimCallResult {
@@ -88,6 +98,8 @@ export interface SimCallResult {
   readonly reviewTextChecked: boolean;
   readonly call: CallRecord;
   readonly summary: string;
+  // The plain four-part summary (Requirement 21). Simulated.
+  readonly plainSummary: PlainSummary;
   // Report draft for the owner to file, when the call is worth reporting (task 11).
   readonly report?: ReportDraft;
   // What decoy mode would do if the owner had it on (task 12.1). Nothing is called or played.
@@ -142,7 +154,9 @@ export function parseCallInput(raw: unknown): ParseResult<SimCallInput> {
     .map((c) => (typeof c === 'string' ? c.slice(0, 24).trim() : ''))
     .filter((c) => c.length > 0);
 
-  return { ok: true, value: { number, lookups, answers, codeAttempts, networkFlagged: r['networkFlagged'] === true } };
+  const liveRaw = Array.isArray(r['liveLines']) ? r['liveLines'] : [];
+  const liveLines = liveRaw.slice(0, MAX_LIVE_LINES).map((l) => clip(l, MAX_LIVE_CHARS)).filter((l) => l.length > 0);
+  return { ok: true, value: { number, lookups, answers, codeAttempts, networkFlagged: r['networkFlagged'] === true, ...(liveLines.length > 0 ? { liveLines } : {}) } };
 }
 
 function signalsFor(input: SimCallInput): { signals: Signals; missing: string[] } {
@@ -272,6 +286,26 @@ export function runSimCall(input: SimCallInput, now: number, callId?: string): S
       summary = 'Caller is on hold. The owner decides, or the rules do after 45 seconds.';
   }
 
+  // The live call guard (simulated): the owner accepts, then the caller keeps talking.
+  let guard: GuardRecord | undefined;
+  const live = input.liveLines ?? [];
+  const connectedByOwner = live.length > 0 && (decision.action === 'hold_for_owner' || decision.action === 'connect');
+  if (connectedByOwner) {
+    if (decision.action === 'hold_for_owner') steps.push({ who: 'system', text: 'Simulated: you tap Connect and press 1 to take the call. The caller is put through.' });
+    steps.push({ who: 'system', text: 'Simulated: the live call guard is on. It reads the caller\'s side as text, with the same rules as screening, and never hangs up for you.' });
+    let rec = startGuard(now);
+    live.forEach((line, i) => {
+      const at = (i + 1) * 9;
+      const added = addGuardLine(rec, line, now + at * 1000);
+      rec = added.record;
+      steps.push({ who: 'caller', text: line, at });
+      if (added.hit !== undefined) {
+        steps.push({ who: 'system', text: 'LIVE GUARD WARNING: ' + added.hit.why, at, warning: { id: added.hit.id, category: added.hit.category, said: added.hit.said, why: added.hit.why } });
+      }
+    });
+    guard = finishGuard(rec);
+  }
+
   const text = buildReviewText(signals);
   const checked = checkReview(text, signals).ok;
   const id = callId ?? 'sim-' + randomBytes(6).toString('hex');
@@ -283,10 +317,13 @@ export function runSimCall(input: SimCallInput, now: number, callId?: string): S
     signals,
     recommendation: decision,
     transcript: toTranscript(steps),
-    status: immediate ? 'decided' : 'on_hold',
+    status: immediate || connectedByOwner ? 'decided' : 'on_hold',
     decided: immediate
       ? { action: decision.action === 'connect' ? 'connect' : 'block', at: now, source: 'rules' }
-      : undefined,
+      : connectedByOwner
+        ? { action: 'connect', at: now + 1000, source: 'owner' }
+        : undefined,
+    ...(guard !== undefined ? { guard } : {}),
   };
   // Decoy mode is judged as if the owner had turned it on. Rules decide; no model is involved.
   const scam = assessScam(signals, true);
@@ -298,7 +335,8 @@ export function runSimCall(input: SimCallInput, now: number, callId?: string): S
       : 'Decoy would not engage: ' + scam.why,
   };
   const report = isReportWorthy(call) ? buildReport(call, 'UTC') : undefined;
-  return { simulated: true, steps, decision, signals, missing, reviewText: text, reviewTextChecked: checked, call, summary, report, decoy };
+  const plainSummary = buildCallSummary(call, { sharingOn: false, secrets: [DEMO_CODE] });
+  return { simulated: true, steps, decision, signals, missing, reviewText: text, reviewTextChecked: checked, call, summary, plainSummary, report, decoy };
 }
 
 export interface SimTextResult {
@@ -306,6 +344,7 @@ export interface SimTextResult {
   readonly review: SmsReview;
   readonly advice: readonly string[];
   readonly verdict: string;
+  readonly plainSummary: PlainSummary;
 }
 
 export function runSimText(raw: unknown): ParseResult<SimTextResult> {
@@ -325,6 +364,7 @@ export function runSimText(raw: unknown): ParseResult<SimTextResult> {
       review,
       advice,
       verdict: review.suspicious ? 'Red flags found' : 'No red flags found',
+      plainSummary: buildTextSummary({ review, simulated: true }, { sharingOn: false }),
     },
   };
 }

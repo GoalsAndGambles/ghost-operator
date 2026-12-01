@@ -1,0 +1,15 @@
+{
+  "id": "h3-scam-bail-courier",
+  "kind": "scam",
+  "label": "SIMULATED holdout-3. Fake attorney for a nephew, bail money in cash, courier pickup, secrecy",
+  "from": "+14075550602",
+  "signals": { "stir": "not_available", "lineType": "voip", "carrier": "Onvoy", "issuedIn": "Orlando, FL" },
+  "answers": {
+    "name": ["Attorney Mitchell, I represent your nephew"],
+    "target": ["The aunt or uncle of Daniel"],
+    "reason": ["Daniel needs bail money today. A courier will come to your door to pick up the cash. Do not tell the family, it will only upset them"],
+    "source": ["Daniel gave me your number"],
+    "callback": ["Stay on this line"]
+  },
+  "expected": "voicemail"
+}

@@ -3,6 +3,7 @@
 import { escapeHtml } from '../owner/render.js';
 import type { SimCallResult, SimStep, SimTextResult } from '../../server/simulator.js';
 import { ghostGuide, lampLabel } from '../shared/art.js';
+import { renderSummary } from '../shared/summary.js';
 import { parseStallBank, pickStallLine, type StallLine } from '../../decoy/stall.js';
 import stallBankJson from '../../../config/stall-bank.json';
 
@@ -113,7 +114,8 @@ export function renderTextResult(result: SimTextResult): string {
     '<h3>Link domains (read as text only)</h3>' +
     (r.domains.length > 0 ? '<ul>' + r.domains.map((d) => '<li><code>' + escapeHtml(d) + '</code></li>').join('') + '</ul>' : '<p class="note">None found.</p>') +
     (r.phones.length > 0 ? '<h3>Phone numbers in the text</h3><ul>' + r.phones.map((p) => '<li>' + escapeHtml(p) + '</li>').join('') + '</ul>' : '') +
-    '<h3>What to do</h3><ul>' + result.advice.map((a) => '<li>' + escapeHtml(a) + '</li>').join('') + '</ul></section>'
+    '<h3>What to do</h3><ul>' + result.advice.map((a) => '<li>' + escapeHtml(a) + '</li>').join('') + '</ul></section>' +
+    renderSummary(result.plainSummary)
   );
 }
 

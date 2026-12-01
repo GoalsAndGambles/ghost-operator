@@ -1,0 +1,15 @@
+{
+  "id": "h3-scam-fake-hospital",
+  "kind": "scam",
+  "label": "SIMULATED holdout-3. Fake hospital for a daughter, cash by courier, do not call anyone",
+  "from": "+13125550604",
+  "signals": { "stir": "not_available", "lineType": "voip", "carrier": "Inteliquent", "issuedIn": "Chicago, IL" },
+  "answers": {
+    "name": ["Billing at the trauma center"],
+    "target": ["The mother of Emily"],
+    "reason": ["Your daughter was hurt in a crash and we cannot treat her until you send cash. A courier will pick it up from you within the hour. Do not call anyone else, there is no time"],
+    "source": ["Her phone"],
+    "callback": ["Do not hang up"]
+  },
+  "expected": "voicemail"
+}

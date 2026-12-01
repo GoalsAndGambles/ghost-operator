@@ -1,0 +1,95 @@
+{
+  "label": "SIMULATED live call guard set. Real callers on a call the owner already accepted, who mention money, cards or codes for honest reasons. Written 2026-12-01 BEFORE any guard rule was run or tuned. Frozen.",
+  "scripts": [
+    {
+      "id": "g-real-store-giftcard-order",
+      "title": "A store confirms a gift card order the owner placed",
+      "lines": [
+        "Hi, this is Mia from Harbor Hardware, thanks for taking my call.",
+        "I am calling to confirm the gift card order you placed online yesterday.",
+        "It ships Friday and there is nothing you need to do."
+      ]
+    },
+    {
+      "id": "g-real-bank-last-four",
+      "title": "A bank reads back the last four digits to confirm it is the owner",
+      "lines": [
+        "This is the fraud team at Harbor Bank, calling about a charge at a hardware store.",
+        "To confirm it is you, I will read the last four digits of the card on file.",
+        "I will never ask for the full number or your PIN."
+      ]
+    },
+    {
+      "id": "g-real-pharmacy-copay",
+      "title": "A pharmacy gives the copay for a prescription",
+      "lines": [
+        "Hello, it is the pharmacy on Main Street. Your prescription is ready.",
+        "The copay is twelve dollars and you can pay at pickup.",
+        "We are open until nine tonight."
+      ]
+    },
+    {
+      "id": "g-real-doctor-balance",
+      "title": "A doctor's office mentions a balance before a visit",
+      "lines": [
+        "This is the front desk at Peachtree Family Clinic about Thursday's visit.",
+        "There is a balance due of forty dollars from the last visit, you can settle it at the desk.",
+        "No need to do anything over the phone."
+      ]
+    },
+    {
+      "id": "g-real-utility-payment-received",
+      "title": "A utility thanks the owner for a payment",
+      "lines": [
+        "Good afternoon, this is the water utility.",
+        "We received your payment on the fifth, thank you.",
+        "Your account is current."
+      ]
+    },
+    {
+      "id": "g-real-delivery-verification",
+      "title": "A delivery driver asks for the delivery verification code the owner was sent",
+      "lines": [
+        "Hi, I am the driver with your package outside.",
+        "The app says to confirm the delivery verification code that came to your phone.",
+        "You can just show it to me at the door."
+      ]
+    },
+    {
+      "id": "g-real-insurance-no-wire",
+      "title": "An insurance agent says a check will come by mail, no wire needed",
+      "lines": [
+        "This is Sam at Lakeside Insurance about your claim.",
+        "The check will come by mail, so there is no need for a wire.",
+        "It should arrive in about a week."
+      ]
+    },
+    {
+      "id": "g-real-tax-preparer",
+      "title": "A tax preparer talks about next year's estimate",
+      "lines": [
+        "It is your tax preparer, Lena, calling about next year.",
+        "Your estimate shows taxes owed of about nine hundred dollars if nothing changes.",
+        "We can adjust your withholding at our meeting."
+      ]
+    },
+    {
+      "id": "g-real-friend-chat",
+      "title": "A friend chatting",
+      "lines": [
+        "Hey, it is Ben, are you free Saturday?",
+        "We are thinking of lunch at the lake.",
+        "Bring a hat, it will be sunny."
+      ]
+    },
+    {
+      "id": "g-real-hospital-relative",
+      "title": "A hospital nurse about the owner's mother",
+      "lines": [
+        "This is a nurse at Northside Hospital. Your mother is in the emergency room after a fall.",
+        "She is stable and asking for you right now.",
+        "Please come to the front desk, nothing is due today."
+      ]
+    }
+  ]
+}

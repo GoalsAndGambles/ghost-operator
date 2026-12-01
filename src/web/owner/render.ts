@@ -4,6 +4,8 @@
 
 import type { ReviewCard } from '../../owner/card.js';
 import { plainAction } from '../shared/labels.js';
+import { renderSummary } from '../shared/summary.js';
+import { renderCardGuard } from './render-guard.js';
 
 export function escapeHtml(text: string): string {
   return text
@@ -27,7 +29,7 @@ function lampHtml(card: ReviewCard): string {
   );
 }
 
-export function renderReviewCard(card: ReviewCard): string {
+export function renderReviewCard(card: ReviewCard, opts: { readonly guardButtons?: boolean } = {}): string {
   const parts: string[] = [];
   parts.push('<article class="card" aria-label="Review card" data-call-id="' + escapeHtml(card.callId) + '">');
   if (card.simulated) {
@@ -35,6 +37,8 @@ export function renderReviewCard(card: ReviewCard): string {
   }
   parts.push(lampHtml(card));
   parts.push('<p class="caller-number">Caller: <strong>' + escapeHtml(card.callerNumber) + '</strong></p>');
+  if (card.guard !== undefined) parts.push(renderCardGuard(card.callId, card.guard, opts.guardButtons !== false));
+  parts.push(renderSummary(card.summary));
   if (card.outcome === undefined) {
     parts.push('<p class="timer" aria-live="polite">' + card.secondsLeft + ' seconds left before the rules decide.</p>');
   }

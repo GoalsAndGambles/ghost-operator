@@ -5,6 +5,8 @@
 import '../shared/switchboard.css';
 import { masthead, cordSvg, pulledCordSvg } from '../shared/art.js';
 import { renderReviewCard, escapeHtml } from '../owner/render.js';
+import { renderGuardTimeline, wireGuardButtons } from '../owner/render-guard.js';
+import { respondToHit } from '../../owner/guard.js';
 import { buildReviewCard } from '../../owner/card.js';
 import { applyDecision, timeoutAction, HOLD_LIMIT_MS, isOwnerAction, type CallRecord } from '../../owner/calls.js';
 import type { SimCallInput, SimCallResult, SimTextResult } from '../../server/simulator.js';
@@ -20,6 +22,7 @@ interface Extras {
   carrier?: string;
   callerName?: string;
   issuedIn?: string;
+  liveLines?: readonly string[];
 }
 
 let demoCode = '';
@@ -75,6 +78,7 @@ const CARD_CAPTIONS: Readonly<Record<string, { caption: string; lamp: string; ki
   'real-sounding': { caption: 'A clinic calls. You decide.', lamp: 'lamp-blink-slow', kind: 'Call' },
   'soft-scam': { caption: 'Polite pitch. No decoy, your call.', lamp: 'lamp-blink-slow', kind: 'Call' },
   'hard-scam': { caption: 'The scary one. Watch the ghost handle it.', lamp: 'lamp-cracked', kind: 'Call' },
+  'friendly-then-gift-cards': { caption: 'Sounds like the bank. Then asks for gift cards.', lamp: 'lamp-blink-slow', kind: 'Call' },
   'voice-clone': { caption: 'Sounds like your grandson. Doesn\'t know the code.', lamp: 'lamp-dark', kind: 'Call' },
   'text-scam': { caption: 'A text with a link. Nothing is opened.', lamp: 'lamp-dark', kind: 'Text' },
   'text-lookalike': { caption: 'A parcel text with a lookalike domain.', lamp: 'lamp-dark', kind: 'Text' },
@@ -102,6 +106,7 @@ function fillForm(input: SimCallInput): void {
     carrier: input.lookups.carrier,
     callerName: input.lookups.callerName,
     issuedIn: input.lookups.issuedIn,
+    liveLines: input.liveLines,
   };
 }
 
@@ -121,6 +126,7 @@ function readForm(): SimCallInput {
     answers,
     codeAttempts: $<HTMLInputElement>('f-codes').value.split(',').map((s) => s.trim()).filter((s) => s.length > 0).slice(0, 3),
     networkFlagged: $<HTMLInputElement>('f-network').checked,
+    ...(extras.liveLines !== undefined ? { liveLines: extras.liveLines } : {}),
   };
 }
 
@@ -139,12 +145,12 @@ function showError(message: string): void {
 
 // Show the owner card with a live countdown and working buttons. The decision
 // is made in this page only (simulated).
-function mountCard(host: HTMLElement, first: CallRecord, myRun: number): void {
+function mountCard(host: HTMLElement, first: CallRecord, myRun: number): (next: CallRecord) => void {
   let call: CallRecord = { ...first, holdStartedAt: Date.now() };
   const draw = (): void => {
     if (myRun !== runId) return;
     const card = buildReviewCard(call, Date.now());
-    host.innerHTML = '<h2>The owner\'s review card (simulated)</h2>' + renderReviewCard(card) + '<div class="cord-bay" aria-live="polite"></div>';
+    host.innerHTML = '<h2>The owner\'s review card (simulated)</h2>' + renderReviewCard(card, { guardButtons: false }) + '<div class="cord-bay" aria-live="polite"></div>';
     const bay = host.querySelector('.cord-bay');
     if (bay && call.decided) {
       if (call.decided.action === 'connect') bay.innerHTML = cordSvg;
@@ -175,6 +181,10 @@ function mountCard(host: HTMLElement, first: CallRecord, myRun: number): void {
     };
     timers.push(window.setTimeout(tick, 1000));
   }
+  return (next) => {
+    call = next;
+    draw();
+  };
 }
 
 function showOutput(): void {
@@ -198,7 +208,7 @@ async function playCall(scenarioId?: string): Promise<void> {
   out.innerHTML =
     '<div class="result-top"><div id="decision"></div>' +
     '<section class="panel transcript"><h2>The call</h2><p class="banner-sim"><strong>Simulated call.</strong>' + (scenarioId === CLONE_ID ? ' These are typed words standing in for a cloned voice. No real voice, audio or model output is used.' : '') + '</p><ul class="chat" id="chat" tabindex="0" aria-label="Call transcript"></ul></section></div>' +
-    '<div id="owner-card-wrap"><section class="panel" id="owner-card"></section></div><div id="decoy"></div><div id="report"></div>' +
+    '<div id="guard-wrap" hidden></div><div id="owner-card-wrap"><section class="panel" id="owner-card"></section></div><div id="decoy"></div><div id="report"></div>' +
     '<p><button id="again" type="button" class="small">Play another caller</button></p>' +
     '<p class="note">See what the owner sees after a call: <a class="btn-link" href="/owner.html?demo=1">Try the owner desk with demo data</a></p>';
   $('decision').innerHTML = renderScreening();
@@ -225,7 +235,22 @@ async function playCall(scenarioId?: string): Promise<void> {
       $('report').hidden = false;
     }
     $('owner-card').hidden = false;
-    mountCard($('owner-card'), result.call, myRun);
+    const setCall = mountCard($('owner-card'), result.call, myRun);
+    const guardCall = result.call.guard;
+    if (guardCall !== undefined && guardCall.hits.length > 0) {
+      const panel = $('guard-wrap');
+      panel.innerHTML = renderGuardTimeline(result.call.id, result.steps);
+      panel.hidden = false;
+      let current = result.call;
+      wireGuardButtons(panel, async (_id, hitId, kind) => {
+        if (current.guard === undefined) return '';
+        current = { ...current, guard: respondToHit(current.guard, hitId, kind, Date.now()) };
+        setCall(current);
+        return kind === 'end'
+          ? 'Simulated: in a real call this asks the phone company to end the call. Nothing was placed here.'
+          : 'Simulated: okay, no more warnings on this call.';
+      });
+    }
   };
   const gap = Math.min(300, Math.floor(3000 / Math.max(1, result.steps.length)));
   result.steps.forEach((step, i) => {

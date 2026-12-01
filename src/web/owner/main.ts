@@ -4,6 +4,7 @@ import '../shared/switchboard.css';
 import { masthead, cordSvg, pulledCordSvg } from '../shared/art.js';
 import type { ReviewCard } from '../../owner/card.js';
 import { renderReviewCard, escapeHtml } from './render.js';
+import { wireGuardButtons } from './render-guard.js';
 import { mountDashboard } from './dashboard.js';
 import { mountAlertsButton } from './alerts.js';
 import { mountWaiting } from './waiting.js';
@@ -33,6 +34,10 @@ function showCard(host: HTMLElement, card: ReviewCard, token: string): void {
     if (card.outcome.includes('Connect')) bay.innerHTML = cordSvg;
     if (card.outcome.includes('Block')) bay.innerHTML = pulledCordSvg;
   }
+  wireGuardButtons(host, async (_id, hitId, kind) => {
+    const r = await api('/api/review/guard', token, { hitId, kind });
+    return String(r.json['message'] ?? r.json['error'] ?? 'Saved.');
+  });
   host.querySelectorAll<HTMLButtonElement>('button[data-decision]').forEach((btn) => {
     btn.addEventListener('click', () => {
       void decide(host, token, btn.dataset['decision'] ?? '');

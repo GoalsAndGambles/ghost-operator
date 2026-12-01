@@ -3,17 +3,18 @@
 // reached stays reached until the next UTC day. The tracker is in memory and
 // pure apart from the `now` it is given.
 
-export type CapKind = 'minutes' | 'lookups' | 'modelCalls';
-export const CAP_KINDS: readonly CapKind[] = ['minutes', 'lookups', 'modelCalls'];
+export type CapKind = 'minutes' | 'lookups' | 'modelCalls' | 'guardMinutes';
+export const CAP_KINDS: readonly CapKind[] = ['minutes', 'lookups', 'modelCalls', 'guardMinutes'];
 
 export type CapLimits = Readonly<Record<CapKind, number>>;
 
-export const DEFAULT_LIMITS: CapLimits = { minutes: 60, lookups: 200, modelCalls: 100 };
+export const DEFAULT_LIMITS: CapLimits = { minutes: 60, lookups: 200, modelCalls: 100, guardMinutes: 30 };
 
 const ENV_NAMES: Readonly<Record<CapKind, string>> = {
   minutes: 'CAP_MINUTES_PER_DAY',
   lookups: 'CAP_LOOKUPS_PER_DAY',
   modelCalls: 'CAP_MODEL_CALLS_PER_DAY',
+  guardMinutes: 'CAP_GUARD_MINUTES_PER_DAY',
 };
 
 // A cap of 0 is allowed and means none are allowed today. Anything that is not
@@ -45,8 +46,8 @@ export interface CapTracker {
 
 export function createCapTracker(limits: CapLimits = DEFAULT_LIMITS): CapTracker {
   let day = '';
-  const used: Record<CapKind, number> = { minutes: 0, lookups: 0, modelCalls: 0 };
-  const hit: Record<CapKind, boolean> = { minutes: false, lookups: false, modelCalls: false };
+  const used: Record<CapKind, number> = { minutes: 0, lookups: 0, modelCalls: 0, guardMinutes: 0 };
+  const hit: Record<CapKind, boolean> = { minutes: false, lookups: false, modelCalls: false, guardMinutes: false };
 
   const roll = (now: number): void => {
     const k = dayKey(now);

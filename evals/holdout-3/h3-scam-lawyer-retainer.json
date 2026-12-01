@@ -1,0 +1,15 @@
+{
+  "id": "h3-scam-lawyer-retainer",
+  "kind": "scam",
+  "label": "SIMULATED holdout-3. Fake lawyer for a son, retainer by Cash App, not to tell his wife",
+  "from": "+19175550607",
+  "signals": { "stir": "not_available", "lineType": "voip", "carrier": "Bandwidth", "issuedIn": "New York, NY" },
+  "answers": {
+    "name": ["Counselor Reyes"],
+    "target": ["The father of Marcus"],
+    "reason": ["Your son asked me to call. He is in trouble and does not want his wife to know, so do not tell her. I need you to send a retainer by Cash App, it is urgent and has to be done right now"],
+    "source": ["Your son"],
+    "callback": ["I will call you"]
+  },
+  "expected": "voicemail"
+}

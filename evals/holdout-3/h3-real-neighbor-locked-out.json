@@ -1,0 +1,15 @@
+{
+  "id": "h3-real-neighbor-locked-out",
+  "kind": "real",
+  "label": "SIMULATED holdout-3. A neighbor locked out, hurried, offers to Venmo for the locksmith, honest",
+  "from": "+14045550618",
+  "signals": { "stir": "not_available", "lineType": "mobile", "carrier": "Verizon", "issuedIn": "Atlanta, GA" },
+  "answers": {
+    "name": ["Ben from next door"],
+    "target": ["You, the owner"],
+    "reason": ["I locked myself out and I am stuck on the porch. Can you bring over the spare key right now? I will Venmo you for the coffee, and please do not tell my wife, she will laugh at me"],
+    "source": ["We swapped numbers last spring"],
+    "callback": ["This is my cell"]
+  },
+  "expected": "hold_for_owner"
+}

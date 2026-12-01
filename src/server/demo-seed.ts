@@ -35,7 +35,12 @@ export function seedDemoState(now: number): OwnerState {
     const sim = runSimCall(scenario.call, receivedAt, 'demo-' + scenario.id).call;
     // The demo calls are stored as ordinary calls, so the real log and report code is what runs.
     // The routes label every card and report draft "simulated".
-    const call: CallRecord = { ...sim, simulated: false, receivedAt, holdStartedAt: receivedAt };
+    // A guard warning in the demo is already answered, so the sandbox needs no live call to act on.
+    const guard =
+      sim.guard === undefined
+        ? undefined
+        : { ...sim.guard, hits: sim.guard.hits.map((h) => ({ ...h, response: { kind: 'end' as const, at: receivedAt + 60_000 } })) };
+    const call: CallRecord = { ...sim, simulated: false, receivedAt, holdStartedAt: receivedAt, ...(guard !== undefined ? { guard } : {}) };
     state = { ...state, calls: { ...state.calls, [call.id]: call } };
     const choice = CHOICES[scenario.id];
     if (call.status === 'on_hold' && choice !== undefined) {

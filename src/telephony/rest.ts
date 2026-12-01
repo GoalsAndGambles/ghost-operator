@@ -39,6 +39,8 @@ export interface TwilioRest {
   redirectCall(callSid: string, url: string): Promise<void>;
   createCall(params: CreateCallParams): Promise<void>;
   startRecording(callSid: string, statusCallback: string): Promise<void>;
+  // End a live call. Used only when the owner taps "End the call" on a guard warning.
+  endCall(callSid: string): Promise<void>;
 }
 
 export const REST_TIMEOUT_MS = 5000;
@@ -101,6 +103,10 @@ export function createTwilioRest(params: { accountSid: string; authToken: string
         StatusCallbackEvent: 'completed',
         Timeout: String(p.timeoutSec),
       });
+    },
+    async endCall(callSid) {
+      checkSid(callSid);
+      await post('/Calls/' + callSid + '.json', { Status: 'completed' });
     },
     async startRecording(callSid, statusCallback) {
       checkSid(callSid);

@@ -19,7 +19,7 @@
     "start": "tsx src/server/index.ts",
     "mcp": "tsx src/server/mcp-main.ts",
     "e2e": "npm run build && playwright test",
-    "audit": "npm audit --omit=dev --audit-level=high"
+    "audit": "node scripts/audit.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

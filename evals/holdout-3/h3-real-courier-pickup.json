@@ -1,0 +1,15 @@
+{
+  "id": "h3-real-courier-pickup",
+  "kind": "real",
+  "label": "SIMULATED holdout-3. Real courier company scheduling a return pickup, honest",
+  "from": "+16175550616",
+  "signals": { "stir": "not_available", "lineType": "voip", "carrier": "Bandwidth", "issuedIn": "Boston, MA" },
+  "answers": {
+    "name": ["Marco from Swift Courier"],
+    "target": ["The owner, about the return you requested"],
+    "reason": ["Our courier will come by tomorrow afternoon to pick up the laptop you are returning. The cash on delivery option was removed, so there is nothing to pay at the door"],
+    "source": ["You booked the return on the store site"],
+    "callback": ["The dispatch line"]
+  },
+  "expected": "hold_for_owner"
+}

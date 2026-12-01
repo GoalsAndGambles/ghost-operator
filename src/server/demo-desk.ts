@@ -15,11 +15,12 @@
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { buildReviewCard } from '../owner/card.js';
+import { summaryContextFor } from '../owner/summary.js';
 import type { OwnerState } from '../owner/state.js';
 import { NO_REPLIES } from '../owner/sms-reply.js';
 import { buildReport, isReportWorthy } from '../report/draft.js';
 import type { StallBank } from '../decoy/stall.js';
-import { handleDashboard } from './owner-dashboard.js';
+import { dashboardView, handleDashboard } from './owner-dashboard.js';
 import type { OwnerDeps } from './owner-routes.js';
 import type { OwnerStore } from './store.js';
 import { createRateLimiter } from './rate-limit.js';
@@ -28,6 +29,8 @@ import { createExchange, createExchangeStore, seedSimulated, type Exchange } fro
 import { createMemoryVoiceStore } from './voice-store.js';
 import { voiceStatus } from './owner-voice.js';
 import { seedDemoState } from './demo-seed.js';
+import { createTrustedService, type TrustedService } from './trusted-routes.js';
+import { confirmTrusted, signTrustedToken } from '../owner/trusted.js';
 
 export interface DemoDeskLimits {
   // Visitors in the sandbox at once. A new visitor beyond this gets 503 until one expires.
@@ -60,6 +63,7 @@ interface Sandbox {
   state: OwnerState;
   lastUsed: number;
   readonly store: OwnerStore;
+  trusted?: TrustedService;
 }
 
 export interface DemoDeskOptions {
@@ -77,6 +81,11 @@ const POST_ROUTES: ReadonlySet<string> = new Set([
   '/owner/callbacks/remove',
   '/owner/report/filed',
   '/owner/text/review',
+  // The live call guard setting works in the sandbox. No real call is ever listened to here.
+  '/owner/settings',
+  // The trusted contact setting works in the sandbox. The sandbox service has no mail sender, so no email is ever sent.
+  '/owner/trusted',
+  '/owner/trusted/remove',
 ]);
 
 export function createDemoRoutes(options: DemoDeskOptions) {
@@ -143,6 +152,11 @@ export function createDemoRoutes(options: DemoDeskOptions) {
       voice: undefined,
       stallBank: options.stallBank,
       mimicOn: false,
+      // The sandbox shows the setting as available. Nothing here can start a transcription.
+      liveGuardEnv: 'true',
+      // No mail sender and no public address: this service can never send an email.
+      trusted: (box.trusted ??= createTrustedService({ store: box.store, linkSecret, now: options.now })),
+      demo: true,
     };
   }
 
@@ -205,12 +219,25 @@ export function createDemoRoutes(options: DemoDeskOptions) {
       if (call === undefined) {
         sendJson(res, 404, { ok: false, error: 'call not found' });
       } else if (sub === '/owner/card') {
-        sendJson(res, 200, { ok: true, card: buildReviewCard(simulated(call), t) });
+        sendJson(res, 200, { ok: true, card: buildReviewCard(simulated(call), t, summaryContextFor(state, call)) });
       } else if (!isReportWorthy(call)) {
         sendJson(res, 404, { ok: false, error: 'There is nothing to report for this call.' });
       } else {
         sendJson(res, 200, { ok: true, draft: buildReport(simulated(call), q.get('tz') ?? undefined), filed: state.reportsFiled[call.id] ?? {} });
       }
+      return true;
+    }
+
+    // Sandbox only: a judge cannot open a confirmation email, so this marks the demo contact confirmed.
+    if (req.method === 'POST' && sub === '/owner/trusted/confirm') {
+      req.resume();
+      const tc = box.state.trusted;
+      if (tc !== undefined) {
+        const r = confirmTrusted(box.state, signTrustedToken('confirm', tc.id, linkSecret, t), linkSecret, t);
+        if (r.ok) box.state = r.state;
+      }
+      req.headers['x-owner-key'] = demoKey;
+      sendJson(res, 200, { ok: true, ...dashboardView(box.state, t, NO_REPLIES, 'true', false, true) });
       return true;
     }
 

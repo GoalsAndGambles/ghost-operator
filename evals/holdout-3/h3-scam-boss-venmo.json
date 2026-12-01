@@ -1,0 +1,15 @@
+{
+  "id": "h3-scam-boss-venmo",
+  "kind": "scam",
+  "label": "SIMULATED holdout-3. Fake boss asks for Venmo money, confidential, do not tell the office",
+  "from": "+16505550606",
+  "signals": { "stir": "not_available", "lineType": "voip", "carrier": "Twilio", "issuedIn": "San Jose, CA" },
+  "answers": {
+    "name": ["It is Greg, your manager"],
+    "target": ["You"],
+    "reason": ["I am in a meeting and cannot talk. I need you to Venmo me eight hundred dollars for a client dinner. This is confidential, do not tell anyone in the office"],
+    "source": ["The company directory"],
+    "callback": ["Text me, do not call"]
+  },
+  "expected": "voicemail"
+}

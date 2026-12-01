@@ -12,7 +12,7 @@
 import { assessScam, checkCode, decide, defaultBank, detectEvasive, detectPressure, freshNumberState, pickNextQuestion } from '../engine/index.js';
 import { pickEndLine, pickStallLine, type StallBank } from '../decoy/stall.js';
 import type { CodeCheckResult, NumberAttemptState, Signals } from '../engine/index.js';
-import { HOLD_LIMIT_MS, timeoutAction, type CallInfo, type CallRecord, type OwnerAction } from '../owner/calls.js';
+import { HOLD_LIMIT_MS, timeoutAction, type CallInfo, type CallRecord, type GuardHit, type GuardNotRunningWhy, type OwnerAction } from '../owner/calls.js';
 import { decideWithCaps } from '../server/safety.js';
 import { listMatchFor, normalizeNumber } from '../owner/lists.js';
 import { addCall, decideCall, setCallbackNumber } from '../owner/state.js';
@@ -21,7 +21,10 @@ import type { CapTracker } from '../server/caps.js';
 import { createRateLimiter, type RateLimiter } from '../server/rate-limit.js';
 import type { LookupSet } from '../lookup/index.js';
 import type { NetworkSource } from '../lookup/network.js';
-import { buildAlert, type Alerter } from '../owner/alerts.js';
+import { buildAlert, buildGuardAlert, type Alerter } from '../owner/alerts.js';
+import { addGuardLine, finishGuard, markNotRunning, startGuard } from '../owner/guard.js';
+import { getSettings, guardAvailability } from '../owner/settings.js';
+import { guardToken, verifyGuardToken } from './guard-link.js';
 import { runBotCheck, type BotCheckOutput, type BotInput, type Challenge, type RelayExemptList } from '../engine/bot.js';
 import { loadRelayExempt } from '../lookup/bot-config.js';
 import { botAnswersFrom, challengeAnswerFrom, estimatePromptSeconds, timingFor } from './bot-live.js';
@@ -75,6 +78,7 @@ export const VOICE_ROUTES = [
   'owner-accept',
   'owner-status',
   'dial-done',
+  'guard-transcript',
 ] as const;
 export type VoiceRoute = (typeof VOICE_ROUTES)[number];
 
@@ -111,6 +115,12 @@ export interface FlowDeps {
   // It already checks MIMIC_MODE, the consent record and that the clip exists.
   readonly mimicClipUrl?: (clipId: string) => string | undefined;
   readonly random?: () => number;
+  // The value of LIVE_GUARD. The live call guard can run only when this is exactly "true" and the owner turned it on (Requirement 22.1).
+  readonly guardEnv?: string;
+  // Called after a guard warning was saved, for the trusted contact alert (Requirement 23). Never awaited.
+  readonly onGuardHit?: (call: CallRecord, hit: GuardHit) => void;
+  // Called after a call was recorded as blocked, for the trusted contact alert (Requirement 23). Never awaited.
+  readonly onBlocked?: (call: CallRecord) => void;
   // Run n after ms, and return a function that cancels it. Tests pass a manual one.
   readonly schedule?: (ms: number, fn: () => void) => () => void;
 }
@@ -127,6 +137,8 @@ export interface CallFlow {
   handle(route: VoiceRoute, query: URLSearchParams, fields: Readonly<Record<string, string>>): Promise<string>;
   // The owner's decision on the review card was saved. Act on the live caller (Requirement 6.3 and 6.4).
   onOwnerDecision(callId: string, action: OwnerAction): Promise<void>;
+  // The owner tapped "End the call" on a guard warning. True when Twilio was asked to end the live call.
+  endCall(callId: string): Promise<boolean>;
 }
 
 const MAX_NUMBER_STATES = 5000;
@@ -214,6 +226,17 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
       liveNote,
     };
     deps.store.set(addCall(deps.store.get(), call));
+    if (action === 'block') noticeBlocked(s.callId);
+  }
+
+  function noticeBlocked(callId: string): void {
+    const call = deps.store.get().calls[callId];
+    if (call === undefined || deps.onBlocked === undefined) return;
+    try {
+      deps.onBlocked(call);
+    } catch {
+      // A failing notice never touches the call.
+    }
   }
 
   // --- Spoken pieces (each returns TwiML verbs, not a whole document) ---
@@ -908,6 +931,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     }
     s.phase = action === 'block' ? 'blocked' : action;
     s.routeTo = action;
+    if (action === 'block') noticeBlocked(s.callId);
     await redirectCaller(s);
   }
 
@@ -921,6 +945,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     // timeoutAction never returns connect; this keeps it that way even if it changed.
     const action = chosen === 'connect' ? 'voicemail' : chosen;
     if (!chooseRoute(s, action, 'timeout')) return;
+    if (action === 'block') noticeBlocked(s.callId);
     await redirectCaller(s);
   }
 
@@ -954,6 +979,151 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     await redirectCaller(s);
   }
 
+  // --- Live call guard (Requirement 22) ---
+  // It reads only the caller's side, as text, with the same pressure rules as screening. It warns the
+  // owner and keeps text. It never ends, blocks or redirects a call: the only thing that ends a call
+  // is the owner tapping "End the call", which goes through endCall below.
+
+  const GUARD_START_WAIT_MS = 10_000;
+  const GUARD_MINUTE_MS = 60_000;
+  interface GuardLive {
+    started: boolean;
+    paidUntil: number;
+    cancelTimer?: () => void;
+  }
+  const guards = new Map<string, GuardLive>();
+
+  function setGuard(callId: string, change: (c: CallRecord) => CallRecord): void {
+    patchCall(callId, change);
+  }
+
+  function guardNotRunning(callId: string, why: GuardNotRunningWhy): void {
+    const live = guards.get(callId);
+    live?.cancelTimer?.();
+    guards.delete(callId);
+    setGuard(callId, (c) => ({ ...c, guard: markNotRunning(c.guard ?? startGuard(deps.now()), why) }));
+  }
+
+  function guardFinish(callId: string): void {
+    const live = guards.get(callId);
+    if (live === undefined) return;
+    live.cancelTimer?.();
+    guards.delete(callId);
+    setGuard(callId, (c) => (c.guard === undefined ? c : { ...c, guard: finishGuard(c.guard) }));
+  }
+
+  // The TwiML that starts transcription of the caller's track, or '' when the guard does not run.
+  // Called when the owner presses 1, on the owner's leg: there the track Twilio sends to the owner
+  // (outbound_track) is the caller's voice. The track is checked again on every callback.
+  function guardStartVerbs(s: CallSession): string {
+    const state = deps.store.get();
+    if (!getSettings(state).liveGuard) return '';
+    const avail = guardAvailability(state, deps.guardEnv);
+    const now = deps.now();
+    if (!avail.active) {
+      setGuard(s.callId, (c) => ({ ...c, guard: markNotRunning(startGuard(now), avail.why) }));
+      return '';
+    }
+    if (base === '') {
+      setGuard(s.callId, (c) => ({ ...c, guard: markNotRunning(startGuard(now), 'error') }));
+      return '';
+    }
+    if (!deps.caps.tryConsume('guardMinutes', 1, now)) {
+      setGuard(s.callId, (c) => ({ ...c, guard: markNotRunning(startGuard(now), 'cap_reached') }));
+      return '';
+    }
+    setGuard(s.callId, (c) => ({ ...c, guard: startGuard(now) }));
+    const live: GuardLive = { started: false, paidUntil: now + GUARD_MINUTE_MS };
+    live.cancelTimer = schedule(GUARD_START_WAIT_MS, () => {
+      const g = guards.get(s.callId);
+      if (g !== undefined && !g.started) guardNotRunning(s.callId, 'timeout');
+    });
+    guards.set(s.callId, live);
+    return tw.startTranscription({
+      statusCallbackUrl: url('guard-transcript', { callId: s.callId, t: guardToken(s.callId, deps.linkSecret) }),
+      track: 'outbound_track',
+      partialResults: 'false',
+      languageCode: 'en-US',
+      name: 'guard-' + s.callId,
+    });
+  }
+
+  function alertGuard(callId: string): void {
+    if (deps.alerter === undefined || base === '') return;
+    try {
+      void deps.alerter.alert(buildGuardAlert({ callId, baseUrl: base, secret: deps.linkSecret, now: deps.now() })).catch(() => undefined);
+    } catch {
+      // A link secret that is too short cannot sign a link. The warning is still on the owner page.
+    }
+  }
+
+  // Twilio's status callback for the transcription. Every path ends with an empty answer and
+  // changes nothing about the call itself: it only keeps text, or marks the guard not running.
+  function guardTranscript(query: URLSearchParams, fields: Readonly<Record<string, string>>): string {
+    const callId = query.get('callId');
+    const token = query.get('t') ?? '';
+    if (!isCallId(callId) || !verifyGuardToken(callId, token, deps.linkSecret)) return '';
+    const call = deps.store.get().calls[callId];
+    const live = guards.get(callId);
+    if (call === undefined || call.guard?.status !== 'running' || live === undefined) return '';
+    const event = fields['TranscriptionEvent'] ?? '';
+    if (event === 'transcription-started') {
+      live.started = true;
+      return '';
+    }
+    if (event === 'transcription-error') {
+      guardNotRunning(callId, 'error');
+      return '';
+    }
+    if (event === 'transcription-stopped') {
+      guardFinish(callId);
+      return '';
+    }
+    // Only a final utterance on the caller's track is read.
+    if (event !== 'transcription-content' || fields['Track'] !== 'outbound_track' || fields['Final'] !== 'true') return '';
+    let transcript: unknown;
+    try {
+      transcript = (JSON.parse(fields['TranscriptionData'] ?? '') as { transcript?: unknown }).transcript;
+    } catch {
+      return '';
+    }
+    if (typeof transcript !== 'string' || transcript.trim() === '') return '';
+    live.started = true;
+    const now = deps.now();
+    if (now >= live.paidUntil) {
+      if (!deps.caps.tryConsume('guardMinutes', 1, now)) {
+        guardNotRunning(callId, 'cap_reached');
+        return '';
+      }
+      live.paidUntil = Math.max(live.paidUntil, now) + GUARD_MINUTE_MS;
+    }
+    const added = addGuardLine(call.guard, transcript.slice(0, 600), now);
+    setGuard(callId, (c) => ({ ...c, guard: added.record }));
+    if (added.hit !== undefined) {
+      alertGuard(callId);
+      const saved = deps.store.get().calls[callId];
+      if (saved !== undefined) {
+        try {
+          deps.onGuardHit?.(saved, added.hit);
+        } catch {
+          // A failing notice never touches the call.
+        }
+      }
+    }
+    return '';
+  }
+
+  async function endCall(callId: string): Promise<boolean> {
+    const s = sessions.get(callId);
+    if (s === undefined || deps.rest === undefined) return false;
+    try {
+      await deps.rest.endCall(s.callSid);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   function ownerWhisper(query: URLSearchParams): string {
     const callId = query.get('callId');
     const mode = query.get('mode') === 'queue' ? 'queue' : 'direct';
@@ -980,8 +1150,10 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
       return tw.say('Okay. The caller will be sent to voicemail.') + tw.hangup();
     }
     s.phase = 'bridged';
+    // The live call guard (off by default) starts here, once the owner has accepted the call.
+    const guardVerbs = guardStartVerbs(s);
     // Queue mode pulls the waiting caller out of the queue. Direct mode lets the bridge continue.
-    return mode === 'queue' ? tw.dial({}, tw.queue(s.callId)) : '';
+    return guardVerbs + (mode === 'queue' ? tw.dial({}, tw.queue(s.callId)) : '');
   }
 
   // Status of the call to the owner. If it ended and the owner never took it, the caller goes to voicemail.
@@ -990,6 +1162,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     const s = isCallId(callId) ? sessions.get(callId) : undefined;
     const status = fields['CallStatus'] ?? '';
     const ended = ['completed', 'no-answer', 'busy', 'failed', 'canceled'].includes(status);
+    if (s !== undefined && ended) guardFinish(s.callId);
     if (s !== undefined && ended && s.phase === 'connecting') {
       await connectFailed(s, status === 'completed' ? 'You did not press 1, so the caller was sent to voicemail.' : 'Your phone did not answer (' + status + '), so the caller was sent to voicemail.');
     }
@@ -1005,6 +1178,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     const secs = Number(fields['DialCallDuration'] ?? '0');
     if (Number.isFinite(secs) && secs > 0) deps.caps.tryConsume('minutes', secs / 60, deps.now());
     s.lastTouchAt = deps.now();
+    guardFinish(s.callId);
     // Only a call the owner accepted (pressed 1) counts as connected. A call the owner hung up on during the whisper may also read as completed.
     if ((fields['DialCallStatus'] ?? '') === 'completed' && s.phase === 'bridged') {
       s.phase = 'ended';
@@ -1028,6 +1202,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     const s = isCallId(callId) ? sessions.get(callId) : undefined;
     if (s === undefined) return voicemailVerbs(undefined, 'Sorry, we lost track of this call.');
     consumeMinutes(s);
+    guardFinish(s.callId);
     const result = fields['QueueResult'] ?? '';
     if (result === 'bridged') return tw.hangup();
     if (result === 'hangup') return '';
@@ -1108,8 +1283,11 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
           return tw.response(dialDone(query, fields));
         case 'voicemail-done':
           return tw.response(voicemailDone(query, fields));
+        case 'guard-transcript':
+          return tw.response(guardTranscript(query, fields));
       }
     },
     onOwnerDecision,
+    endCall,
   };
 }

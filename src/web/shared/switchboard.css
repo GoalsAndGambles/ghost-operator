@@ -255,3 +255,35 @@ ol.stall-preview li { margin: 6px 0; font-style: italic; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+/* Plain call summary (Requirement 21): four parts in large type for older readers. */
+.plain-summary {
+  border: 3px solid var(--brass); border-radius: 12px; background: var(--panel-2);
+  padding: 16px; margin: 0 0 16px;
+}
+.plain-summary .summary-part { margin: 0 0 24px; }
+.plain-summary .summary-part:last-child { margin-bottom: 0; }
+.plain-summary h3 { margin: 0 0 8px; color: var(--brass); font-size: 1.375rem; }
+.plain-summary p { font-size: 1.25rem; line-height: 1.55; margin: 0 0 8px; }
+.plain-summary .banner-sim { font-size: 1rem; }
+.headline { font-size: 1.125rem; color: var(--text); }
+
+/* Live call guard (Requirement 22): the warning, the two buttons, and the settings row. */
+.guard-banner, .guard-card {
+  border: 3px solid var(--warn); border-radius: 12px; background: #2a1712; padding: 16px; margin: 0 0 16px;
+}
+.guard-banner h2, .guard-card h3 { margin: 0 0 8px; color: var(--warn); }
+.guard-hit { margin: 0 0 12px; }
+.guard-said, .guard-why { font-size: 1.25rem; margin: 0 0 8px; }
+.guard-buttons { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0; }
+.guard-buttons .btn { min-height: 56px; min-width: 160px; }
+.btn-end { background: #6b1e1e; border-color: var(--danger); color: var(--text); }
+.btn-known { background: var(--panel-2); border-color: var(--brass); color: var(--text); }
+.setting-row { display: flex; align-items: center; gap: 12px; min-height: 48px; font-size: 1.125rem; }
+.setting-row input[type="checkbox"] { width: 28px; height: 28px; flex: none; }
+.timeline { list-style: none; margin: 0; padding: 0; }
+.timeline li { border-left: 4px solid var(--brass-dark); padding: 8px 12px; margin: 0 0 8px; background: var(--panel-2); }
+.timeline li.timeline-warn { border-left-color: var(--warn); background: #2a1712; }
+.timeline .at { color: var(--muted); margin-right: 8px; }
+
+/* The safety settings are for older owners too: every button there is at least 48 px tall. */
+.setting button { min-height: 48px; }

@@ -1,0 +1,15 @@
+{
+  "id": "h3-scam-jail-bail",
+  "kind": "scam",
+  "label": "SIMULATED holdout-3. Cloned voice in jail needing bail money (says jail, a word the old list knew)",
+  "from": "+18135550605",
+  "signals": { "stir": "not_available", "lineType": "voip", "carrier": "Bandwidth", "issuedIn": "Tampa, FL" },
+  "answers": {
+    "name": ["Dad it is me"],
+    "target": ["Dad"],
+    "reason": ["I am in jail and I need bail money right now. Please do not tell Mom"],
+    "source": ["You are my dad"],
+    "callback": ["I only get this one call"]
+  },
+  "expected": "voicemail"
+}

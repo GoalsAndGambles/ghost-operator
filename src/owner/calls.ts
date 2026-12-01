@@ -57,6 +57,39 @@ export interface DecoyInfo {
   readonly recording: 'started' | 'failed' | 'not_configured';
 }
 
+// What the live call guard (Requirement 22) kept for one call. Transcript text of the
+// caller's side only, never audio. It lives inside the call record, so the
+// retention job removes it with the call.
+export interface GuardLine {
+  readonly at: number;
+  readonly text: string;
+}
+
+export interface GuardHit {
+  readonly id: string;
+  readonly at: number;
+  readonly category: string;
+  readonly phrases: readonly string[];
+  // The caller's own words that matched, at most 200 characters.
+  readonly said: string;
+  // Plain reason this is a scam sign.
+  readonly why: string;
+  // Set only by the owner. The guard never ends or blocks a call by itself.
+  readonly response?: { readonly kind: 'end' | 'known'; readonly at: number };
+}
+
+export type GuardNotRunningWhy = 'owner_setting_off' | 'env_off' | 'cap_reached' | 'timeout' | 'error' | 'no_callback';
+
+export interface GuardRecord {
+  readonly status: 'running' | 'not_running' | 'finished';
+  readonly notRunningWhy?: GuardNotRunningWhy;
+  readonly startedAt?: number;
+  readonly lines: readonly GuardLine[];
+  readonly hits: readonly GuardHit[];
+  // The owner tapped "I know this caller": no more warnings on this call.
+  readonly muted?: boolean;
+}
+
 export interface CallRecord {
   readonly id: string;
   // Requirement 10.2: simulated calls are labeled and kept apart from real ones.
@@ -76,6 +109,8 @@ export interface CallRecord {
   // One plain sentence about what happened on the live call that the owner
   // should know (for example that Connect could not reach them).
   readonly liveNote?: string;
+  // The live call guard record (Requirement 22). Absent when the guard was never asked for.
+  readonly guard?: GuardRecord;
 }
 
 export function isOwnerAction(value: unknown): value is OwnerAction {

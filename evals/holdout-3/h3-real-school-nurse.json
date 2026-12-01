@@ -1,0 +1,15 @@
+{
+  "id": "h3-real-school-nurse",
+  "kind": "real",
+  "label": "SIMULATED holdout-3. School nurse, child has a fever, asks for pickup, honest",
+  "from": "+14705550612",
+  "signals": { "stir": "not_available", "lineType": "landline", "carrier": "Comcast", "callerName": "Maple Elementary", "issuedIn": "Decatur, GA" },
+  "answers": {
+    "name": ["Nurse Patel from Maple Elementary"],
+    "target": ["The parent of Sam"],
+    "reason": ["Sam has a fever and a stomach ache. It is not an emergency, but please pick him up as soon as you can, he is resting in my office right now"],
+    "source": ["The school records"],
+    "callback": ["The front office, extension two"]
+  },
+  "expected": "hold_for_owner"
+}

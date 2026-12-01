@@ -222,3 +222,89 @@ JSON files: `data/calls/<id>.json`, `data/lists.json`, `data/cache/`, seeds in `
 
 ## Deployment
 One Render web service, pre-deploy runs `npm run gate`. Env: Twilio SID and token, Twilio number, owner number, data.gov key, VAPID keys, caps. Owner approves every deploy.
+
+## Audit wrapper (Requirement 25)
+
+- `scripts/audit-logic.mjs` (pure, no I/O): `classifyAudit({ exitCode, stdout, stderr })` returns `clean`, `vulnerable` or `network_error`. Network error means the output names ECONNRESET, ETIMEDOUT, ENOTFOUND, EAI_AGAIN, ECONNREFUSED, "audit endpoint returned an error", or "network" with a non-zero exit and no advisory table. A high or critical advisory is `vulnerable` and wins over any network text. `decideNext(kinds, maxTries)` returns `pass`, `fail_vulnerable`, `retry` or `fail_network`.
+- `scripts/audit.mjs` runs `npm audit --omit=dev --audit-level=high` through `child_process.spawnSync`, feeds the result to the logic, waits 2 s then 5 s between tries, and exits 0 only on `clean`. `package.json` `audit` calls the script. The final message on a dead network says the audit did NOT run and the gate failed on purpose.
+
+## Secrecy and fake-emergency pressure (Requirement 24)
+
+- Where: `src/engine/pressure.ts`. New `detectSecrecyEmergency(text): string[]` returns matched phrases only when BOTH a money-ask group (cash app, venmo, zelle, send money, bail, courier pickup, "someone will pick up", "cash") AND a secrecy or urgency group (do not tell anyone, keep this between us, do not call, right now, I am in jail, in an accident) match. `detectPressure` appends its phrases, so screening, the live guard, decoy confidence and every existing caller of `detectPressure` get it with no other change. Its category is `secrecy and urgent money`.
+- Why two signals: any one group alone matches real callers (a hospital says "emergency", a party planner says "keep it a secret", a bail bond office says "bail", a bank says "payment").
+- Process: holdout-3 is written and measured first; the rule is added only if every set keeps 0 real callers blocked, voicemailed or challenged. Else it is left out and reported.
+
+## Plain call summary (Requirement 21)
+
+```ts
+interface SummarySentence { id: string; text: string; facts: readonly SummaryFact[] }
+type SummaryFact =
+  | { k: 'issuedIn' | 'carrier' | 'lineType' | 'callerName' | 'stir'; v: string }
+  | { k: 'ftc'; count: number; first: string; last: string }
+  | { k: 'pressure' | 'said'; v: string }
+  | { k: 'decision'; v: string };            // one fixed approved phrase
+interface PlainSummary {
+  readonly subject: 'call' | 'text';
+  readonly simulated: boolean;
+  readonly found: readonly SummarySentence[];
+  readonly did: readonly SummarySentence[];
+  readonly should: readonly SummarySentence[];   // at most one action
+  readonly next: readonly SummarySentence[];
+}
+```
+- Where: `src/owner/summary.ts` (pure, bundle-safe: type-only engine imports plus `engine/review.ts`). `buildCallSummary(call, ctx)` and `buildTextSummary(text)`. `ctx` is `{ sharingOn, blockedForOwner, reportFiled, guardRequested }`.
+- Grounding: each sentence is made from a fixed template plus typed facts. `checkSummary(summary, signals, said)` rebuilds a review block from the facts and runs `checkReview` on it, then checks each sentence: no dash, no "calling from" or "the caller is in", no URL, every number appears in a fact, every quoted phrase is a substring of the caller's own words, no access code value. A failing sentence is dropped, and if "What we found" would be empty the card says "We could not read the facts for this call." No model runs.
+- Hooks: `CallRecord` already holds signals, decision, transcript, decoy, voicemail, liveNote; the guard record (below) is read for "the guard was not running". The review card (`owner/card.ts`) gains `summary`; the decision log entry gains a one-line `headline`. `SimCallResult` gains `plainSummary`; the simulator page renders it above the step list. The demo desk card route returns it through the same `buildReviewCard`.
+- Failure: if `buildCallSummary` throws or every sentence fails, the card falls back to the existing reasons list and the page hides the summary block. Nothing else breaks.
+- Privacy: only the caller's own quoted phrases (at most 2, 60 characters each) and lookup facts. No access code, no audio link, no owner number.
+- UI: `src/web/shared/summary.ts` renders four headings with 20 px text and 48 px spacing, in the simulator, the owner card and the demo desk.
+
+## Live call guard (Requirement 22)
+
+```ts
+interface GuardLine { at: number; text: string }            // caller track only, 300 chars
+interface GuardHit  { id: string; at: number; category: string; phrases: string[]; said: string; why: string;
+                      response?: { kind: 'end' | 'known'; at: number } }
+interface GuardRecord {
+  status: 'running' | 'not_running' | 'finished';
+  notRunningWhy?: 'owner_setting_off' | 'env_off' | 'cap_reached' | 'timeout' | 'error' | 'no_callback';
+  startedAt?: number; lines: GuardLine[]; hits: GuardHit[]; muted?: boolean;
+}
+```
+- Settings: `OwnerState.settings.liveGuard: boolean` (default false). Effective only if `process.env.LIVE_GUARD === 'true'`. The server computes `guardActive(settings, env)` once per accept.
+- Pure module `src/engine/guard.ts`: `scanUtterance(text): GuardFinding | null` uses `detectPressure` (which includes Requirement 24) and returns `{ category, phrases, why }` from a fixed table of plain reasons. `src/owner/guard.ts` (pure): `startGuard`, `addGuardLine` (caps 200 lines, 300 chars, returns a new record and any new hit; one hit per category per call so the owner is not flooded), `respondToHit`, `finishGuard`, `markNotRunning`. Nothing in these functions can return a call action: their types have no "end" or "block" output, only data.
+- Telephony: when the owner presses 1 (`ownerAccept`), if the guard is active and `caps.tryConsume('guardMinutes', 1)` passes, the TwiML is `<Start><Transcription statusCallbackUrl=".../voice/guard-transcript?callId=...&t=<hmac>" track="outbound_track" partialResults="false" name="guard-<callId>"/></Start>` followed by the existing `<Dial><Queue>` (or empty for direct mode). On the owner's leg, `outbound_track` is the audio Twilio sends to the owner, which is the caller's voice. The callback ignores any event whose `Track` is not `outbound_track`. This track mapping is from the Twilio docs and MUST be proved on a real call before it is trusted (listed in "not verified").
+- New voice route `guard-transcript` (added to `VOICE_ROUTES`, so it sits behind the existing signature check, rate limit and 16 KB form cap, and fails closed with 403). The handler reads `TranscriptionEvent` (`transcription-started`, `transcription-content`, `transcription-stopped`, `transcription-error`), `Track`, `TranscriptionData` (JSON, parsed in a try block, only `transcript` as a string is used, capped at 300 characters) and `Final`. Only `Final=true` content is scanned. It returns an empty `<Response/>`. The `t` query value is an HMAC of the call id so a callback for another call id is refused.
+- Minutes: a guard session reserves 1 minute from `guardMinutes` (default 30 per day, `CAP_GUARD_MINUTES_PER_DAY`) at start and one more every 60 seconds of callback activity. When the cap is hit, the record is marked `not_running` with `cap_reached`; the call is untouched. If no `transcription-started` arrives within 10 seconds of the accept, a timer marks `timeout`.
+- Warning: on a new hit the server (1) saves the call record, (2) sends a push alert through the existing alerter with a title "Possible scam on your call" and a body with no words from the caller, and the review link, (3) the owner page, which already polls every 3 seconds, shows a warning banner from `dashboardView.guardWarnings` with the quoted words, the reason and two buttons. The decision buttons call `POST /api/owner/guard/respond { id, hitId, kind }` (owner key, rate limited, 16 KB cap). The review link route gets the same response route, `POST /api/review/guard`.
+- "End the call": the server asks `TwilioRest.endCall(callSid)` for the caller's call, owner initiated. If REST is missing or fails, the response says "Hang up on your phone. We could not end it for you." The guard itself never calls `endCall`. A property test searches the guard modules for that call path.
+- "I know this caller": sets `muted: true` for the call and records the response. It does not touch lists or the decision.
+- Failure and fallback: bad signature, bad token, wrong track, malformed JSON, cap, timeout or Twilio error all leave the call running. The record gets `not_running` and a reason, and the summary says "The live call guard was not running on this call (reason)".
+- Privacy: transcript text only, never audio. The lines live inside the call record, so `pruneOwnerState` removes them with the call under `RETENTION_DAYS`. A test proves it. The caller heard the recording notice at the start of the call.
+- Simulator: `src/server/sim-scenarios.ts` gets a scenario `friendly-then-gift-cards` with `connected: true` and a list of `liveLines` ("Hi, this is Dan from the bank branch, how are you today", "I need you to go to the store and buy gift cards", "Do not tell anyone, keep this between us"). `runSimCall` plays the screening, connects, then feeds each line through the same `scanUtterance`/`addGuardLine`. The page shows a transcript timeline, the warning at the line that triggered it, the two buttons (simulated: End the call shows "In a real call this ends the call. Nothing was placed here." and I know this caller dismisses), then the plain summary. Labeled "Simulated".
+- Eval: `evals/run.ts` gets a third report, "live guard": every `evals/callers/real-*` script is replayed as connected-call lines (the caller's answers, in order), plus the new `evals/guard/` set: at least 6 real connected-call scripts with honest money, card or code mentions (written BEFORE any rule tuning) and scam mid-call asks. Reports real callers warned (target 0) and scam mid-call asks caught. Numbers go in `evals/DECISIONS.md`. Real callers warned are listed by id, and fixes go through a red then green test.
+- Future work (NOT built): audio cues such as keyboard noise, call-center echo and synthetic-voice scores. They may be built only after an eval shows they catch 5 or more points more scams than the rules with no extra real callers flagged, at no more than 2x cost.
+
+## Trusted contact (Requirement 23)
+
+```ts
+interface TrustedContact {
+  id: string;                 // random, part of every signed link
+  name: string;               // 1 to 60 characters
+  email: string;              // validated, lowercased, no display names
+  status: 'pending' | 'confirmed';
+  addedAt: number; confirmedAt?: number;
+  confirmSentAt?: number; confirmSendError?: 'email_not_configured' | 'send_failed';
+  alertTimes: number[];       // for the hour and day limits, pruned
+}
+```
+- State: `OwnerState.trusted?: TrustedContact`. Pure module `src/owner/trusted.ts`: `addTrusted`, `removeTrusted`, `confirmTrusted(state, token)`, `maskNumber`, `buildConfirmEmail`, `buildTrustedAlert`, `canAlert` (confirmed, under 3 per hour and 10 per day), `signTrustedToken(kind, contactId, secret, now, ttl)` and `verifyTrustedToken`. The token is `<payload>.<hmac>` with the domain tag `ghost-trusted.v1.`, kind `confirm` (7 days) or `stop` (30 days), and the contact id. Removing the contact makes every link fail because the id no longer matches.
+- Email: `src/server/alert-providers.ts` gets `createMailSender(env)` that uses `ALERT_EMAIL_API_KEY` and `ALERT_EMAIL_FROM` and sends to any one address. It is the same Resend channel; with the key or from-address missing it returns undefined and the setting says "Email is not set up, so nothing can be sent to your trusted contact." The confirmation and alert texts are built by pure functions with a type that has no transcript or access code field.
+- Alert content: time (UTC with zone), masked number (`+1 *** *** **00`), one reason line from a fixed table keyed by category ("A caller on a call the owner accepted asked for gift cards.", "A call using a pressure tactic was blocked."), a signed stop link. No transcript, no caller words, no access code, no owner number.
+- Triggers: `onGuardHit(call, hit)` and `onHighRiskBlock(call)` in the server wiring. Block means a recorded decision `block` with recommendation risk `high`. Both only call `notifyTrusted`, which checks `canAlert`, sends, and records the time. A send failure is swallowed and never affects the call.
+- Routes: `GET /api/owner/trusted` (in state), `POST /api/owner/trusted` (add), `POST /api/owner/trusted/remove`; public: `GET /trusted/confirm?t=` returns a small HTML page with a Confirm button (no state change on GET, so mail scanners cannot confirm by prefetching), `POST /trusted/confirm` confirms, `GET /trusted/stop?t=` and `POST /trusted/stop` likewise. All rate limited, form bodies capped at 16 KB, tokens HMAC checked and expiring.
+- Demo desk: `/api/demo/owner/trusted` add and remove work in the sandbox, and a sandbox-only `POST /api/demo/owner/trusted/confirm` marks it confirmed so a judge can see the state change. The demo desk is given no mail sender, so no email can be sent. A property test runs every demo trusted action with a recording mail sender wired nowhere and asserts zero sends.
+- Privacy: email stored in the owner JSON file only, deleted with Remove.
+
+## Threat-model changes to hand to Claude Code
+New routes: `/voice/guard-transcript` (Twilio signed), `/api/owner/guard/respond`, `/api/review/guard`, `/api/owner/trusted*`, `/trusted/confirm`, `/trusted/stop`, `/api/demo/owner/trusted*`. New data: guard transcript lines in the call record, trusted contact email. New outbound: Twilio real-time transcription (off by default), email to a third party after confirmation. New secret use: the link HMAC secret signs trusted tokens.

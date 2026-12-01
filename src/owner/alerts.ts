@@ -20,6 +20,8 @@ export interface AlertDetail {
 }
 
 export interface Alert {
+  // 'guard' is the live call guard warning (Requirement 22). Absent means a caller on hold.
+  readonly kind?: 'guard';
   readonly title: string;
   readonly body: string;
   readonly url: string;
@@ -96,6 +98,20 @@ export function buildAlert(params: {
     body: 'An unknown caller is waiting. Open the review card within 15 minutes to decide.',
     url: buildReviewUrl(params.baseUrl, token),
     ...(params.detail === undefined ? {} : { detail: params.detail }),
+  };
+}
+
+// The live call guard warning. Like the hold alert it carries no number, name or words from the
+// caller: push travels through the browser vendor. The words and the two buttons are on the page behind the link.
+export const GUARD_ALERT_TITLE = 'Possible scam on your call';
+
+export function buildGuardAlert(params: { callId: string; baseUrl: string; secret: string; now: number }): Alert {
+  const token = signReviewToken(params.callId, params.secret, params.now);
+  return {
+    kind: 'guard',
+    title: GUARD_ALERT_TITLE,
+    body: 'Something said on your call looks like a scam tactic. Open the review card to see what it was and what to do.',
+    url: buildReviewUrl(params.baseUrl, token),
   };
 }
 

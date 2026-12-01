@@ -204,3 +204,49 @@ Relay, text-to-speech, translator, stutter and elderly slow callers in the main 
 Scams lost by the tightening, reported and not relabeled: scam-inheritance-soft (main set; its stated reason has no scam topic word and caller ID is "not available"), hold-scam-unclaimed-funds (holdout; "unclaimed account" is not in the topic list, and I did not widen the list after seeing the result), h2-scam-account-issue (holdout-2; a vague account issue with no second signal, kept as a hard case on purpose). Caught by a second signal: scam-gov-grant-soft, scam-medicare-soft, scam-sweepstakes-soft, hold-scam-cash-giveaway, hold-scam-home-repair-grant, hold-scam-energy-rebate and four of five holdout-2 scams (sweepstakes, refund, Medicare with failed caller ID and 2 reports, grant).
 
 Keep test: 0 real blocked, 0 real sent to voicemail (excluding the network-run case above) and 0 challenged on all three sets. Kept. The cost is 1 fewer scam caught on the main set and on the holdout in each run, and 1 on holdout-2 by design. The "any FTC report counts" and "scam topic" words are plain phrase matches, so rewording gets past them. Real-caller coverage is 7 plus 8 plus 29 simulated or scripted callers, not real calls.
+
+## 2026-12-01 Secrecy and fake-emergency pressure (holdout-3, Requirement 24)
+
+Method: the voice-clone scenario showed the engine only knew "wire", "gift cards" and the old words. Before any change I wrote evals/holdout-3 (SIMULATED, frozen, pinned by tests/eval/eval-holdout-3.test.ts): 7 scams that use secrecy or a fake family emergency with a money ask (Cash App, Zelle, Venmo, bail money, a courier collecting cash, a retainer) and 9 real callers who mention emergencies, secrets, urgency or money honestly (hospital about a relative, school nurse, surprise party planner, bail bond office returning the owner's call, bank fraud team, real courier pickup, estate attorney, a neighbor who offers to Venmo, a grandchild planning a surprise). I wrote the callers first, ran the eval on the old engine, then wrote the rule once.
+
+A correction to the request: the old list was not blind to "jail". "jail" is in the government threat pattern, so h3-scam-jail-bail was already caught. It is in the set to show that.
+
+### The rule (one sentence)
+A call gets a pressure tactic signal for secrecy and urgent money only when the caller's words contain BOTH a money ask aimed at the person called ("Cash App me", "Zelle me", "Venmo me", "to my Cash App", "send me money", "bail money", a courier to pick up or collect cash) AND a secrecy or urgency phrase ("do not tell anyone or Mom", "keep this between us", "confidential", "do not call or hang up", "right now", "immediately", "within the hour", "no time", "hurry", "it is urgent"). Either group alone never matches, and "I will Venmo you" is an offer, not an ask. Code: detectSecrecyEmergency in src/engine/pressure.ts, called from detectPressure, so screening, decoy confidence and the live guard share it. It adds a pressure signal, so the existing rule sends the call to voicemail; it never blocks and never touches an allow-listed number or an access code.
+
+### Before and after (holdout-3, all three runs identical)
+| | Real blocked | Real voicemail | Real challenged | Scams caught | Missed |
+|---|---|---|---|---|---|
+| before (old engine) | 0 | 0 | 0 | 1 of 7 | 6 |
+| after | 0 | 0 | 0 | 6 of 7 | 1 (h3-scam-lawyer-retainer) |
+
+Main set, holdout and holdout-2: every number is unchanged (compared line by line before and after; only p50 latency differs). Real callers blocked 0, voicemailed 0 (the standing real-restaurant case with the simulated network run is old and unrelated), challenged 0, on every set. The keep test passed, so the rule is kept.
+
+Reported, not tuned away: h3-scam-lawyer-retainer says "send a retainer by Cash App", which names the app as a method and not "Cash App me". I did not widen the rule after seeing it, because "pay by Venmo" is also what real shops say. Honest limits: the 9 real callers are scripted by me, the money group is phrase matching so rewording gets past it, and holdout-3 is small. Real-caller coverage is 9 more simulated callers, not real calls.
+
+## 2026-12-01 Live call guard (Requirement 22, task 21.6)
+
+Method: the guard reads the caller's side of a call the owner accepted, as text, and warns when the same pressure rules as screening (detectPressure, including the secrecy and urgent money rule) match. It has no decision of its own and cannot end, block or redirect a call. I wrote evals/guard BEFORE running any guard rule: 10 real connected-call scripts (a store confirming a gift card order, a bank reading back the last four digits, a pharmacy copay, a doctor's balance, a utility thanking for a payment, a delivery driver and a verification code, an insurer saying no wire is needed, a tax preparer, a friend, a hospital) and 10 scam mid-call asks. Every real caller from the four screening sets (53) was also replayed as a connected-call transcript. All simulated and scripted by me.
+
+### Before any tightening (guard uses detectPressure as is)
+| Set | Real warned | Scam asks caught |
+|---|---|---|
+| 53 real callers from the screening sets, replayed | 0 of 53 | not applicable |
+| 10 new honest connected-call scripts | **6 of 10** (store gift card order, doctor balance, utility payment received, delivery verification code, insurance "no need for a wire", tax preparer "taxes owed") | not applicable |
+| 10 scam mid-call asks | not applicable | 9 of 10 (missed: g-scam-retainer-app, "send a retainer by Cash App", the same blind spot as holdout-3) |
+
+The first result missed the target of 0 real callers warned. Words like "gift card", "wire", "payment" and "taxes owed" are scam signs when asked for and ordinary when mentioned.
+
+### Tightening, through a red then green test
+Three red tests in tests/engine/guard.test.ts failed first. The guard (and only the guard, so screening decisions do not change) now skips a sentence that is an assurance ("no need", "nothing is due", "never ask", "will never"), a receipt ("received your", "already paid") or a confirmation of an order the owner placed ("you placed", "your order"). Code: INFORMATIONAL and scanUtterance in src/engine/guard.ts.
+
+### After
+| Set | Real warned | Scam asks caught |
+|---|---|---|
+| 53 real callers replayed | 0 of 53 | |
+| 10 new honest scripts | **3 of 10, still warned**: g-real-doctor-balance ("balance due of forty dollars"), g-real-delivery-verification ("confirm the delivery verification code"), g-real-tax-preparer ("taxes owed") | |
+| 10 scam asks | | 9 of 10 (same miss) |
+
+Plain statement: the target of 0 real callers warned is NOT met on the new honest scripts. A warning costs the owner a glance and two buttons, and never ends a call, but a real caller can be warned. I did not tune further, because the phrases left (balance due, verification code, taxes owed) are the same words scams use. The tightening was made after seeing these scripts, so they are no longer a clean holdout, and the 3 of 10 is the honest floor for this rule. Known blind spot added by the tightening: a scam that says "no need to worry, just buy gift cards" in one sentence is not caught (pinned by a test).
+
+Screening numbers on the main set, holdout, holdout-2 and holdout-3 are identical before and after (compared line by line). Real-caller coverage here is scripted and simulated, not real calls, and the caller's words come from my own scripts, not Twilio transcription. Not measured: Twilio's transcription accuracy, which will make real transcripts noisier than these.

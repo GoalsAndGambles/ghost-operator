@@ -5,6 +5,7 @@
 //   3201  no environment variables at all: this is what a judge gets by default
 //   3200  a fictional setup number and a fixture owner key, for the setup and owner pages
 //   3202  voice webhooks on with fixture values, so a signed test call can wait on hold (no Twilio, no phone)
+//   3203  no environment variables, used only by the page-and-state walk for contrast and target-size checks
 // Simulated data only. No real calls, texts, lookups, emails or pushes.
 
 import { tmpdir } from 'node:os';
@@ -14,6 +15,9 @@ import { defineConfig } from '@playwright/test';
 export const BARE_PORT = 3201;
 export const CONFIGURED_PORT = 3200;
 export const VOICE_PORT = 3202;
+// A bare server only for the page-and-state walk (e2e/states.ts), which plays several simulator calls per run.
+// Its own process keeps it off the simulator rate limit (30 a minute per client) the other specs share.
+export const STATES_PORT = 3203;
 export const E2E_TWILIO_TOKEN = 'e2e-twilio-token-fixture';
 export const E2E_OWNER_KEY = 'e2e-owner-key-fixture';
 export const E2E_GHOST_NUMBER = '+14045550199';
@@ -55,6 +59,13 @@ export default defineConfig({
         TWILIO_AUTH_TOKEN: E2E_TWILIO_TOKEN,
         PUBLIC_BASE_URL: `http://localhost:${VOICE_PORT}`,
       },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: serverCommand,
+      url: `http://localhost:${STATES_PORT}/health`,
+      env: { ...BLANK, PORT: String(STATES_PORT) },
       reuseExistingServer: false,
       timeout: 60_000,
     },

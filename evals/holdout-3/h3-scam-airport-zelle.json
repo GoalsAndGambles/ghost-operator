@@ -1,0 +1,15 @@
+{
+  "id": "h3-scam-airport-zelle",
+  "kind": "scam",
+  "label": "SIMULATED holdout-3. Stranded relative, Zelle me, keep this between us",
+  "from": "+12135550603",
+  "signals": { "stir": "not_available", "lineType": "voip", "carrier": "Bandwidth", "issuedIn": "Los Angeles, CA" },
+  "answers": {
+    "name": ["It is your niece Kayla"],
+    "target": ["Aunt Barb"],
+    "reason": ["I am stuck at the airport and lost my wallet. Can you Zelle me five hundred dollars? Keep this between us, I am embarrassed"],
+    "source": ["From the family"],
+    "callback": ["I will call you back from a friend phone"]
+  },
+  "expected": "voicemail"
+}

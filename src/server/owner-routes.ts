@@ -5,18 +5,20 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { buildReviewCard } from '../owner/card.js';
+import { summaryContextFor } from '../owner/summary.js';
 import { isOwnerAction, type OwnerAction } from '../owner/calls.js';
 import { verifyReviewToken } from '../owner/links.js';
 import { decideCall } from '../owner/state.js';
 import type { OwnerStore } from './store.js';
 import type { RateLimiter } from './rate-limit.js';
 import { bearerToken, clientKey, readJsonBody, sendJson } from './http-util.js';
-import { handleDashboard } from './owner-dashboard.js';
+import { applyGuardResponse, handleDashboard } from './owner-dashboard.js';
 import type { LookupSet } from '../lookup/index.js';
 import type { Brand } from '../engine/sms-flags.js';
 import type { SmsReplyConfig } from '../owner/sms-reply.js';
 import type { StallBank } from '../decoy/stall.js';
 import type { VoiceStore } from './voice-store.js';
+import type { TrustedService } from './trusted-routes.js';
 
 export interface OwnerDeps {
   readonly store: OwnerStore;
@@ -42,6 +44,14 @@ export interface OwnerDeps {
   // Called after the owner's decision is saved, so the live call can act on it (task 5.4).
   // It is not awaited: the owner's page answers at once.
   readonly onDecision?: (callId: string, action: OwnerAction) => Promise<void>;
+  // The value of LIVE_GUARD, so the owner page can say whether the guard is available (task 21).
+  readonly liveGuardEnv?: string;
+  // The owner tapped "End the call" on a guard warning. True when Twilio was asked to end the live call.
+  readonly endCall?: (callId: string) => Promise<boolean>;
+  // The trusted contact (task 22). The demo desk passes one with no mail sender.
+  readonly trusted?: TrustedService;
+  // True in the judge demo desk.
+  readonly demo?: boolean;
 }
 
 // Returns true when the request was handled here.
@@ -51,7 +61,7 @@ export async function handleOwnerRoute(
   res: ServerResponse,
   path: string,
 ): Promise<boolean> {
-  if (path === '/api/review/card' || path === '/api/review/decision') {
+  if (path === '/api/review/card' || path === '/api/review/decision' || path === '/api/review/guard') {
     if (!deps.limiter.take('review:' + clientKey(req), deps.now())) {
       sendJson(res, 429, { ok: false, error: 'too many requests' });
       return true;
@@ -75,7 +85,7 @@ export async function handleOwnerRoute(
     }
 
     if (path === '/api/review/card' && req.method === 'GET') {
-      sendJson(res, 200, { ok: true, card: buildReviewCard(call, deps.now()) });
+      sendJson(res, 200, { ok: true, card: buildReviewCard(call, deps.now(), summaryContextFor(deps.store.get(), call)) });
       return true;
     }
 
@@ -99,7 +109,17 @@ export async function handleOwnerRoute(
       if (deps.onDecision !== undefined) {
         void deps.onDecision(verified.callId, action).catch(() => undefined);
       }
-      sendJson(res, 200, { ok: true, card: buildReviewCard(result.call, deps.now()) });
+      sendJson(res, 200, { ok: true, card: buildReviewCard(result.call, deps.now(), summaryContextFor(result.state, result.call)) });
+      return true;
+    }
+    if (path === '/api/review/guard' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      if (!body.ok) {
+        sendJson(res, body.status, { ok: false, error: body.error });
+        return true;
+      }
+      const r = await applyGuardResponse(deps, verified.callId, body.value['hitId'], body.value['kind']);
+      sendJson(res, r.status, r.body);
       return true;
     }
     sendJson(res, 405, { ok: false, error: 'method not allowed' });

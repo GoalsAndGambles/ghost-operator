@@ -3,6 +3,10 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { buildReviewCard } from '../owner/card.js';
+import { summaryContextFor } from '../owner/summary.js';
+import { guardWarnings, respondToHit } from '../owner/guard.js';
+import { getSettings, setLiveGuard } from '../owner/settings.js';
+import { trustedView } from './trusted-routes.js';
 import {
   addAccessCode,
   addToList,
@@ -44,7 +48,12 @@ export function waitingCalls(state: OwnerState, now: number): WaitingCall[] {
     .sort((a, b) => b.holdStartedAt - a.holdStartedAt);
 }
 
-export function dashboardView(state: OwnerState, now: number, smsConfig: SmsReplyConfig = NO_REPLIES) {
+// The owner's settings as the page sees them. "available" is true only when the server has LIVE_GUARD=true.
+export function settingsView(state: OwnerState, liveGuardEnv: string | undefined) {
+  return { liveGuard: getSettings(state).liveGuard, available: liveGuardEnv === 'true' };
+}
+
+export function dashboardView(state: OwnerState, now: number, smsConfig: SmsReplyConfig = NO_REPLIES, liveGuardEnv?: string, trustedEmailReady = false, demo = false) {
   return {
     log: decisionLog(state),
     waiting: waitingCalls(state, now),
@@ -53,6 +62,10 @@ export function dashboardView(state: OwnerState, now: number, smsConfig: SmsRepl
     callbacks: state.callbacks,
     codes: state.codes.map((c) => publicCode(c, now)),
     texts: listTexts(state).slice(0, MAX_TEXTS_SHOWN),
+    settings: settingsView(state, liveGuardEnv),
+    trusted: trustedView(state, trustedEmailReady, demo),
+    // Live call guard warnings that wait for an answer (Requirement 22.5).
+    guardWarnings: guardWarnings(state, now),
     // Requirement 9.6: say so while any condition for text replies is not met.
     sms: {
       repliesPending: repliesPending(smsConfig),
@@ -63,6 +76,36 @@ export function dashboardView(state: OwnerState, now: number, smsConfig: SmsRepl
 
 function str(v: unknown): string {
   return typeof v === 'string' ? v : '';
+}
+
+export interface GuardResponseResult {
+  readonly status: number;
+  readonly body: Record<string, unknown>;
+}
+
+const END_FAILED = 'Hang up on your phone. We could not end the call for you.';
+
+// The owner's answer to a live call guard warning (Requirement 22.7). "known" stops new warnings on
+// the call. "end" is the owner asking Twilio to end it. The guard itself never does either.
+export async function applyGuardResponse(deps: OwnerDeps, callId: string, hitId: unknown, kind: unknown): Promise<GuardResponseResult> {
+  if (kind !== 'end' && kind !== 'known') return { status: 400, body: { ok: false, error: 'kind must be end or known' } };
+  if (typeof hitId !== 'string') return { status: 400, body: { ok: false, error: 'hitId is required' } };
+  const state = deps.store.get();
+  const call = state.calls[callId];
+  if (call?.guard === undefined || !call.guard.hits.some((h) => h.id === hitId)) return { status: 404, body: { ok: false, error: 'warning not found' } };
+  const now = deps.now();
+  const guard = respondToHit(call.guard, hitId, kind, now);
+  deps.store.set({ ...state, calls: { ...state.calls, [callId]: { ...call, guard } } });
+  if (kind === 'known') return { status: 200, body: { ok: true, message: 'Okay. We will not warn you again on this call.' } };
+  let ended = false;
+  if (deps.endCall !== undefined) {
+    try {
+      ended = await deps.endCall(callId);
+    } catch {
+      ended = false;
+    }
+  }
+  return { status: 200, body: { ok: true, ended, message: ended ? 'We asked the phone company to end the call.' : END_FAILED } };
 }
 
 export async function handleDashboard(
@@ -86,11 +129,12 @@ export async function handleDashboard(
   }
   const now = deps.now();
   const state = deps.store.get();
+  const view = (s: OwnerState) => dashboardView(s, now, deps.smsConfig, deps.liveGuardEnv, deps.trusted?.emailReady === true, deps.demo === true);
 
   if (deps.voice !== undefined && (await handleVoice({ voice: deps.voice, stallBank: deps.stallBank, mimicOn: deps.mimicOn === true, now: deps.now }, req, res, path))) return true;
 
   if (req.method === 'GET' && path === '/api/owner/state') {
-    sendJson(res, 200, { ok: true, ...dashboardView(state, now, deps.smsConfig) });
+    sendJson(res, 200, { ok: true, ...view(state) });
     return true;
   }
 
@@ -107,7 +151,7 @@ export async function handleDashboard(
       sendJson(res, 404, { ok: false, error: 'call not found' });
       return true;
     }
-    sendJson(res, 200, { ok: true, card: buildReviewCard(call, now) });
+    sendJson(res, 200, { ok: true, card: buildReviewCard(call, now, summaryContextFor(state, call)) });
     return true;
   }
 
@@ -138,7 +182,7 @@ export async function handleDashboard(
 
   const finish = (next: OwnerState): void => {
     deps.store.set(next);
-    sendJson(res, 200, { ok: true, ...dashboardView(next, now, deps.smsConfig) });
+    sendJson(res, 200, { ok: true, ...view(next) });
   };
   const fail = (reason: string): void => sendJson(res, 400, { ok: false, error: reason });
 
@@ -173,7 +217,44 @@ export async function handleDashboard(
       }
       deps.store.set(result.state);
       if (deps.onDecision !== undefined) void deps.onDecision(id, action).catch(() => undefined);
-      sendJson(res, 200, { ok: true, card: buildReviewCard(result.call, now) });
+      sendJson(res, 200, { ok: true, card: buildReviewCard(result.call, now, summaryContextFor(result.state, result.call)) });
+      return true;
+    }
+    case '/api/owner/trusted': {
+      if (deps.trusted === undefined) {
+        sendJson(res, 503, { ok: false, error: 'Trusted contact is not available on this server.' });
+        return true;
+      }
+      const r = await deps.trusted.add(str(b['name']), str(b['email']));
+      if (!r.ok) {
+        const msg: Record<string, string> = {
+          already_set: 'You already have a trusted contact. Remove them first.',
+          invalid_name: 'Give a name of 1 to 60 characters.',
+          invalid_email: 'That email address does not look right. Use a plain address such as name@example.com.',
+        };
+        fail(msg[r.reason] ?? 'Could not add the trusted contact.');
+        return true;
+      }
+      sendJson(res, 200, { ok: true, ...view(deps.store.get()) });
+      return true;
+    }
+    case '/api/owner/trusted/remove': {
+      deps.trusted?.remove();
+      sendJson(res, 200, { ok: true, ...view(deps.store.get()) });
+      return true;
+    }
+    case '/api/owner/settings': {
+      if (typeof b['liveGuard'] !== 'boolean') {
+        fail('liveGuard must be true or false');
+        return true;
+      }
+      deps.store.set(setLiveGuard(state, b['liveGuard']));
+      sendJson(res, 200, { ok: true, ...view(deps.store.get()) });
+      return true;
+    }
+    case '/api/owner/guard/respond': {
+      const r = await applyGuardResponse(deps, str(b['id']), b['hitId'], b['kind']);
+      sendJson(res, r.status, r.body);
       return true;
     }
     case '/api/owner/lists': {

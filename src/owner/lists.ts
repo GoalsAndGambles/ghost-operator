@@ -12,6 +12,7 @@ import type { DecisionSource, OwnerAction } from './calls.js';
 import type { OwnerState } from './state.js';
 import { isReportWorthy } from '../report/draft.js';
 import type { ReportKind } from '../report/draft.js';
+import { buildCallSummary, summaryContextFor } from './summary.js';
 
 export type ListName = 'allow' | 'block';
 
@@ -144,6 +145,8 @@ export interface LogEntry {
   readonly reportReady: boolean;
   // When the owner marked each report as filed. Ghost Operator files nothing itself.
   readonly filed: Readonly<Partial<Record<ReportKind, number>>>;
+  // One plain line about what was done (the plain summary headline, Requirement 21).
+  readonly headline: string;
 }
 
 // Newest first. Calls still on hold are not in the log yet.
@@ -164,6 +167,7 @@ export function decisionLog(state: OwnerState): LogEntry[] {
       codeName: call.signals.accessCode?.name,
       reportReady: isReportWorthy(call),
       filed: state.reportsFiled[call.id] ?? {},
+      headline: buildCallSummary(call, summaryContextFor(state, call)).headline,
     });
   }
   return entries.sort((a, b) => b.decidedAt - a.decidedAt);

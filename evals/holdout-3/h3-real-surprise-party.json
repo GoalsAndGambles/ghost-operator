@@ -1,0 +1,15 @@
+{
+  "id": "h3-real-surprise-party",
+  "kind": "real",
+  "label": "SIMULATED holdout-3. Party planner, surprise party, please keep it a secret, honest",
+  "from": "+16785550613",
+  "signals": { "stir": "not_available", "lineType": "mobile", "carrier": "T-Mobile", "issuedIn": "Marietta, GA" },
+  "answers": {
+    "name": ["Jess from Sweet Occasions"],
+    "target": ["The owner, about the party for Linda"],
+    "reason": ["I am planning the surprise party for Linda on Saturday. Please do not tell her, keep it a secret. The cake is ordered and the venue deposit is already covered, you only need to bring a gift"],
+    "source": ["Linda's husband gave us your number as her friend"],
+    "callback": ["Call me at this number after five"]
+  },
+  "expected": "hold_for_owner"
+}

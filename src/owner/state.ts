@@ -10,6 +10,8 @@ import { applyDecision } from './calls.js';
 import type { ReportKind } from '../report/draft.js';
 import type { TextRecord, TextState } from './texts.js';
 import type { PushSubscriptionRecord } from './push.js';
+import type { OwnerSettings } from './settings.js';
+import type { TrustedContact } from './trusted.js';
 
 export interface CallbackEntry {
   readonly id: string;
@@ -32,6 +34,10 @@ export interface OwnerState {
   readonly textState: TextState;
   // Browsers the owner turned call alerts on in (task 6.5).
   readonly pushSubscriptions: readonly PushSubscriptionRecord[];
+  // Owner settings (task 21). Absent in older data files: every setting is then off.
+  readonly settings?: OwnerSettings;
+  // The trusted contact (task 22). Absent means none.
+  readonly trusted?: TrustedContact;
 }
 
 export const emptyOwnerState: OwnerState = {

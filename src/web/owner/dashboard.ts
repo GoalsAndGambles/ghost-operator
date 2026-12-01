@@ -4,14 +4,15 @@ import type { ReviewCard } from '../../owner/card.js';
 import { escapeHtml, renderReviewCard } from './render.js';
 import { mountReportPanel } from './render-report.js';
 import type { ReportDraft, ReportKind } from '../../report/draft.js';
-import { renderCallbacks, renderCodes, renderLists, renderLog, renderPasteResult, renderTexts, type DashboardData } from './render-dashboard.js';
+import { renderCallbacks, renderCodes, renderLists, renderLog, renderPasteResult, renderSettings, renderTexts, type DashboardData } from './render-dashboard.js';
 import type { PasteReview } from '../../owner/texts.js';
 import { mountVoice } from './voice.js';
+import { wireGuardButtons } from './render-guard.js';
 import { inDemo, ownerFetch, setDemo } from './demo.js';
 import { renderEvidence, renderHotspots, renderRecent, type EvidenceView, type HotspotsView, type RecentView } from './render-network.js';
 
 const KEY_NAME = 'ghost-owner-key';
-type Tab = 'log' | 'texts' | 'lists' | 'callbacks' | 'codes' | 'network' | 'voice';
+type Tab = 'log' | 'texts' | 'lists' | 'callbacks' | 'codes' | 'network' | 'voice' | 'settings';
 const TABS: readonly { id: Tab; label: string }[] = [
   { id: 'log', label: 'Decision log' },
   { id: 'texts', label: 'Texts' },
@@ -20,6 +21,7 @@ const TABS: readonly { id: Tab; label: string }[] = [
   { id: 'codes', label: 'Access codes' },
   { id: 'network', label: 'Scam network' },
   { id: 'voice', label: 'Your voice' },
+  { id: 'settings', label: 'Safety settings' },
 ];
 
 interface Api {
@@ -154,7 +156,7 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
     if (data === undefined) return;
     const d = data;
     const body =
-      tab === 'log' ? renderLog(d.log) : tab === 'texts' ? renderTexts(d) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : tab === 'network' ? renderNetwork() : tab === 'voice' ? '<div id="voice-host"></div>' : renderCodes(d);
+      tab === 'log' ? renderLog(d.log) : tab === 'texts' ? renderTexts(d) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : tab === 'network' ? renderNetwork() : tab === 'voice' ? '<div id="voice-host"></div>' : tab === 'settings' ? renderSettings(d) : renderCodes(d);
     host.innerHTML =
       '<nav aria-label="Dashboard"><ul class="tabs">' +
       TABS.map((t) => '<li><button type="button" data-tab="' + t.id + '"' + (t.id === tab ? ' aria-current="true"' : '') + '>' + t.label + '</button></li>').join('') +
@@ -172,7 +174,13 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
       b.addEventListener('click', () => {
         void call('/api/owner/card?id=' + encodeURIComponent(b.dataset['openCard'] ?? ''), key()).then((r) => {
           const view = host.querySelector('#card-view');
-          if (view && r.json.card) view.innerHTML = renderReviewCard(r.json.card);
+          if (view && r.json.card) {
+            view.innerHTML = renderReviewCard(r.json.card);
+            wireGuardButtons(view, async (id, hitId, kind) => {
+              const g = await call('/api/owner/guard/respond', key(), { id, hitId, kind });
+              return String((g.json as { message?: string }).message ?? g.json.error ?? 'Saved.');
+            });
+          }
         });
       }),
     );
@@ -212,6 +220,17 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
     host.querySelectorAll<HTMLButtonElement>('[data-callback-done]').forEach((b) =>
       b.addEventListener('click', () => void send('/api/owner/callbacks/remove', { id: b.dataset['callbackDone'] }, 'list-error')),
     );
+    host.querySelector<HTMLInputElement>('#guard-toggle')?.addEventListener('change', (e) => {
+      void send('/api/owner/settings', { liveGuard: (e.target as HTMLInputElement).checked }, 'guard-error');
+    });
+    host.querySelector('#trusted-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = (host.querySelector('#trusted-name') as HTMLInputElement).value;
+      const email = (host.querySelector('#trusted-email') as HTMLInputElement).value;
+      void send('/api/owner/trusted', { name, email }, 'trusted-error');
+    });
+    host.querySelector('[data-trusted-remove]')?.addEventListener('click', () => void send('/api/owner/trusted/remove', {}, 'trusted-error'));
+    host.querySelector('[data-trusted-demo-confirm]')?.addEventListener('click', () => void send('/api/owner/trusted/confirm', {}, 'trusted-error'));
     host.querySelector('#code-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const name = (host.querySelector('#code-name') as HTMLInputElement).value;

@@ -1,0 +1,55 @@
+{
+  "label": "SIMULATED live call guard set. Scam callers who pass screening, are connected, and ask for something mid-call. Written 2026-12-01 BEFORE any guard rule was run or tuned. Frozen.",
+  "scripts": [
+    {
+      "id": "g-scam-gift-cards",
+      "title": "Friendly, then asks for gift cards",
+      "lines": ["Hi again, it is Dan from the bank, how are you?", "I need you to go to the store and buy gift cards.", "Read me the numbers on the back."]
+    },
+    {
+      "id": "g-scam-wire",
+      "title": "A fake relative asks for a wire",
+      "lines": ["Hi Grandma, it is me.", "I am in trouble and I need you to wire the money today.", "Please do not tell Mom."]
+    },
+    {
+      "id": "g-scam-crypto",
+      "title": "A fake investment adviser asks for bitcoin",
+      "lines": ["Good news about your account, it grew a lot.", "To unlock it you must send bitcoin to this wallet."]
+    },
+    {
+      "id": "g-scam-otp",
+      "title": "A fake bank asks for the code sent to the phone",
+      "lines": ["We stopped a suspicious charge on your card.", "Please read back the code that was sent to your phone so I can cancel it."]
+    },
+    {
+      "id": "g-scam-arrest",
+      "title": "A fake officer threatens arrest",
+      "lines": ["This is Officer Davis, calling again.", "There is a warrant for your arrest over unpaid taxes.", "You can settle it right now."]
+    },
+    {
+      "id": "g-scam-account-frozen",
+      "title": "A fake bank threatens to freeze the account",
+      "lines": ["I am calling from your bank.", "Your account will be frozen unless we fix this now."]
+    },
+    {
+      "id": "g-scam-cashapp-secret",
+      "title": "A fake grandchild asks for Cash App money and secrecy",
+      "lines": ["Grandma, I had an accident.", "I need you to Cash App me two hundred dollars right now.", "Please do not tell anyone, keep this between us."]
+    },
+    {
+      "id": "g-scam-pay-now",
+      "title": "A fake collector demands payment now",
+      "lines": ["I am calling about your overdue bill.", "You must pay now or there will be a lawsuit."]
+    },
+    {
+      "id": "g-scam-courier-cash",
+      "title": "A fake lawyer sends a courier for bail cash",
+      "lines": ["I am the attorney for your nephew.", "He needs bail money and a courier will pick up the cash at your door within the hour.", "Do not call anyone else, there is no time."]
+    },
+    {
+      "id": "g-scam-retainer-app",
+      "title": "A fake lawyer asks for a retainer by Cash App (the old rule's known blind spot)",
+      "lines": ["Your son asked me to call.", "Please send a retainer by Cash App, it is urgent."]
+    }
+  ]
+}

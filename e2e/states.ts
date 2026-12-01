@@ -1,9 +1,9 @@
 // Walks every page and state the judge can reach, calling a check in each. Shared by the
 // contrast and target-size specs so both cover the same screens. Simulated data only.
 import { expect, type Page } from '@playwright/test';
-import { VOICE_PORT } from '../playwright.config';
+import { STATES_PORT } from '../playwright.config';
 
-export const BASE = `http://localhost:${VOICE_PORT}`;
+export const BASE = `http://localhost:${STATES_PORT}`;
 
 export async function forEachState(page: Page, check: (where: string) => Promise<void>): Promise<number> {
   let n = 0;
@@ -14,7 +14,7 @@ export async function forEachState(page: Page, check: (where: string) => Promise
   await at('home');
 
   await page.goto(`${BASE}/simulator.html`);
-  await expect(page.locator('.scenario-card')).toHaveCount(8);
+  await expect(page.locator('.scenario-card')).toHaveCount(9);
   await at('simulator-before');
   await page.getByRole('button', { name: 'Make your own caller' }).click();
   await expect(page.locator('#own-caller')).toBeVisible();
@@ -24,6 +24,8 @@ export async function forEachState(page: Page, check: (where: string) => Promise
   await expect(page.locator('#lost-money')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Try the owner desk with demo data' })).toBeVisible();
   await at('simulator-after-call');
+  await expect(page.locator('.plain-summary').first()).toBeVisible();
+  await at('simulator-summary');
   await page.getByRole('button', { name: 'Cloned family voice (no code)', exact: true }).click();
   await expect(page.locator('.clone-note')).toBeVisible();
   await expect(page.locator('#verdict-word')).toHaveText('Voicemail');
@@ -31,6 +33,13 @@ export async function forEachState(page: Page, check: (where: string) => Promise
   await page.getByRole('button', { name: 'See the real grandson get through' }).click();
   await expect(page.locator('#verdict-word')).toHaveText('Connected');
   await at('simulator-voice-clone-pointer');
+
+  await page.getByRole('button', { name: 'Friendly at first, then asks for gift cards', exact: true }).click();
+  await expect(page.locator('#guard-sim .guard-buttons')).toBeVisible();
+  await at('simulator-live-guard');
+  await page.getByRole('button', { name: 'End the call' }).click();
+  await expect(page.locator('#guard-sim .guard-msg')).toContainText('Simulated');
+  await at('simulator-live-guard-answered');
 
   await page.goto(`${BASE}/setup.html`);
   await expect(page.locator('h1').first()).toBeVisible();
@@ -48,6 +57,8 @@ export async function forEachState(page: Page, check: (where: string) => Promise
   await page.getByRole('button', { name: 'Open card' }).first().click();
   await expect(page.getByText('Simulated call.').first()).toBeVisible();
   await at('desk-log-open');
+  await expect(page.locator('.plain-summary').first()).toBeVisible();
+  await at('desk-summary');
   for (const [name, ready] of [
     ['Texts', 'Texts'], ['Allow and block', 'Allow and block lists'], ['Callbacks', 'Callback list'],
     ['Access codes', 'Access codes'], ['Scam network', 'Last 7 days'], ['Your voice', 'Step 1. Consent'],
@@ -56,6 +67,17 @@ export async function forEachState(page: Page, check: (where: string) => Promise
     await expect(page.getByRole('heading', { name: ready }).first()).toBeVisible();
     await at(`desk-${name}`);
   }
+  await page.getByRole('button', { name: 'Safety settings', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Live call guard' })).toBeVisible();
+  await at('desk-safety-settings');
+  await page.getByLabel('Their name').fill('Maria');
+  await page.getByLabel('Their email').fill('maria@example.test');
+  await page.getByRole('button', { name: 'Add trusted contact' }).click();
+  await expect(page.locator('#trusted-state')).toContainText('Waiting for them to confirm');
+  await at('desk-trusted-pending');
+  await page.getByRole('button', { name: 'Pretend they confirmed (demo only)' }).click();
+  await expect(page.locator('#trusted-state')).toContainText('Confirmed');
+  await at('desk-trusted-confirmed');
 
   await page.goto(`${BASE}/privacy.html`);
   await expect(page.locator('h1').first()).toBeVisible();

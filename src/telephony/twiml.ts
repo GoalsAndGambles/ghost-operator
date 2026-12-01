@@ -50,6 +50,9 @@ export function enqueue(name: string, attrs: Attrs): string {
 
 export const queue = (name: string): string => el('Queue', {}, escapeXml(name));
 
+// Real-time transcription of one track (the live call guard). Text only: no audio is kept.
+export const startTranscription = (attrs: Attrs): string => el('Start', {}, el('Transcription', attrs));
+
 export function dial(attrs: Attrs, ...inner: readonly string[]): string {
   return el('Dial', { method: 'POST', ...attrs }, inner.join(''));
 }

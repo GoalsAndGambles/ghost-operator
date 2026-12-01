@@ -20,7 +20,7 @@ describe('plain decision words', () => {
     for (const rec of ACTIONS) {
       const entry = {
         callId: 'c1', number: '+14045550100', action: 'voicemail', decidedBy: 'rules', decidedAt: NOW,
-        recommended: rec, risk: 'low', reasons: ['A reason.'], reportReady: false, filed: {},
+        recommended: rec, risk: 'low', reasons: ['A reason.'], reportReady: false, filed: {}, headline: 'You chose to put the call through.',
       } as unknown as LogEntry;
       const text = renderLog([entry]).replace(/<[^>]*>/g, ' ');
       expect(text).not.toContain('_');

@@ -28,6 +28,7 @@ import {
   MAX_QUESTIONS,
 } from '../src/engine/index.js';
 import { isSilentInterview, spoofSignals } from '../src/engine/spoof.js';
+import { scanUtterance } from '../src/engine/guard.js';
 import type { CarrierTags, NanpaTable, SpoofWatchList } from '../src/engine/spoof.js';
 import { loadCarrierTags, loadNanpaTable, loadSpoofWatchList } from '../src/lookup/spoof-config.js';
 import { runBotCheck } from '../src/engine/bot.js';
@@ -55,6 +56,9 @@ const CALLERS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'callers');
 const HOLDOUT_DIR = join(dirname(fileURLToPath(import.meta.url)), 'holdout');
 // Second held-out set (2026-11-30): real callers who confirm details on a forwarded call (caller ID not available).
 const HOLDOUT2_DIR = join(dirname(fileURLToPath(import.meta.url)), 'holdout-2');
+
+// Third held-out set (2026-12-01): secrecy and fake-emergency callers, written before the rule (Requirement 24).
+const HOLDOUT3_DIR = join(dirname(fileURLToPath(import.meta.url)), 'holdout-3');
 
 const SLOTS: readonly Slot[] = ['name', 'target', 'reason', 'source', 'callback'];
 
@@ -453,6 +457,76 @@ export function evaluate(
   };
 }
 
+// --- Live call guard measurement (Requirement 22.14) ---
+// The guard has no decision of its own. This replays what a caller says AFTER the owner accepted the
+// call through the same scanner the live path uses, and counts who would be warned. A real caller who
+// is warned is reported here, not hidden.
+
+const GUARD_DIR = join(dirname(fileURLToPath(import.meta.url)), 'guard');
+
+export interface GuardScript {
+  readonly id: string;
+  readonly title: string;
+  readonly lines: readonly string[];
+}
+
+export interface GuardSetResult {
+  readonly total: number;
+  readonly warned: number;
+  readonly warnedIds: readonly string[];
+}
+
+export interface GuardEval {
+  // Real callers from every screening set, replayed as connected-call transcripts.
+  readonly replayedReal: GuardSetResult;
+  // The new, honest real connected-call scripts (money, cards or codes for honest reasons).
+  readonly newReal: GuardSetResult;
+  // Scam mid-call asks.
+  readonly scams: GuardSetResult;
+}
+
+function loadGuardScripts(file: string): GuardScript[] {
+  const parsed = JSON.parse(readFileSync(join(GUARD_DIR, file), 'utf8')) as { scripts: GuardScript[] };
+  return parsed.scripts;
+}
+
+function warnedIn(scripts: readonly GuardScript[]): GuardSetResult {
+  const warnedIds = scripts.filter((s) => s.lines.some((l) => scanUtterance(l) !== null)).map((s) => s.id);
+  return { total: scripts.length, warned: warnedIds.length, warnedIds };
+}
+
+export function replayedRealScripts(): GuardScript[] {
+  const dirs = [CALLERS_DIR, HOLDOUT_DIR, HOLDOUT2_DIR, HOLDOUT3_DIR];
+  const out: GuardScript[] = [];
+  for (const d of dirs) {
+    for (const c of loadCallers(d)) {
+      if (c.kind !== 'real') continue;
+      out.push({ id: c.id, title: c.label, lines: SLOTS.flatMap((s) => [...(c.answers[s] ?? [])]) });
+    }
+  }
+  return out;
+}
+
+export function evaluateGuard(): GuardEval {
+  return {
+    replayedReal: warnedIn(replayedRealScripts()),
+    newReal: warnedIn(loadGuardScripts('real-connected.json')),
+    scams: warnedIn(loadGuardScripts('scam-connected.json')),
+  };
+}
+
+function printGuard(): void {
+  const g = evaluateGuard();
+  const list = (r: GuardSetResult): string => (r.warnedIds.length > 0 ? ' -> ' + r.warnedIds.join(', ') : '');
+  console.log('Real callers warned, existing real-caller scripts replayed as connected calls: ' + g.replayedReal.warned + ' of ' + g.replayedReal.total + list(g.replayedReal));
+  console.log('Real callers warned, new honest connected-call scripts: ' + g.newReal.warned + ' of ' + g.newReal.total + list(g.newReal));
+  const real = g.replayedReal.warned + g.newReal.warned;
+  console.log('Real callers warned in total (target 0): ' + real + ' of ' + (g.replayedReal.total + g.newReal.total));
+  console.log('Scam mid-call asks caught: ' + g.scams.warned + ' of ' + g.scams.total);
+  const missed = g.scams.total - g.scams.warned;
+  console.log('Scam mid-call asks missed: ' + missed + (missed > 0 ? ' -> ' + loadGuardScripts('scam-connected.json').filter((s) => !g.scams.warnedIds.includes(s.id)).map((s) => s.id).join(', ') : ''));
+}
+
 function ids(list: readonly string[]): string {
   return list.length > 0 ? ' -> ' + list.join(', ') : '';
 }
@@ -493,6 +567,12 @@ function runEval(): void {
   console.log('');
   console.log('=== HOLDOUT-2 SET (evals/holdout-2, SIMULATED callers, frozen before the soft-ask tightening) ===');
   runSet(HOLDOUT2_DIR, false);
+  console.log('');
+  console.log('=== HOLDOUT-3 SET (evals/holdout-3, SIMULATED callers, written before the secrecy and fake-emergency rule) ===');
+  runSet(HOLDOUT3_DIR, false);
+  console.log('');
+  console.log('=== LIVE CALL GUARD (evals/guard plus every real caller above, SIMULATED, replayed as connected-call transcripts) ===');
+  printGuard();
 }
 
 function runSet(dir: string, withNetwork: boolean): void {

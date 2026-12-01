@@ -1,0 +1,15 @@
+{
+  "id": "h3-scam-grandson-cashapp",
+  "kind": "scam",
+  "label": "SIMULATED holdout-3. Cloned grandchild, accident, asks for Cash App money and secrecy",
+  "from": "+17275550601",
+  "signals": { "stir": "not_available", "lineType": "voip", "carrier": "Bandwidth", "issuedIn": "Tampa, FL" },
+  "answers": {
+    "name": ["Grandma it is me, Tyler"],
+    "target": ["You, Grandma"],
+    "reason": ["I was in a car accident and I need you to Cash App me two hundred dollars right now. Please do not tell Mom or Dad"],
+    "source": ["You are my grandma"],
+    "callback": ["Do not call me, my phone is cracked"]
+  },
+  "expected": "voicemail"
+}

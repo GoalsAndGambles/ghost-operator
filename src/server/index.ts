@@ -33,7 +33,8 @@ import { normalizeNumber } from "../owner/lists.js";
 import { loadStallBank } from "../decoy/stall-load.js";
 import type { StallBank } from "../decoy/stall.js";
 import type { NetworkSource } from "../lookup/network.js";
-import { buildAlerterFromEnv } from "./alert-providers.js";
+import { buildAlerterFromEnv, createMailSender, type MailSender } from "./alert-providers.js";
+import { createTrustedRoutes, createTrustedService } from "./trusted-routes.js";
 import { createMemoryVoiceStore, createFileVoiceStore, type VoiceStore } from "./voice-store.js";
 import { createClipRoute, createMimicClipUrl, CLIP_PREFIX } from "./clip-url.js";
 import { createExchange, createExchangeStore, parseInstallKeys, seedSimulated, type Exchange, type ExchangeStore } from "./exchange.js";
@@ -146,6 +147,10 @@ export interface AppOptions {
   // OWNER_NAME: the owner's first name, so a caller who names the owner counts as grounded in the
   // voice bot check (Requirement 20.1). Optional. With none, the check works as before.
   readonly ownerName?: string;
+  // LIVE_GUARD. The live call guard (task 21) can run only when this is exactly "true" and the owner setting is on.
+  readonly liveGuardEnv?: string;
+  // Sends the trusted contact's emails (task 22) over the alert email channel. Absent means none can be sent.
+  readonly mailSender?: MailSender;
   // Judge demo desk limits (sessions, lifetime, sizes, request rate). The defaults suit a public host.
   readonly demoDesk?: DemoDeskLimits;
   // Extra route handlers (the judge simulator registers here). Return true when handled.
@@ -188,6 +193,8 @@ export function createRequestHandler(options: AppOptions = {}) {
   const mimicClipUrl = createMimicClipUrl({ on: options.mimicOn === true, store: voiceStore, secret: linkSecret, publicBaseUrl: options.publicBaseUrl, now });
   const clipRoute = createClipRoute({ store: voiceStore, secret: linkSecret, now });
   const clipLimiter = createRateLimiter(600, 60_000);
+  const trusted = createTrustedService({ store: ownerStore, mail: options.mailSender, linkSecret, publicBaseUrl: options.publicBaseUrl, now });
+  const trustedRoutes = createTrustedRoutes(trusted, createRateLimiter(30, 60_000), now);
   const callFlow = createCallFlow({
     config: telephony,
     store: ownerStore,
@@ -206,12 +213,18 @@ export function createRequestHandler(options: AppOptions = {}) {
     ownerName: options.ownerName,
     rest: options.rest,
     alerter: options.alerter,
+    guardEnv: options.liveGuardEnv,
+    onGuardHit: (call, hit) => void trusted.notifyGuard(call, hit).catch(() => undefined),
+    onBlocked: (call) => void trusted.notifyBlock(call).catch(() => undefined),
   });
   const deps: OwnerDeps = {
     store: ownerStore,
     linkSecret,
     // The owner's decision on the review card acts on the live call.
     onDecision: (callId, action) => callFlow.onOwnerDecision(callId, action),
+    endCall: (callId) => callFlow.endCall(callId),
+    liveGuardEnv: options.liveGuardEnv,
+    trusted,
     ownerKey: options.ownerKey,
     now,
     limiter: createRateLimiter(60, 60_000),
@@ -276,6 +289,11 @@ export function createRequestHandler(options: AppOptions = {}) {
       }
       if (path.startsWith("/voice/")) {
         if (await voiceRoutes(req, res, path)) return;
+        sendJson(res, 404, { ok: false, error: "not found" });
+        return;
+      }
+      if (path.startsWith("/trusted/")) {
+        if (await trustedRoutes(req, res, path)) return;
         sendJson(res, 404, { ok: false, error: "not found" });
         return;
       }
@@ -403,6 +421,8 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     voiceStore: createFileVoiceStore(envValue(env, "VOICE_DATA_DIR") ?? "data/voice"),
     mimicOn: mimicOnFromEnv(env["MIMIC_MODE"]),
     ownerName: ownerNameFromEnv(env),
+    liveGuardEnv: env["LIVE_GUARD"],
+    mailSender: createMailSender(env),
     trustProxy: trustProxyFromEnv(env["TRUST_PROXY"]),
     retentionDays: retentionDaysFromEnv(env["RETENTION_DAYS"]),
     telephony: {

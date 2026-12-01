@@ -4,6 +4,8 @@
 // push or email arrived. Polling stops while the tab is hidden.
 import type { ReviewCard } from '../../owner/card.js';
 import { renderReviewCard, escapeHtml } from './render.js';
+import { renderGuardBanner, wireGuardButtons } from './render-guard.js';
+import type { GuardWarning } from '../../owner/guard.js';
 
 const KEY_NAME = 'ghost-owner-key';
 export const WAITING_POLL_MS = 3000;
@@ -22,7 +24,12 @@ async function ownerCall(path: string, body?: unknown): Promise<{ status: number
   return { status: res.status, json: (await res.json().catch(() => ({}))) as Record<string, unknown> };
 }
 
-export function mountWaiting(host: HTMLElement): void {
+export function mountWaiting(outer: HTMLElement): void {
+  // The live call guard banner sits above the caller waiting card.
+  const guardHost = document.createElement('div');
+  const host = document.createElement('div');
+  outer.append(guardHost, host);
+  let guardSig = '';
   let shownId: string | undefined;
   let shownSig = '';
   let timer: number | undefined;
@@ -50,6 +57,18 @@ export function mountWaiting(host: HTMLElement): void {
     });
   }
 
+  function drawGuard(warnings: readonly GuardWarning[]): void {
+    const sig = JSON.stringify(warnings.map((w) => w.callId + w.hitId));
+    if (sig === guardSig) return;
+    guardSig = sig;
+    guardHost.innerHTML = renderGuardBanner(warnings);
+    wireGuardButtons(guardHost, async (id, hitId, kind) => {
+      const r = await ownerCall('/api/owner/guard/respond', { id, hitId, kind });
+      guardSig = '';
+      return String(r.json['message'] ?? r.json['error'] ?? 'Saved.');
+    });
+  }
+
   async function decide(id: string, action: string): Promise<void> {
     host.querySelectorAll<HTMLButtonElement>('button[data-decision]').forEach((b) => (b.disabled = true));
     const r = await ownerCall('/api/owner/decision', { id, action });
@@ -63,6 +82,7 @@ export function mountWaiting(host: HTMLElement): void {
     try {
       const state = await ownerCall('/api/owner/state');
       if (state.status !== 200) return;
+      drawGuard((state.json['guardWarnings'] as GuardWarning[] | undefined) ?? []);
       const waiting = (state.json['waiting'] as WaitingCall[] | undefined) ?? [];
       const id = waiting[0]?.id;
       if (id !== undefined) {

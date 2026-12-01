@@ -27,12 +27,13 @@ describe('daily caps', () => {
       minutes: 5,
       lookups: 0,
       modelCalls: 7,
+      guardMinutes: 30,
     });
     expect(limitsFromEnv({ CAP_MINUTES_PER_DAY: '-4', CAP_LOOKUPS_PER_DAY: 'lots', CAP_MODEL_CALLS_PER_DAY: '9999999' })).toEqual(DEFAULT_LIMITS);
   });
 
   it('stops at the limit, reports it hit, and resets on the next UTC day', () => {
-    const t = createCapTracker({ minutes: 3, lookups: 1, modelCalls: 0 });
+    const t = createCapTracker({ minutes: 3, lookups: 1, modelCalls: 0, guardMinutes: 0 });
     expect(t.tryConsume('minutes', 2, NOW)).toBe(true);
     expect(t.isHit('minutes', NOW)).toBe(false);
     expect(t.tryConsume('minutes', 2, NOW)).toBe(false);
@@ -51,7 +52,7 @@ describe('daily caps', () => {
         fc.array(fc.tuple(kindArb, fc.oneof(fc.integer({ min: -3, max: 50 }), fc.constant(Number.NaN))), { maxLength: 60 }),
         fc.integer({ min: 0, max: 20 }),
         (ops, limit) => {
-          const t = createCapTracker({ minutes: limit, lookups: limit, modelCalls: limit });
+          const t = createCapTracker({ minutes: limit, lookups: limit, modelCalls: limit, guardMinutes: limit });
           for (const [kind, amount] of ops) t.tryConsume(kind, amount, NOW);
           return CAP_KINDS.every((k) => t.used(k, NOW) <= limit && t.used(k, NOW) >= 0);
         },
@@ -62,7 +63,7 @@ describe('daily caps', () => {
   it('property: a refused request uses nothing', () => {
     fc.assert(
       fc.property(fc.integer({ min: 1, max: 10 }), fc.integer({ min: 11, max: 40 }), (limit, big) => {
-        const t = createCapTracker({ minutes: limit, lookups: limit, modelCalls: limit });
+        const t = createCapTracker({ minutes: limit, lookups: limit, modelCalls: limit, guardMinutes: limit });
         const before = t.used('lookups', NOW);
         return !t.tryConsume('lookups', big, NOW) && t.used('lookups', NOW) === before;
       }),
@@ -85,7 +86,7 @@ describe('rules-only fallback when a cap is hit', () => {
   });
 
   it('end to end: decideWithCaps uses the tracker and keeps allow list and code connects', () => {
-    const caps = createCapTracker({ minutes: 1, lookups: 1, modelCalls: 1 });
+    const caps = createCapTracker({ minutes: 1, lookups: 1, modelCalls: 1, guardMinutes: 0 });
     caps.tryConsume('minutes', 1, NOW);
     expect(decideWithCaps(quiet, caps, NOW).action).toBe('voicemail');
     expect(decideWithCaps({ ...quiet, listMatch: 'allow' }, caps, NOW).action).toBe('connect');
@@ -146,7 +147,7 @@ describe('model summary fallback', () => {
     stated: { text: 'refill ready for pickup', pressure: [] },
   };
   const rulesText = buildReviewText(signals);
-  const caps = () => createCapTracker({ minutes: 9, lookups: 9, modelCalls: 2 });
+  const caps = () => createCapTracker({ minutes: 9, lookups: 9, modelCalls: 2, guardMinutes: 0 });
 
   it('uses the rules text when no model is configured', async () => {
     const r = await guardedSummary({ signals, caps: caps(), now: NOW });

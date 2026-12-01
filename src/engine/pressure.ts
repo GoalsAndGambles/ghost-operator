@@ -19,6 +19,43 @@ export const PRESSURE_PATTERNS: readonly PressurePattern[] = [
   { category: 'bank threat', regex: /account (will be|is) (closed|frozen|compromised|suspended)|suspicious activity on your (account|card)|freeze your account/i },
 ];
 
+// Secrecy and fake-emergency pressure (Requirement 24). Two signals are needed:
+// a money ask in other words AND a secrecy or urgency phrase. Either one alone
+// is common in real calls (a hospital, a party planner, a bail bond office, a
+// bank), so neither alone matches. The money ask must be directed at the person
+// called ("Venmo me", "send me money", "bail money", a courier collecting cash);
+// "I will Venmo you" is an offer, not an ask.
+const MONEY_ASK_REGEXES: readonly RegExp[] = [
+  /\b(cash ?app|venmo|zelle|paypal)\s+(me|us|him|her|them)\b/i,
+  /\b(to|on) my (cash ?app|venmo|zelle|paypal)\b/i,
+  /\bsend\s+(me |us |him |her |them )?(some |the )?(money|cash|\$\s?\d[\d,]*|\d[\d,]*\s+dollars)/i,
+  /\bbail( bond)? money\b|\bmoney for (his|her|my|the) bail\b/i,
+  /\bcourier\b[^.!?]{0,40}\b(pick ?up|collect|come to your)\b|\b(pick ?up|collect)\b[^.!?]{0,30}\bcash\b/i,
+];
+
+const SECRECY_URGENCY_REGEXES: readonly RegExp[] = [
+  /\b(do not|don't|dont) tell (anyone|anybody|mom|dad|grandma|grandpa|the family|your (mom|dad|family|wife|husband|son|daughter)|my (wife|husband|parents))\b/i,
+  /\bkeep (this|it|that) (just )?(between us|a secret|private|quiet|confidential)\b|\bconfidential\b/i,
+  /\b(do not|don't|dont) (call|hang up|talk to)\b/i,
+  /\bright now\b|\bimmediately\b|\bwithin the hour\b|\bno time\b|\bhurry\b|\bit is urgent\b/i,
+];
+
+function firstMatch(text: string, regexes: readonly RegExp[]): string | undefined {
+  for (const re of regexes) {
+    const m = re.exec(text);
+    if (m !== null && m[0] !== '') return m[0].replace(/[\u2014\u2013]/g, ' ');
+  }
+  return undefined;
+}
+
+export function detectSecrecyEmergency(text: string): string[] {
+  const money = firstMatch(text, MONEY_ASK_REGEXES);
+  if (money === undefined) return [];
+  const secrecy = firstMatch(text, SECRECY_URGENCY_REGEXES);
+  if (secrecy === undefined) return [];
+  return [money, secrecy];
+}
+
 // Return the matched pressure phrases. One match per category is enough to
 // raise the signal; the phrases are stored on signals.stated.pressure.
 export function detectPressure(text: string): string[] {
@@ -33,6 +70,13 @@ export function detectPressure(text: string): string[] {
         seen.add(key);
         matches.push(phrase);
       }
+    }
+  }
+  for (const phrase of detectSecrecyEmergency(text)) {
+    const key = phrase.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      matches.push(phrase);
     }
   }
   return matches;

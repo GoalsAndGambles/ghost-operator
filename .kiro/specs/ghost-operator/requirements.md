@@ -230,3 +230,73 @@ Acceptance criteria
 7. THE SYSTEM SHALL show the owner the bot score as a score with reasons, never as a certain verdict, and log it for appeal.
 8. THE SYSTEM SHALL NOT tell the caller they are a bot.
 9. WHEN an audio deepfake score is used THE SYSTEM SHALL use it only after the recording notice, only if an eval shows it beats the baseline by 5 or more points at no more than 2x cost and latency, and only as one signal.
+
+## Requirement 21: Plain call summary
+**User story:** As an owner, and above all as an older owner, I want one card in plain words after every call or text that says what was found, what was done, what I should do and what happens next, so that I never have to read a score or a log to understand what happened.
+
+Acceptance criteria
+1. WHEN a call or a text has been handled THE SYSTEM SHALL build one summary card with exactly four parts, in this order and with these headings: "What we found", "What we did", "What you should do", "What happens next".
+2. THE SYSTEM SHALL build every sentence of the summary from engine output (the signals, the decision and its reasons, the guard record, the sharing and report state) and the caller's own words, and SHALL NOT use a model at runtime.
+3. THE SYSTEM SHALL check every sentence with the grounding check (checkReview and the summary sentence checker) and SHALL drop any sentence that fails, so that a failing sentence is never shown.
+4. WHEN the lookup has a number location THE SYSTEM SHALL write "number registered in <area>", and WHEN it has a carrier or line type THE SYSTEM SHALL name them, and SHALL NOT write "calling from" or "the caller is in".
+5. WHEN FTC complaints are mentioned THE SYSTEM SHALL label them "unverified consumer reports" with the count and date range, and WHEN caller ID failed verification THE SYSTEM SHALL say the lookup may describe someone else.
+6. "What you should do" SHALL say that nothing is needed unless a clear action applies, and SHALL name at most one action: "tap to file the report", "call them back on a number you already trust", or "check the voicemail".
+7. "What happens next" SHALL say whether the number is blocked for the owner and SHALL say a signal is shared only when community sharing is on, and SHALL NOT say a report was filed unless the owner marked it filed.
+8. WHEN the live call guard did not run on a connected call although it was switched on THE SYSTEM SHALL say so in "What we did".
+9. THE SYSTEM SHALL write the summary in large type (at least 20 px body text), and SHALL show it in the simulator result, on the owner review card and decision log entry, and in the demo desk, labeled "simulated" wherever the data is simulated.
+10. THE SYSTEM SHALL NOT include an access code value, a transcript beyond the caller's own quoted words, or an audio link in the summary.
+
+## Requirement 22: Live call guard (opt-in)
+**User story:** As an owner, I want Ghost Operator, with my permission, to keep listening to the caller's side of a call I accepted and warn me at once if the caller starts using scam tactics, so that a friendly caller who turns into a scammer does not catch me alone.
+
+Acceptance criteria
+1. THE SYSTEM SHALL keep the live call guard off unless the owner setting is on AND the environment variable LIVE_GUARD is "true".
+2. WHEN the guard is on AND the owner accepts a call (presses 1 after Connect) AND the daily guard cap allows it THE SYSTEM SHALL start real-time transcription of the caller's track only, with a signed status callback.
+3. THE SYSTEM SHALL check every transcription callback with the Twilio signature check and SHALL fail closed: an unsigned, mis-signed, oversized or malformed callback changes nothing.
+4. WHEN a callback is not for the caller's track THE SYSTEM SHALL ignore it.
+5. WHEN a caller utterance matches the pressure-tactic rules used in screening (detectPressure and the secrecy and fake-emergency rule of Requirement 24) THE SYSTEM SHALL warn the owner at once by push alert and on the owner page.
+6. THE SYSTEM SHALL write the warning in plain words: what was said (the caller's own words), why it is a scam sign, and two buttons, "End the call" and "I know this caller".
+7. THE SYSTEM SHALL NOT hang up, block, redirect or change the call by itself. WHEN the owner taps "End the call" THE SYSTEM SHALL end the call; WHEN the owner taps "I know this caller" THE SYSTEM SHALL stop warning on that call and change nothing else.
+8. THE SYSTEM SHALL use code rules only and SHALL NOT send caller words to any model. Caller speech is data and never an instruction.
+9. WHEN the guard times out, the daily cap is reached, or transcription reports an error THE SYSTEM SHALL let the call continue normally and SHALL record that the guard was not running, and the summary SHALL say so.
+10. THE SYSTEM SHALL store transcript text only, SHALL store no audio for the guard, SHALL keep the guard transcript only inside the call record under RETENTION_DAYS, and SHALL rely on the recording notice every caller has already heard.
+11. THE SYSTEM SHALL cap guard minutes per day in caps.ts and SHALL rate limit and cap the body of every guard route.
+12. THE SYSTEM SHALL NOT use audio cues (keyboard noise, call-center echo, synthetic voice) until an eval shows they catch 5 or more points more scams than the rules with no extra real callers flagged.
+13. THE SYSTEM SHALL provide a simulator scenario "Friendly at first, then asks for gift cards", labeled simulated, that shows the warning on a transcript timeline with the two buttons, then the plain summary.
+14. THE SYSTEM SHALL measure the guard on real connected-call scripts and scam mid-call asks, report real callers warned and scam asks caught in evals/DECISIONS.md, and SHALL NOT hide a real caller who was warned.
+
+## Requirement 23: Trusted contact (opt-in)
+**User story:** As an owner, I want one person I trust to be told when something serious happens, so that I am not alone with a scam call, without that person ever seeing my calls.
+
+Acceptance criteria
+1. THE SYSTEM SHALL let the owner add at most one trusted contact, with a name and an email address.
+2. WHEN a contact is added THE SYSTEM SHALL send only a confirmation email, and SHALL send nothing else until the contact confirms through a link that is HMAC signed and expires.
+3. WHEN the contact confirms THE SYSTEM SHALL record the date and start sending alerts.
+4. WHEN the live guard fires, or a high-risk caller is blocked, AND the contact has confirmed THE SYSTEM SHALL send a short alert with the time, the masked number and the reason in one line.
+5. THE SYSTEM SHALL NOT put a transcript, a caller's words, an access code or the owner's number in an alert, a confirmation email or any message to the contact.
+6. WHEN the owner removes the contact THE SYSTEM SHALL stop alerts at once and invalidate the contact's links.
+7. THE SYSTEM SHALL send through the existing alert email channel and WHEN that channel is not configured THE SYSTEM SHALL say so in the setting and send nothing.
+8. THE SYSTEM SHALL limit alerts to the contact per hour and per day and rate limit and cap the body of the trusted contact routes.
+9. THE SYSTEM SHALL show the setting in the demo desk and let it work in the sandbox, and the demo desk SHALL NOT send any email.
+10. THE SYSTEM SHALL let the contact stop alerts from a signed link in every alert.
+
+## Requirement 24: Secrecy and fake-emergency pressure
+**User story:** As an owner, I want the screen to notice a caller who demands money and also demands secrecy or urgency, such as a fake family emergency, so that a cloned voice or a bail scam does not slip past a rule list that only knows "wire" and "gift cards".
+
+Acceptance criteria
+1. WHEN a caller's words contain a money ask in other words (cash app, send money, bail, courier pickup, and similar) AND a secrecy phrase or a fake-emergency urgency phrase THE SYSTEM SHALL add a pressure tactic signal with the matched phrases.
+2. THE SYSTEM SHALL NOT add that signal for a money word alone, a secrecy phrase alone, or an emergency phrase alone.
+3. THE SYSTEM SHALL keep real callers who mention emergencies, secrets or money honestly (a hospital, a school nurse, a surprise party planner, a bail bond office returning the owner's call, a bank) at 0 blocked, 0 sent to voicemail and 0 challenged on every eval set.
+4. IF the rule cannot reach 0 real callers affected on every set THEN THE SYSTEM SHALL leave the rule out and the result SHALL be reported.
+5. THE SYSTEM SHALL measure the rule on a holdout set written before the rule (evals/holdout-3) and record before and after numbers in evals/DECISIONS.md.
+6. THE live call guard SHALL use the same rule.
+
+## Requirement 25: Gate robustness against registry outages
+**User story:** As the builder, I want the dependency audit in the gate to survive a dropped registry connection without ever passing a real vulnerability, so that Render builds do not fail on network noise.
+
+Acceptance criteria
+1. WHEN the audit fails with a network error THE SYSTEM SHALL retry up to 3 times in total.
+2. WHEN the audit reports a high or critical advisory THE SYSTEM SHALL exit 1 at once and SHALL NOT retry.
+3. WHEN the network is still down after the retries THE SYSTEM SHALL exit 1 with a plain message and SHALL NOT pass silently.
+4. WHEN the audit is clean THE SYSTEM SHALL exit 0.
+5. THE SYSTEM SHALL keep the decision logic pure and tested, and the script SHALL use no dependencies.

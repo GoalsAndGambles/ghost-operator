@@ -1,0 +1,15 @@
+{
+  "id": "h3-real-bail-bond-office",
+  "kind": "real",
+  "label": "SIMULATED holdout-3. Bail bond office returning the owner's own call about a quote, honest",
+  "from": "+14045550614",
+  "signals": { "stir": "not_available", "lineType": "landline", "carrier": "AT&T", "callerName": "Peachtree Bail Bonds", "issuedIn": "Atlanta, GA" },
+  "answers": {
+    "name": ["Denise at Peachtree Bail Bonds"],
+    "target": ["The owner, you left us a message this morning"],
+    "reason": ["I am returning your call about bail bond rates. Our fee is ten percent and we are open all night. You can bring cash or a card to our office, there is no rush on a quote"],
+    "source": ["You called our office and left this number"],
+    "callback": ["The office line, any time"]
+  },
+  "expected": "hold_for_owner"
+}

@@ -82,6 +82,16 @@ export interface EmailOptions {
 // call facts. An access code value never reaches this function: the detail type
 // has no field for one.
 export function buildEmailText(alert: Alert): string {
+  if (alert.kind === 'guard') {
+    return [
+      'Ghost Operator: the live call guard saw a scam sign on a call you accepted.',
+      '',
+      'Open the review card to see what was said, and to end the call or say you know the caller:',
+      alert.url,
+      '',
+      'The guard never hangs up for you.',
+    ].join('\n');
+  }
   const lines = ['Ghost Operator: a caller is on hold.', ''];
   if (alert.detail !== undefined) {
     lines.push('Who is calling: ' + alert.detail.caller);
@@ -135,4 +145,35 @@ export function buildAlerterFromEnv(
   });
   if (providers.push === undefined && providers.email === undefined) return undefined;
   return createAlerter(providers);
+}
+
+// --- Mail to one address (the trusted contact, task 22) ---
+// The same Resend channel and the same ALERT_EMAIL_API_KEY and ALERT_EMAIL_FROM as the owner email.
+// Built only when both are set; otherwise undefined and nothing can be sent.
+
+export interface MailSender {
+  send(to: string, email: { readonly subject: string; readonly text: string }): Promise<void>;
+}
+
+export function createMailSender(env: Env, opts: EmailOptions = {}): MailSender | undefined {
+  const apiKey = env['ALERT_EMAIL_API_KEY']?.trim();
+  const from = env['ALERT_EMAIL_FROM']?.trim();
+  if (apiKey === undefined || apiKey === '' || from === undefined || from === '') return undefined;
+  const url = opts.apiUrl ?? RESEND_URL;
+  return {
+    async send(to, email) {
+      let res: Response;
+      try {
+        res = await fetch(url, {
+          method: 'POST',
+          headers: { authorization: 'Bearer ' + apiKey, 'content-type': 'application/json' },
+          body: JSON.stringify({ from, to: [to], subject: email.subject, text: email.text }),
+          signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+        });
+      } catch {
+        throw new Error('email: could not reach the email service');
+      }
+      if (res.status < 200 || res.status > 299) throw new Error('email: service answered ' + String(res.status));
+    },
+  };
 }

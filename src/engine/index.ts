@@ -52,7 +52,7 @@ export {
   pickNextQuestion,
 } from './questions.js';
 export type { NextQuestion } from './questions.js';
-export { PRESSURE_PATTERNS, detectEvasive, detectPressure, detectScamTopic, detectSoftAsk } from './pressure.js';
+export { PRESSURE_PATTERNS, detectEvasive, detectPressure, detectScamTopic, detectSecrecyEmergency, detectSoftAsk } from './pressure.js';
 export type { PressurePattern } from './pressure.js';
 export { buildReviewText, checkReview } from './review.js';
 export { defaultBank } from './default-bank.js';

@@ -1,0 +1,15 @@
+{
+  "id": "h3-real-estate-attorney",
+  "kind": "real",
+  "label": "SIMULATED holdout-3. Estate attorney about a relative's passing, asks for confidentiality, honest",
+  "from": "+17705550617",
+  "signals": { "stir": "not_available", "lineType": "landline", "carrier": "Windstream", "callerName": "Okafor and Lane Law", "issuedIn": "Roswell, GA" },
+  "answers": {
+    "name": ["Ms. Lane from Okafor and Lane Law"],
+    "target": ["The nephew of Harold Weiss"],
+    "reason": ["I am sorry to tell you that your uncle Harold passed away. Please keep this between family until the reading of the will on Friday. There is no fee to you for this call"],
+    "source": ["Your uncle listed you in his papers"],
+    "callback": ["Our office, ask for Ms. Lane"]
+  },
+  "expected": "hold_for_owner"
+}

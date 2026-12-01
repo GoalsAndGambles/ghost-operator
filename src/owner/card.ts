@@ -8,6 +8,7 @@
 
 import type { CallRecord, LampState, OwnerAction } from './calls.js';
 import { OWNER_ACTIONS, holdRemainingMs, lampState } from './calls.js';
+import { buildCallSummary, type PlainSummary, type SummaryContext } from './summary.js';
 
 export interface CardRow {
   readonly key:
@@ -41,6 +42,14 @@ export interface ReviewCard {
   readonly crackedLamp: boolean;
   readonly secondsLeft: number;
   readonly outcome?: string;
+  // The plain four-part summary (Requirement 21).
+  readonly summary: PlainSummary;
+  // The live call guard (Requirement 22), when it was switched on for this call.
+  readonly guard?: {
+    readonly status: string;
+    readonly hits: readonly { readonly id: string; readonly at: number; readonly category: string; readonly said: string; readonly why: string; readonly response?: 'end' | 'known' }[];
+    readonly unanswered: boolean;
+  };
 }
 
 const NOT_AVAILABLE = 'not available';
@@ -91,7 +100,7 @@ export function outcomeText(call: CallRecord): string | undefined {
   return notes.join(' ');
 }
 
-export function buildReviewCard(call: CallRecord, now: number): ReviewCard {
+export function buildReviewCard(call: CallRecord, now: number, summaryCtx: SummaryContext = { sharingOn: false }): ReviewCard {
   const s = call.signals;
   const rows: CardRow[] = [];
 
@@ -212,5 +221,14 @@ export function buildReviewCard(call: CallRecord, now: number): ReviewCard {
     crackedLamp: s.stir === 'failed',
     secondsLeft: Math.ceil(holdRemainingMs(call, now) / 1000),
     outcome: outcomeText(call),
+    summary: buildCallSummary(call, summaryCtx),
+    guard:
+      call.guard === undefined
+        ? undefined
+        : {
+            status: call.guard.status,
+            hits: call.guard.hits.map((h) => ({ id: h.id, at: h.at, category: h.category, said: plain(h.said), why: plain(h.why), response: h.response?.kind })),
+            unanswered: call.guard.hits.some((h) => h.response === undefined),
+          },
   };
 }

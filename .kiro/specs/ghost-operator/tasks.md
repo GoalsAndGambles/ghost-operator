@@ -136,3 +136,59 @@ Draft written outside Kiro on Nov 22, 2026. After approving requirements and des
 
 - [x] 17. End to end and deploy prep
   - Playwright through the simulator; Render config with `npm run gate` as pre-deploy (deploy needs owner OK)
+
+Tasks 18 and 19 run first. In every sub-task the tests are written first and seen failing. A task is done only when `npm run gate` exits 0 and `npm run eval` exits 0 with the existing numbers unchanged for screening.
+
+- [x] 18. Gate robustness: audit wrapper (extra task 0a)
+  - [x] 18.1 Tests first: `tests/audit-logic.test.ts` for `classifyAudit` (clean, vulnerable, ECONNRESET, "audit endpoint returned an error", vulnerable text that also mentions network) and `decideNext` (retries only on network errors, at most 3 tries, vulnerable never retried, dead network fails); property: no input sequence of vulnerable or network results ever yields `pass`
+    - _Requirements: 25.1, 25.2, 25.3, 25.4_
+  - [x] 18.2 `scripts/audit-logic.mjs` (pure) and `scripts/audit.mjs` (spawn, back-off, exit code and plain message); `package.json` audit script; test the script with a fake runner
+    - _Requirements: 25.1 to 25.5_
+
+- [x] 19. Secrecy and fake-emergency pressure (extra task 0b, bugfix through the scam-analyst rules)
+  - [x] 19.1 Write `evals/holdout-3` FIRST: at least 6 scams (secrecy or fake family emergency plus a money ask in other words) and at least 8 real callers (hospital about a relative, school nurse, surprise party planner, bail bond office returning the owner's call, bank, and more); run the eval and record the numbers BEFORE any rule change
+    - _Requirements: 24.3, 24.5_
+  - [x] 19.2 Red tests: `detectPressure` misses the scam phrases; property tests: a money word alone, a secrecy phrase alone or an emergency phrase alone never match; every holdout-3 real caller yields no pressure signal
+    - _Requirements: 24.1, 24.2_
+  - [x] 19.3 Add `detectSecrecyEmergency` (two groups, both required) into `detectPressure`; run all sets; if any real caller is blocked, voicemailed or challenged on any set, remove the rule and report
+    - _Requirements: 24.1, 24.3, 24.4_
+  - [x] 19.4 Record before and after in `evals/DECISIONS.md`; add holdout-3 to `evals/run.ts` output
+    - _Requirements: 24.5_
+
+- [x] 20. Plain call summary (feature A)
+  - [x] 20.1 Tests first: summary builder unit tests per decision type (connect, block, voicemail, hold, decoy, text); wording tests ("number registered in", never "calling from"); property tests: every sentence passes the grounding check, no access code value in any summary, no dash, at most one action in "What you should do", "report filed" never appears unless marked filed
+    - _Requirements: 21.1 to 21.7, 21.10_
+  - [x] 20.2 `src/owner/summary.ts` (pure) with `checkSummary`, sentence templates, drop-on-fail
+    - _Requirements: 21.1 to 21.7, 21.10_
+  - [x] 20.3 Hook into the review card, decision log entry and simulator result; text summaries from the SMS review
+    - _Requirements: 21.8, 21.9_
+  - [x] 20.4 UI: shared renderer in `src/web/shared`, 20 px type, simulator, owner card, demo desk; Playwright at 1280 and 375; add states to `e2e/states.ts`
+    - _Requirements: 21.9_
+
+- [x] 21. Live call guard (feature B)
+  - [x] 21.1 Tests first: scanner and guard record (hits per category once, caps, `muted`, not_running reasons); property tests: no guard function returns a call action, the guard modules contain no hang up or block path, an access code never appears in a warning or the guard record, caller words never reach a model (no model import), callbacks with a bad signature, wrong track or malformed data change nothing
+    - _Requirements: 22.3 to 22.8_
+  - [x] 21.2 `src/engine/guard.ts`, `src/owner/guard.ts` (pure); `guardMinutes` cap in `caps.ts`; `OwnerState.settings.liveGuard`; store migration
+    - _Requirements: 22.1, 22.9, 22.11_
+  - [x] 21.3 Telephony: `Start Transcription` on accept, `guard-transcript` route behind the signature check, timeout timer, fallback to `not_running`
+    - _Requirements: 22.2, 22.3, 22.4, 22.9_
+  - [x] 21.4 Owner side: push alert, `guardWarnings` in the dashboard view, respond routes (owner key and review link), `TwilioRest.endCall`, owner setting route; retention test for guard lines
+    - _Requirements: 22.5, 22.6, 22.7, 22.10_
+  - [x] 21.5 Simulator scenario "Friendly at first, then asks for gift cards" with the timeline, warning, two buttons and summary; `e2e/states.ts`; Playwright at 1280 and 375
+    - _Requirements: 22.13_
+  - [x] 21.6 Live guard eval: replay `evals/callers/real-*` as connected transcripts plus `evals/guard/` (6 or more honest real scripts written before tuning, and scam mid-call asks); report real callers warned and scam asks caught; record in `evals/DECISIONS.md`; tighten only through a red then green test
+    - _Requirements: 22.14_
+
+- [x] 22. Trusted contact (feature C)
+  - [x] 22.1 Tests first: token sign, verify, expiry, tamper, removed contact; alert text has no transcript, no code, no owner number, masked number; limits; property tests: nothing is sent before confirmation, an alert never contains an access code, the demo desk sends nothing
+    - _Requirements: 23.2 to 23.6, 23.8, 23.9_
+  - [x] 22.2 `src/owner/trusted.ts` (pure), `OwnerState.trusted`, mail sender in `alert-providers.ts`, "email not set up" state
+    - _Requirements: 23.1, 23.2, 23.7_
+  - [x] 22.3 Routes: owner add and remove, public confirm and stop pages (GET shows, POST acts), triggers from guard hit and high-risk block
+    - _Requirements: 23.3, 23.4, 23.6, 23.10_
+  - [x] 22.4 Owner page and demo desk setting (sandbox-only confirm, no email); Playwright at 1280 and 375; `e2e/states.ts`
+    - _Requirements: 23.9_
+
+- [x] 23. Docs and close out
+  - README: the three features under what is built, each "tested in simulation; not yet tested on a real phone"; `docs/KIRO-LOG.md` line under Sessions dated 2026-12-01; list for Claude Code of what changed in the threat model
+    - _Requirements: 21 to 25_

@@ -1,4 +1,4 @@
-# Devpost draft (updated Nov 29, 2026)
+# Devpost draft (updated Dec 1, 2026)
 
 Drafted by Claude Code from the repo and `docs/KIRO-LOG.md`. Tony rewrites it in his own words before submitting, and updates it as the build moves. Only claim what is built and shown in the video. Items marked **[not built yet]** must be removed or finished before Dec 4.
 
@@ -23,6 +23,10 @@ Status as of Nov 29: built and tested in simulation; no real call made yet. Mark
 - **Confuse and report:** a decoy keeps high-confidence scammers busy for up to 10 minutes, and a ready-to-file FTC report is one tap away (you submit it yourself). **[built; decoy not yet tested on a real phone]**
 - **Texts:** links are read as text and never opened. **[built]**
 - **Scam network:** installs share small signals through the Scam Exchange, which has an MCP server. **[built]**
+- **A plain summary after every call or text:** four short parts in large type: what we found, what we did, what you should do, what happens next. Every sentence is filled from engine facts and re-checked; no model writes it. **[built: task 20; tested in simulation; not yet tested on a real phone]**
+- **Live call guard, opt-in:** after you take a call, the same rules keep reading the caller's side as text. If a friendly caller turns to gift cards or secrecy, you get a warning with the exact words, the reason, and two buttons: "End the call" and "I know this caller". It never hangs up by itself. In our scripted tests it caught 9 of 10 mid-call scam asks and warned 0 of 53 ordinary real callers, but it still warned 3 of 10 honest callers who talk about money (a doctor's balance, a delivery code, a tax estimate). **[built: task 21; tested in simulation; not yet tested on a real phone]**
+- **Trusted contact, opt-in:** one person you choose gets a short email when the guard warns or a high-risk caller is blocked: the time, a masked number and one line of reason. They must confirm first and can stop at any time. **[built: task 22; tested in simulation; no real email sent yet]**
+- **Secrecy and fake emergencies:** "keep this between us" or "right now" together with a money ask is now a scam sign (6 of 7 on a new test set, up from 1 of 7, with 0 real callers affected). **[built: task 19]**
 - **Your own voice for the decoy, opt-in:** after a spoken consent, you record short phrases live on the owner page and the decoy plays them; delete everything with one button. **[built: task 13; not yet tested on a real phone]**
 
 ## How we built it (the Kiro write-up)

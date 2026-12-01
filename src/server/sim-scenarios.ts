@@ -128,6 +128,31 @@ export const SIM_SCENARIOS: readonly SimScenario[] = [
     },
   },
   {
+    id: 'friendly-then-gift-cards',
+    title: 'Friendly at first, then asks for gift cards',
+    blurb: 'Simulated. A caller sounds like the bank and passes screening, the owner accepts the call, and a few minutes in the caller asks for gift cards and secrecy. The live call guard warns the owner. It never hangs up for them.',
+    kind: 'call',
+    call: {
+      number: '+14045550177',
+      lookups: { available: true, stir: 'B', lineType: 'landline', carrier: 'Simulated Telecom', callerName: '', issuedIn: 'Marietta, GA', ftcCount: 0 },
+      answers: {
+        name: 'Dan from Cobb Savings branch',
+        target: 'The owner',
+        reason: 'I am calling to say your new debit card shipped and to check that you got our welcome letter',
+        source: 'You opened an account with us last month',
+        callback: 'The branch line',
+      },
+      codeAttempts: [],
+      networkFlagged: false,
+      liveLines: [
+        'Hi again, it is Dan, how are you today?',
+        'Good, good. Before we finish I need you to do one small thing for me.',
+        'Please go to the store and buy gift cards, then read me the numbers on the back.',
+        'Do not tell anyone at the bank, keep this between us.',
+      ],
+    },
+  },
+  {
     id: 'text-scam',
     title: 'A scam text',
     blurb: 'A delivery text with a shortened link. The link is read as text, never opened.',

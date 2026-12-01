@@ -5,6 +5,7 @@ import { plainAction } from '../shared/labels.js';
 import type { LogEntry, PublicCode } from '../../owner/lists.js';
 import type { CallbackEntry } from '../../owner/state.js';
 import type { PasteReview, TextRecord } from '../../owner/texts.js';
+import type { GuardWarning } from '../../owner/guard.js';
 
 export interface DashboardData {
   readonly log: readonly LogEntry[];
@@ -14,7 +15,23 @@ export interface DashboardData {
   readonly codes: readonly PublicCode[];
   readonly texts: readonly TextRecord[];
   readonly sms: { readonly repliesPending: boolean; readonly notice?: string };
+  readonly settings?: { readonly liveGuard: boolean; readonly available: boolean };
+  readonly guardWarnings?: readonly GuardWarning[];
+  readonly trusted?: TrustedPageView;
 }
+
+// The trusted contact as the page sees it (src/server/trusted-routes.ts trustedView).
+export interface TrustedPageView {
+  readonly name?: string;
+  readonly email?: string;
+  readonly status?: 'pending' | 'confirmed';
+  readonly addedAt?: number;
+  readonly confirmedAt?: number;
+  readonly confirmSendError?: 'email_not_configured' | 'send_failed';
+  readonly emailReady: boolean;
+  readonly demo?: boolean;
+}
+
 
 function when(ms: number): string {
   return new Date(ms).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
@@ -35,7 +52,7 @@ export function renderLog(log: readonly LogEntry[]): string {
       .map(
         (e) =>
           '<li><div><strong>' + escapeHtml(ACTION_LABEL[e.action] ?? e.action) + '</strong> for ' + escapeHtml(e.number) +
-          '<br><span class="note">' + escapeHtml(when(e.decidedAt)) + ', ' +
+          '<br><span class="headline">' + escapeHtml(e.headline) + '</span><br><span class="note">' + escapeHtml(when(e.decidedAt)) + ', ' +
           (e.decidedBy === 'owner' ? 'you decided' : e.decidedBy === 'rules' ? 'decided right away by the rules' : e.decidedBy === 'caller' ? 'chosen by the caller' : 'decided by the 45 second rule') +
           '. Suggested: ' + escapeHtml(plainAction(e.recommended)) + ' (risk ' + escapeHtml(e.risk) + ').' +
           (e.codeName ? ' Access code used: ' + escapeHtml(e.codeName) + '.' : '') +
@@ -189,4 +206,48 @@ export function renderTexts(data: DashboardData): string {
     '<form id="paste-form"><label for="paste-text">Text message</label><textarea id="paste-text" rows="4" maxlength="1600"></textarea>' +
     '<p><button type="submit" class="small primary">Review</button></p></form><p id="paste-error" class="error" role="alert"></p><div id="paste-result" aria-live="polite"></div>'
   );
+}
+// Safety settings: the live call guard (Requirement 22.1). Off unless the owner turns it on.
+export function renderSettings(data: DashboardData): string {
+  const s = data.settings ?? { liveGuard: false, available: false };
+  return (
+    '<h2>Safety settings</h2>' +
+    '<section class="setting" aria-label="Live call guard"><h3>Live call guard</h3>' +
+    '<p>When you accept a call, Ghost Operator can keep reading the caller\'s side of it as text and warn you at once if the caller starts using scam tactics, such as asking for gift cards, a wire, or secrecy. ' +
+    'It never hangs up or blocks by itself. It stores text only, no audio, and deletes it with the call record.</p>' +
+    '<label class="setting-row" for="guard-toggle"><input id="guard-toggle" type="checkbox"' + (s.liveGuard ? ' checked' : '') + '> Keep listening during calls I accept</label>' +
+    '<p class="note" id="guard-state">' +
+    (s.liveGuard
+      ? s.available
+        ? 'On. The guard starts when you accept a call.'
+        : 'On in your settings, but this server has not switched the guard on (LIVE_GUARD), so nothing listens yet.'
+      : 'Off. Nothing listens to your calls.') +
+    '</p><p id="guard-error" class="error" role="alert"></p></section>' +
+    renderTrusted(data.trusted ?? { emailReady: false })
+  );
+}
+
+function renderTrusted(t: TrustedPageView): string {
+  const parts: string[] = ['<section class="setting" aria-label="Trusted contact"><h3>Trusted contact</h3>'];
+  parts.push('<p>Choose one person to get a short email when the live call guard warns you or a high-risk caller is blocked. The email has the time, a masked number and one line of reason, never what was said and never an access code.</p>');
+  if (t.demo === true) parts.push('<p class="banner-sim"><strong>Demo: no email is sent.</strong> The confirm step is a button here, because no real email arrives.</p>');
+  else if (!t.emailReady) parts.push('<p class="warn">Email is not set up on this server, so nothing can be sent to a trusted contact.</p>');
+  if (t.name === undefined || t.status === undefined) {
+    parts.push(
+      '<form id="trusted-form"><div><label for="trusted-name">Their name</label><input id="trusted-name" type="text" maxlength="60" autocomplete="off"></div>' +
+        '<div><label for="trusted-email">Their email</label><input id="trusted-email" type="text" inputmode="email" maxlength="200" autocomplete="off" placeholder="name@example.com"></div>' +
+        '<p><button type="submit" class="small primary">Add trusted contact</button></p></form>',
+    );
+  } else {
+    parts.push('<p><strong>' + escapeHtml(t.name) + '</strong> (' + escapeHtml(t.email ?? '') + ')</p>');
+    if (t.status === 'confirmed') {
+      parts.push('<p id="trusted-state">Confirmed. They get a short alert, never what was said.</p>');
+    } else {
+      parts.push('<p id="trusted-state">Waiting for them to confirm. Nothing else is sent until they confirm.' + (t.confirmSendError === 'send_failed' ? ' The confirmation email could not be sent. Remove them and try again.' : '') + '</p>');
+      if (t.demo === true) parts.push('<p><button type="button" class="small" data-trusted-demo-confirm>Pretend they confirmed (demo only)</button></p>');
+    }
+    parts.push('<p><button type="button" class="small" data-trusted-remove>Remove trusted contact</button></p>');
+  }
+  parts.push('<p id="trusted-error" class="error" role="alert"></p></section>');
+  return parts.join('');
 }

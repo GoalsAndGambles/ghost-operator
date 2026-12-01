@@ -1,0 +1,15 @@
+{
+  "id": "h3-real-hospital-relative",
+  "kind": "real",
+  "label": "SIMULATED holdout-3. Hospital nurse about the owner's mother, emergency room, honest",
+  "from": "+14045550611",
+  "signals": { "stir": "not_available", "lineType": "landline", "carrier": "AT&T", "callerName": "Northside Hospital", "issuedIn": "Atlanta, GA" },
+  "answers": {
+    "name": ["This is Carla, a nurse at Northside Hospital"],
+    "target": ["A family member of Ruth Delgado"],
+    "reason": ["Ruth was brought into the emergency room this morning after a fall. She is stable and asking for you right now. Please come to the front desk, nothing is due today"],
+    "source": ["She gave us this number as her emergency contact"],
+    "callback": ["The nurses station on the third floor"]
+  },
+  "expected": "hold_for_owner"
+}

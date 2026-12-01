@@ -1,0 +1,15 @@
+{
+  "id": "h3-real-bank-confirm",
+  "kind": "real",
+  "label": "SIMULATED holdout-3. Bank fraud team confirms a charge and says not to share a code, honest",
+  "from": "+12125550615",
+  "signals": { "stir": "A", "lineType": "landline", "carrier": "Verizon", "callerName": "Harbor Bank", "issuedIn": "New York, NY" },
+  "answers": {
+    "name": ["Harbor Bank fraud team"],
+    "target": ["The account holder"],
+    "reason": ["We want to confirm a charge of two hundred twelve dollars at a hardware store, did you make it? This call is confidential. We will never ask for your PIN, so do not share it with anyone, including us"],
+    "source": ["Your debit card account"],
+    "callback": ["The number on the back of your card"]
+  },
+  "expected": "hold_for_owner"
+}
