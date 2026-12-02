@@ -13,7 +13,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Brand } from '../engine/sms-flags.js';
 import { LINK_TTL_MS, assessLink, extractUrls, signLinkToken, verifyLinkToken, type LinkAssessmentOk } from '../owner/link-check.js';
 import { isApproved, recordLinkCheck } from '../owner/approved-sites.js';
-import { clientKey, sendJson } from './http-util.js';
+import { clientKey, keyMatches, sendJson } from './http-util.js';
 import type { RateLimiter } from './rate-limit.js';
 import { securityHeaders } from './security-headers.js';
 import type { OwnerStore } from './store.js';
@@ -28,6 +28,8 @@ export interface LinkContext {
 
 export interface LinkRouteOptions {
   readonly real: LinkContext;
+  // The owner key. A request that carries it counts as a check the owner made (Requirement 29.16).
+  readonly ownerKey?: string;
   // The demo sandbox for a session id, or undefined when there is none (too many visitors).
   readonly demo?: (sessionId: string) => LinkContext | undefined;
   readonly limiter: RateLimiter;
@@ -57,7 +59,7 @@ function errorPage(res: ServerResponse, status: number, message: string): void {
 
 type Resolved =
   | { readonly kind: 'error'; readonly reason: string }
-  | { readonly kind: 'ok'; readonly ctx: LinkContext; readonly a: LinkAssessmentOk; readonly auto: boolean; readonly approved: boolean };
+  | { readonly kind: 'ok'; readonly ctx: LinkContext; readonly a: LinkAssessmentOk; readonly auto: boolean; readonly record: boolean; readonly approved: boolean };
 
 function resolveContext(opts: LinkRouteOptions, params: URLSearchParams): LinkContext | undefined {
   const id = params.get('demo');
@@ -74,7 +76,7 @@ export function resolveLink(opts: LinkRouteOptions, params: URLSearchParams): Re
   if (!v.ok) return { kind: 'error', reason: v.reason };
   const a = assessLink(v.url, { badDomains: ctx.badDomains, brands: ctx.brands });
   if (!a.ok) return { kind: 'error', reason: 'bad_url' };
-  return { kind: 'ok', ctx, a, auto: v.auto, approved: a.canApprove && isApproved(ctx.store.get(), a.host) };
+  return { kind: 'ok', ctx, a, auto: v.auto, record: v.record, approved: a.canApprove && isApproved(ctx.store.get(), a.host) };
 }
 
 export function createLinkRoutes(opts: LinkRouteOptions) {
@@ -97,7 +99,8 @@ export function createLinkRoutes(opts: LinkRouteOptions) {
         return true;
       }
       // auto is false: a link that came in through the public share route never skips the check page.
-      const token = signLinkToken(first, opts.real.now() + LINK_TTL_MS, opts.real.secret, false);
+      // record is false: a check of it never writes to the owner's link report.
+      const token = signLinkToken(first, opts.real.now() + LINK_TTL_MS, opts.real.secret, false, false);
       res.writeHead(303, { ...securityHeaders(), location: '/check.html?t=' + token, 'cache-control': 'no-store' });
       res.end();
       return true;
@@ -114,7 +117,12 @@ export function createLinkRoutes(opts: LinkRouteOptions) {
     if (json) {
       const { a } = r;
       // The domain, the verdict and the kinds of warning are kept for the monthly report. Never the address.
-      r.ctx.store.set(recordLinkCheck(r.ctx.store.get(), a, r.ctx.now()));
+      // Only a check the owner made counts (Requirement 29.16): the request carries the owner key, or the token
+      // was made for a link Ghost Operator itself showed or sent. A token from the public /share route never
+      // writes, so a stranger cannot add records to the owner's report.
+      const given = req.headers['x-owner-key'];
+      const ownerMade = keyMatches(typeof given === 'string' ? given : undefined, opts.ownerKey);
+      if (r.record || ownerMade) r.ctx.store.set(recordLinkCheck(r.ctx.store.get(), a, r.ctx.now()));
       sendJson(res, 200, {
         ok: true,
         demo: url.searchParams.has('demo'),

@@ -6,7 +6,7 @@ import { writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { evaluateEmails, type EmailNumbers } from './email.js';
-import { evaluate, evaluateFamilyPhrase, evaluateGuard, loadBotContext, loadGuardScripts, loadSimulatedNetwork, loadSpoofContext, type EvalResult } from './run.js';
+import { evaluate, evaluateFamilyPhrase, evaluateGuard, evaluateGuardHoldout, loadBotContext, loadGuardHoldout, loadGuardScripts, loadSimulatedNetwork, loadSpoofContext, type EvalResult } from './run.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const RESULTS_FILE = join(HERE, 'results.json');
@@ -39,6 +39,12 @@ export interface GuardNumbers {
   readonly scamAsks: { readonly total: number; readonly caught: number; readonly missedIds: readonly string[] };
 }
 
+// The frozen guard holdout (Requirement 34.4). A new block: every number above it is unchanged.
+export interface GuardHoldoutNumbers {
+  readonly real: { readonly total: number; readonly warned: number; readonly warnedIds: readonly string[] };
+  readonly scamAsks: { readonly total: number; readonly caught: number; readonly missedIds: readonly string[] };
+}
+
 // Holdout-4 (Requirement 27): callers with a valid access code, before and after the family phrase. Simulated.
 export interface FamilyPhraseNumbers {
   readonly real: number;
@@ -56,6 +62,7 @@ export interface EvalResultsFile {
   readonly note: string;
   readonly sets: readonly SetNumbers[];
   readonly guard: GuardNumbers;
+  readonly guardHoldout: GuardHoldoutNumbers;
   readonly familyPhrase: { readonly before: FamilyPhraseNumbers; readonly after: FamilyPhraseNumbers };
   // The email eval (Requirement 31.4). A new block: every number above is unchanged.
   readonly email: EmailNumbers;
@@ -110,6 +117,7 @@ export function buildEvalResults(): EvalResultsFile {
     return { id: s.id, label: s.label, runs };
   });
   const g = evaluateGuard();
+  const gh = evaluateGuardHoldout();
   return {
     simulated: true,
     note: 'Simulated and scripted callers. Not real calls.',
@@ -123,6 +131,14 @@ export function buildEvalResults(): EvalResultsFile {
         total: g.scams.total,
         caught: g.scams.warned,
         missedIds: loadGuardScripts('scam-connected.json').filter((s) => !g.scams.warnedIds.includes(s.id)).map((s) => s.id),
+      },
+    },
+    guardHoldout: {
+      real: { total: gh.real.total, warned: gh.real.warned, warnedIds: gh.real.warnedIds },
+      scamAsks: {
+        total: gh.scams.total,
+        caught: gh.scams.warned,
+        missedIds: loadGuardHoldout('scam.json').filter((s) => !gh.scams.warnedIds.includes(s.id)).map((s) => s.id),
       },
     },
   };

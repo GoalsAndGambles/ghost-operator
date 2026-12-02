@@ -34,9 +34,10 @@ describe('live call guard eval (SIMULATED)', () => {
     // Every real caller from the screening sets, replayed as a connected call: nobody warned.
     expect(g.replayedReal.total).toBe(53);
     expect(g.replayedReal.warned).toBe(0);
-    // The new honest scripts: 3 of 10 are still warned after one tightening. Target is 0, and it is not met.
+    // The new honest scripts: 3 of 10 were still warned after the first tightening (2026-12-01). The 2026-12-02
+    // narrowing (Requirement 34) brought it to 0 of 10, through the red tests in tests/engine/guard.test.ts.
     expect(g.newReal.total).toBe(10);
-    expect(g.newReal.warnedIds).toEqual(['g-real-doctor-balance', 'g-real-delivery-verification', 'g-real-tax-preparer']);
+    expect(g.newReal.warnedIds).toEqual([]);
     // Scam mid-call asks: 9 of 10, and the miss is the known blind spot.
     expect(g.scams.total).toBe(10);
     expect(g.scams.warned).toBe(9);

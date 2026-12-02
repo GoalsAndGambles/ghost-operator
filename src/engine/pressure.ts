@@ -56,6 +56,13 @@ export function detectSecrecyEmergency(text: string): string[] {
   return [money, secrecy];
 }
 
+// True when the text has a secrecy or urgency phrase (the second group of the rule above), with or without
+// a money ask. The live guard uses it to decide whether a plain mention of a payment, a balance or a code is
+// part of a pressure tactic. Screening does not use it.
+export function hasSecrecyOrUrgency(text: string): boolean {
+  return firstMatch(text, SECRECY_URGENCY_REGEXES) !== undefined;
+}
+
 // Return the matched pressure phrases. One match per category is enough to
 // raise the signal; the phrases are stored on signals.stated.pressure.
 export function detectPressure(text: string): string[] {

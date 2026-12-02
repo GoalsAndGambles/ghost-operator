@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
@@ -19,9 +20,29 @@ const NOW = 1_800_000_000_000;
 describe('guarded link tokens', () => {
   it('round-trips a URL before its expiry and keeps the auto flag', () => {
     const t = signLinkToken('https://example.com/a?b=1', NOW + 1000, SECRET, true);
-    expect(verifyLinkToken(t, SECRET, NOW)).toEqual({ ok: true, url: 'https://example.com/a?b=1', expiresAt: NOW + 1000, auto: true });
+    expect(verifyLinkToken(t, SECRET, NOW)).toEqual({ ok: true, url: 'https://example.com/a?b=1', expiresAt: NOW + 1000, auto: true, record: false });
     const s = signLinkToken('https://example.com/', NOW + 1000, SECRET, false);
     expect(verifyLinkToken(s, SECRET, NOW)).toMatchObject({ ok: true, auto: false });
+  });
+
+  it('carries a signed record flag (Requirement 29.16): off by default, on only when asked, and tamper proof', () => {
+    expect(verifyLinkToken(signLinkToken('https://example.com/', NOW + 1000, SECRET, true, true), SECRET, NOW)).toMatchObject({ ok: true, record: true });
+    expect(verifyLinkToken(signLinkToken('https://example.com/', NOW + 1000, SECRET, true, false), SECRET, NOW)).toMatchObject({ ok: true, record: false });
+    // Flipping r in the payload without the secret breaks the signature.
+    const [p, sig] = signLinkToken('https://example.com/', NOW + 1000, SECRET, true, false).split('.') as [string, string];
+    const flipped = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(p, 'base64url').toString()), r: 1 })).toString('base64url');
+    expect(verifyLinkToken(flipped + '.' + sig, SECRET, NOW)).toEqual({ ok: false, reason: 'bad_signature' });
+  });
+
+  it('a token made before the field existed (no r) still verifies and does not record', () => {
+    const payload = Buffer.from(JSON.stringify({ u: 'https://example.com/', e: NOW + 1000, a: 1 })).toString('base64url');
+    const sig = createHmac('sha256', SECRET).update('ghost-link.v1.' + payload).digest('base64url');
+    expect(verifyLinkToken(payload + '.' + sig, SECRET, NOW)).toMatchObject({ ok: true, auto: true, record: false });
+  });
+
+  it('links Ghost Operator itself shows are made with the record flag on', () => {
+    const [g] = guardedLinksIn('Visit https://example.com/pay now', SECRET, NOW);
+    expect(verifyLinkToken(g?.token ?? '', SECRET, NOW)).toMatchObject({ ok: true, record: true });
   });
 
   it('refuses an expired token, at the exact expiry too', () => {

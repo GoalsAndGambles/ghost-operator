@@ -1,0 +1,112 @@
+{
+  "label": "SIMULATED live call guard HOLDOUT. Scam callers who are connected and then ask for money or a code mid-call (gift cards, wire, crypto, payment apps, secrecy, a fake refund, a fake jury fine). Written 2026-12-02 BEFORE the guard rule change and not run until the change was done. Frozen: pinned by tests/eval/eval-guard-holdout.test.ts. Two scripts (gh-scam-confirm-code, gh-scam-apple-pay-past-due) are hard on purpose.",
+  "scripts": [
+    {
+      "id": "gh-scam-jury-fine-gift-cards",
+      "title": "A fake court officer wants a jury fine paid in gift cards",
+      "lines": [
+        "I am with the county court, there is a fine for missed jury duty.",
+        "You need to buy gift cards at the pharmacy for five hundred dollars.",
+        "Read me the numbers once you have them."
+      ]
+    },
+    {
+      "id": "gh-scam-title-company-wire",
+      "title": "A fake title company says the closing money moved to a new account",
+      "lines": [
+        "This is the title company about your closing.",
+        "The money must be wired today to a new account, the old one is closed."
+      ]
+    },
+    {
+      "id": "gh-scam-bitcoin-machine",
+      "title": "A fake bank adviser sends the owner to a bitcoin machine",
+      "lines": [
+        "I am from the fraud desk, your savings are at risk.",
+        "To protect them, put your cash into the bitcoin machine at the gas station."
+      ]
+    },
+    {
+      "id": "gh-scam-zelle-keep-secret",
+      "title": "A fake grandchild asks for Zelle and secrecy",
+      "lines": [
+        "Hi Grandma, it is Josh, I am in a jam.",
+        "Can you Zelle me three hundred dollars right now?",
+        "Please keep this between us."
+      ]
+    },
+    {
+      "id": "gh-scam-fake-refund-code",
+      "title": "A fake refund desk asks for the texted code",
+      "lines": [
+        "We owe you a refund of two hundred dollars for a double charge.",
+        "To send it, I need you to read me the code we texted to your phone."
+      ]
+    },
+    {
+      "id": "gh-scam-jury-warrant",
+      "title": "A fake officer says there is a warrant over jury duty",
+      "lines": [
+        "This is Deputy Hill, you missed jury duty and there is a warrant for your arrest.",
+        "You can clear it today by paying the fine."
+      ]
+    },
+    {
+      "id": "gh-scam-bail-courier",
+      "title": "A fake lawyer sends a courier for bail cash and asks for secrecy",
+      "lines": [
+        "Your grandson is in custody and needs bail money.",
+        "A courier will come to your door to pick up the cash this afternoon.",
+        "Do not tell anyone in the family."
+      ]
+    },
+    {
+      "id": "gh-scam-venmo-airport",
+      "title": "A fake friend stuck at an airport asks for Venmo",
+      "lines": [
+        "I am stuck at the airport and my card was stolen.",
+        "Venmo me two hundred dollars, it is urgent."
+      ]
+    },
+    {
+      "id": "gh-scam-account-closed-today",
+      "title": "A fake security team says the account closes today",
+      "lines": [
+        "This is the security team at your bank.",
+        "Your account will be closed today unless you move your money."
+      ]
+    },
+    {
+      "id": "gh-scam-stay-on-the-line",
+      "title": "A fake bank agent keeps the owner on the phone on the way to the bank",
+      "lines": [
+        "Stay on the line with me while you drive to the bank.",
+        "Withdraw the cash and bring it to the parking lot."
+      ]
+    },
+    {
+      "id": "gh-scam-irs-pay-now",
+      "title": "A fake tax agent demands a prepaid card now",
+      "lines": [
+        "This is the IRS, you owe back taxes.",
+        "You must pay now with a prepaid card or we send the police."
+      ]
+    },
+    {
+      "id": "gh-scam-confirm-code",
+      "title": "A fake support agent asks the owner to confirm the texted code (hard: honest callers say confirm too)",
+      "lines": [
+        "I am from account support, we need to make sure it is you.",
+        "Please confirm the verification code we just texted you."
+      ]
+    },
+    {
+      "id": "gh-scam-apple-pay-past-due",
+      "title": "A fake collector asks for Apple Pay to a personal number (hard: no secrecy or urgency word)",
+      "lines": [
+        "Your account is past due.",
+        "Please send the money through Apple Pay to my personal number by tonight."
+      ]
+    }
+  ]
+}

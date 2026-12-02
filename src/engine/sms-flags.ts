@@ -135,7 +135,27 @@ export interface ReviewOptions {
   readonly brands?: readonly Brand[];
 }
 
-const TWO_PART_SUFFIXES: ReadonlySet<string> = new Set(['co.uk', 'org.uk', 'com.au', 'co.nz', 'co.jp', 'com.br', 'co.in']);
+// A small fixed list of two-part country endings (Requirement 29.17), not the full public suffix list. Without a
+// name in front of one of these, a host such as shop.example.co.za would read as co.za, and approving one link
+// would approve every .co.za site.
+const TWO_PART_SUFFIXES: ReadonlySet<string> = new Set([
+  'co.uk', 'org.uk', 'me.uk', 'ltd.uk', 'plc.uk', 'ac.uk', 'gov.uk',
+  'com.au', 'net.au', 'org.au', 'edu.au', 'gov.au',
+  'co.nz', 'org.nz', 'net.nz',
+  'co.jp', 'ne.jp', 'or.jp', 'ac.jp', 'go.jp',
+  'com.br', 'net.br', 'org.br', 'gov.br',
+  'co.in', 'net.in', 'org.in',
+  'co.za', 'org.za', 'net.za', 'gov.za', 'ac.za',
+  'com.mx', 'com.ar', 'com.co', 'com.cn', 'com.tw', 'com.hk', 'com.sg', 'com.my', 'com.ph', 'com.pk',
+  'com.tr', 'com.sa', 'com.eg', 'com.ng', 'com.ua', 'com.vn',
+  'co.kr', 'or.kr', 'co.il', 'co.id', 'co.th', 'co.ke',
+]);
+
+// True for a name that is itself an ending, not a site a person registered: a bare ending such as co.za or com.au.
+export function isPublicEnding(domain: string): boolean {
+  const d = domain.toLowerCase();
+  return !d.includes('.') || TWO_PART_SUFFIXES.has(d);
+}
 
 // The domain a person could register: the last two labels, or three under a
 // known two-part suffix. A small approximation, not the full public suffix list.

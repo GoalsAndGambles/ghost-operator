@@ -6,6 +6,7 @@ import {
   analyzeLinks,
   extractDomains,
   isStopKeyword,
+  isPublicEnding,
   registrableDomain,
   reviewText,
 } from '../../src/engine/sms-flags.js';
@@ -71,6 +72,32 @@ describe('lookalike and known-bad domains', () => {
     expect(registrableDomain('a.b.usps.com')).toBe('usps.com');
     expect(registrableDomain('login.bank.co.uk')).toBe('bank.co.uk');
     expect(registrableDomain('usps.com')).toBe('usps.com');
+  });
+
+  it('keeps the third label under the common two-part country endings (Requirement 29.17)', () => {
+    expect(registrableDomain('shop.example.co.za')).toBe('example.co.za');
+    for (const ending of ['co.uk', 'org.uk', 'com.au', 'co.nz', 'co.jp', 'com.br', 'co.in', 'co.za', 'com.mx', 'co.kr', 'com.sg', 'com.tr']) {
+      expect(registrableDomain('a.b.shop.' + ending), ending).toBe('shop.' + ending);
+      expect(registrableDomain('shop.' + ending), ending).toBe('shop.' + ending);
+      expect(isPublicEnding(ending), ending).toBe(true);
+    }
+    expect(isPublicEnding('example.co.za')).toBe(false);
+    expect(isPublicEnding('example.com')).toBe(false);
+  });
+
+  it('property: with a name in front of a known two-part ending, the registrable domain is never the ending itself', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom('co.uk', 'co.za', 'com.au', 'co.jp', 'com.br', 'co.nz', 'co.in', 'org.uk'),
+        fc.array(fc.stringMatching(/^[a-z][a-z0-9]{0,8}$/), { minLength: 1, maxLength: 4 }),
+        (ending, labels) => {
+          const host = labels.join('.') + '.' + ending;
+          const reg = registrableDomain(host);
+          expect(isPublicEnding(reg)).toBe(false);
+          expect(reg).toBe((labels[labels.length - 1] as string) + '.' + ending);
+        },
+      ),
+    );
   });
 
   it('flags a domain on the bad list, exactly or by its registrable domain, and the list loads from a file', () => {

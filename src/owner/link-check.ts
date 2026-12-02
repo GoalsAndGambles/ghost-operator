@@ -7,7 +7,7 @@
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { domainToUnicode } from 'node:url';
-import { analyzeLinks, registrableDomain, reviewText, type ReviewOptions } from '../engine/sms-flags.js';
+import { analyzeLinks, isPublicEnding, registrableDomain, reviewText, type ReviewOptions } from '../engine/sms-flags.js';
 import { MIN_SECRET_LENGTH } from './links.js';
 
 export const MAX_LINK_CHARS = 2000;
@@ -46,17 +46,20 @@ function sign(payload: string, secret: string): Buffer {
 
 // `auto` says whether an approved site may skip the check page for this link. Links Ghost Operator makes itself
 // carry true. Links made by the public share route carry false, so the share route is never an open redirect.
-export function signLinkToken(url: string, expiresAt: number, secret: string, auto: boolean): string {
+// `record` says whether a check of this link may be written to the owner's link report (Requirement 29.16). Only
+// links Ghost Operator itself showed or sent the owner carry true. The share route signs false, so a stranger
+// cannot add records to the owner's monthly report. It defaults to false so a new caller cannot record by accident.
+export function signLinkToken(url: string, expiresAt: number, secret: string, auto: boolean, record = false): string {
   if (secret.length < MIN_SECRET_LENGTH) throw new Error('Link secret must be at least ' + MIN_SECRET_LENGTH + ' characters.');
   const shape = checkUrlShape(url);
   if (!shape.ok) throw new Error('That link cannot be guarded: ' + shape.reason + '.');
   if (!Number.isFinite(expiresAt)) throw new Error('Bad expiry.');
-  const payload = Buffer.from(JSON.stringify({ u: shape.url.href, e: Math.floor(expiresAt), a: auto ? 1 : 0 })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ u: shape.url.href, e: Math.floor(expiresAt), a: auto ? 1 : 0, r: record ? 1 : 0 })).toString('base64url');
   return payload + '.' + sign(payload, secret).toString('base64url');
 }
 
 export type VerifyLink =
-  | { readonly ok: true; readonly url: string; readonly expiresAt: number; readonly auto: boolean }
+  | { readonly ok: true; readonly url: string; readonly expiresAt: number; readonly auto: boolean; readonly record: boolean }
   | { readonly ok: false; readonly reason: 'malformed' | 'bad_signature' | 'expired' | 'bad_url' };
 
 export function verifyLinkToken(token: string, secret: string, now: number): VerifyLink {
@@ -83,9 +86,12 @@ export function verifyLinkToken(token: string, secret: string, now: number): Ver
   const u = r['u'];
   const e = r['e'];
   if (typeof u !== 'string' || typeof e !== 'number' || !Number.isFinite(e) || (r['a'] !== 0 && r['a'] !== 1)) return { ok: false, reason: 'malformed' };
+  // `r` is absent on a token made before the field existed: that means not recorded.
+  const rec = r['r'];
+  if (rec !== undefined && rec !== 0 && rec !== 1) return { ok: false, reason: 'malformed' };
   if (now >= e) return { ok: false, reason: 'expired' };
   if (!checkUrlShape(u).ok) return { ok: false, reason: 'bad_url' };
-  return { ok: true, url: u, expiresAt: e, auto: r['a'] === 1 };
+  return { ok: true, url: u, expiresAt: e, auto: r['a'] === 1, record: rec === 1 };
 }
 
 // --- Assessment ---
@@ -189,6 +195,10 @@ export function assessLink(raw: string, options: ReviewOptions = {}): LinkAssess
   if (whyNot === undefined && SHARED_HOSTS.has(registrable)) {
     whyNot = 'Anyone can make a page on ' + registrable + ', so approving it would approve all of them.';
   }
+  // A bare country or industry ending is many sites, not one (Requirement 29.18).
+  if (whyNot === undefined && isPublicEnding(registrable)) {
+    whyNot = registrable + ' is a whole ending shared by many sites, not one site, so it cannot be approved.';
+  }
   if (whyNot === undefined && kinds.length > 0) whyNot = 'This link has warning signs, so it cannot be approved.';
 
   const shown = splitHost(displayHost);
@@ -249,7 +259,7 @@ export function guardedLinksIn(text: string, secret: string, now: number, auto =
   for (const url of extractUrls(text)) {
     const a = assessLink(url);
     if (!a.ok) continue;
-    out.push({ host: a.displayHost, token: signLinkToken(url, now + LINK_TTL_MS, secret, auto) });
+    out.push({ host: a.displayHost, token: signLinkToken(url, now + LINK_TTL_MS, secret, auto, true) });
   }
   return out;
 }

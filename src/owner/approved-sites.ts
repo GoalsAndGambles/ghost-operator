@@ -2,7 +2,7 @@
 // node imports, so the owner page can import the types. The assessment comes from link-check.ts and is
 // passed in as a plain value.
 
-import { registrableDomain } from '../engine/sms-flags.js';
+import { isPublicEnding, registrableDomain } from '../engine/sms-flags.js';
 import type { OwnerState } from './state.js';
 
 export const MAX_APPROVED_SITES = 200;
@@ -38,7 +38,8 @@ export function approvedSites(state: OwnerState): readonly ApprovedSite[] {
 
 export function isApproved(state: OwnerState, host: string): boolean {
   const reg = registrableDomain(host.toLowerCase().replace(/^www\./, ''));
-  return approvedSites(state).some((s) => s.domain === reg);
+  // An entry that is a whole ending (stored by an older version) approves nothing.
+  return approvedSites(state).some((s) => s.domain === reg && !isPublicEnding(s.domain));
 }
 
 export type ApproveResult =
@@ -48,6 +49,8 @@ export type ApproveResult =
 export function approveSite(state: OwnerState, link: Approvable, now: number): ApproveResult {
   // The rule is here and not only on the page, so a crafted request cannot approve a lookalike.
   if (!link.canApprove) return { ok: false, reason: 'not_approvable' };
+  // A whole country or industry ending is many sites. Refused here too, so a crafted assessment cannot approve one.
+  if (isPublicEnding(link.registrable)) return { ok: false, reason: 'not_approvable' };
   const have = approvedSites(state);
   if (have.some((s) => s.domain === link.registrable)) return { ok: true, state };
   if (have.length >= MAX_APPROVED_SITES) return { ok: false, reason: 'full' };

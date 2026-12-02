@@ -38,7 +38,7 @@ async function boot(extra: Record<string, unknown> = {}): Promise<string> {
   return 'http://127.0.0.1:' + server.port;
 }
 
-const tokenFor = (url: string, auto = true) => signLinkToken(url, NOW + LINK_TTL_MS, SECRET, auto);
+const tokenFor = (url: string, auto = true, record = true) => signLinkToken(url, NOW + LINK_TTL_MS, SECRET, auto, record);
 const get = (base: string, path: string) => fetch(base + path, { redirect: 'manual' });
 async function post(base: string, path: string, body: unknown, headers: Record<string, string> = { 'x-owner-key': KEY }) {
   const res = await fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
@@ -132,6 +132,55 @@ describe('GET /api/link/check', () => {
     await post(base, '/api/owner/link/approve', { t });
     const json = (await (await fetch(base + '/api/link/check?t=' + t)).json()) as Record<string, any>;
     expect(json['check'].approved).toBe(true);
+  });
+});
+
+describe('who can write to the link report (Requirement 29.16)', () => {
+  const SCAM_LINK = 'https://amazon-secure-login.com/verify?token=abc';
+
+  it('a stranger cannot add a record: a token from /share plus /api/link/check leaves linkChecks unchanged', async () => {
+    const base = await boot();
+    const share = await get(base, '/share?url=' + encodeURIComponent(SCAM_LINK));
+    expect(share.status).toBe(303);
+    const t = new URL(share.headers.get('location') ?? '', 'http://x').searchParams.get('t') ?? '';
+    expect(t).not.toBe('');
+    const res = await fetch(base + '/api/link/check?t=' + t);
+    const json = (await res.json()) as Record<string, any>;
+    // The check itself is unchanged for the visitor.
+    expect(res.status).toBe(200);
+    expect(json['check']).toMatchObject({ verdict: 'scam', registrable: 'amazon-secure-login.com' });
+    // The owner's report is not touched, however many times it is asked.
+    await fetch(base + '/api/link/check?t=' + t);
+    expect(store.get().linkChecks ?? []).toEqual([]);
+  });
+
+  it('a link Ghost Operator itself showed (token with the record field) is recorded', async () => {
+    const base = await boot();
+    await fetch(base + '/api/link/check?t=' + tokenFor(SCAM_LINK, true, true));
+    expect(store.get().linkChecks).toEqual([{ domain: 'amazon-secure-login.com', verdict: 'scam', kinds: expect.arrayContaining(['lookalike']), at: NOW }]);
+  });
+
+  it('a token made without the record field, or with it off, is not recorded', async () => {
+    const base = await boot();
+    const noRecord = signLinkToken(SCAM_LINK, NOW + LINK_TTL_MS, SECRET, true);
+    await fetch(base + '/api/link/check?t=' + noRecord);
+    await fetch(base + '/api/link/check?t=' + tokenFor(SCAM_LINK, true, false));
+    expect(store.get().linkChecks ?? []).toEqual([]);
+  });
+
+  it('a request that carries the owner key is recorded, whatever the token; a wrong key is not', async () => {
+    const base = await boot();
+    const t = tokenFor(SCAM_LINK, false, false);
+    await fetch(base + '/api/link/check?t=' + t, { headers: { 'x-owner-key': 'not-the-key' } });
+    expect(store.get().linkChecks ?? []).toEqual([]);
+    await fetch(base + '/api/link/check?t=' + t, { headers: { 'x-owner-key': KEY } });
+    expect(store.get().linkChecks).toHaveLength(1);
+  });
+
+  it('with no owner key configured, a header cannot write', async () => {
+    const base = await boot({ ownerKey: undefined });
+    await fetch(base + '/api/link/check?t=' + tokenFor(SCAM_LINK, false, false), { headers: { 'x-owner-key': '' } });
+    expect(store.get().linkChecks ?? []).toEqual([]);
   });
 });
 

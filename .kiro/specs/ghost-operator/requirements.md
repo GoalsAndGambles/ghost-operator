@@ -403,6 +403,10 @@ Acceptance criteria
   13. THE SYSTEM SHALL refuse javascript:, data:, file: and every other scheme that is not http or https, flag a link with credentials (user:pass@), cap a very long link, rate limit the check, share and approve routes, and write no URL into any log line or error page.
   14. THE SYSTEM SHALL change no engine decision and no eval number. THE call screen text view SHALL render a link from a text only as a guarded link (this changes criterion 28.9 from no link at all to no raw link) and only when guarded links are given to it.
   15. THE SYSTEM SHALL prove criteria 1 to 14 with unit and route tests, and with Playwright at 375 by 812, 812 by 375 and 1280 by 720 for the check page.
+16. THE SYSTEM SHALL record a link check in the owner's link report only when the request carries the owner key, or when the token was made for a link Ghost Operator itself showed or sent the owner (a signed `r` field in the token, absent means not recorded). A token made by the public share route SHALL never write to the real store, so a stranger cannot add records to the owner's monthly report. The check page itself is unchanged for every token.
+17. THE registrable domain SHALL be computed with a small fixed list of two-part country endings (co.uk, co.za, com.au, co.jp, com.br and the like, no new dependency), so that approving a link on shop.example.co.za approves example.co.za and never co.za.
+18. THE SYSTEM SHALL refuse to approve a registrable domain that is itself a public ending (co.za, com.au, co.uk and the like), on the server in `approveSite` and in `assessLink` (`canApprove` false with a plain reason), and `isApproved` SHALL ignore a stored entry that is a public ending.
+19. THE SYSTEM SHALL change no engine decision and no existing eval number for criteria 16 to 18, and SHALL prove them with tests written first and seen failing (a share token plus /api/link/check leaves linkChecks unchanged; approving a link on shop.example.co.za does not approve evil.co.za).
 
 ## Requirement 30: Spot the scam practice
   **User story:** As a visitor or an owner, I want to practice telling real calls, texts and emails from scams, so that I get better at it before it matters.
@@ -442,3 +446,17 @@ Acceptance criteria
   1. THE decision log SHALL have plain buttons (not tabs) "All", "Family", "Bank", "Delivery", "Government" and "Unknown" with a count on each, filtering by who the caller or sender claimed to be.
   2. THE claim SHALL come only from words the engine already detects (pressure categories, brand names, the access code name and kin words) and SHALL change no decision.
   3. THE filter SHALL NEVER hide a waiting call or an unanswered warning.
+
+## Requirement 34: Live guard stays quiet on honest money talk
+  **User story:** As an older owner, I want the live guard to warn only when a caller asks for money in a scam way, so that I do not learn to ignore a false "Scam warning" when my doctor's office mentions a balance.
+
+  This amends Requirement 22.5: the guard no longer uses every screening pressure phrase as it is. Screening (detectPressure) is unchanged, so no screening decision and no screening eval number moves. The guard reads a narrower set, so the guard can only warn in a subset of the cases screening flags.
+
+  Acceptance criteria
+  1. THE live guard SHALL warn without any other signal on: gift cards, wire transfers (including Western Union and MoneyGram), crypto, a demand to pay now or send money, a threat of arrest, a warrant, jail, deportation or a lawsuit, an account about to be closed or frozen, a money ask in a payment app to a person or a courier collecting cash combined with secrecy or urgency (Requirement 24), a request that the caller read, tell or give a one-time or verification code, and "stay on the line" while the owner goes to a store or bank.
+  2. THE live guard SHALL NOT warn on a bare mention of a payment, a balance due, a past due amount, taxes owed, the IRS, or a code that was sent to the owner's phone, unless the same utterance also carries secrecy or urgency wording ("right now", "immediately", "within the hour", "no time", "hurry", "it is urgent", "do not tell", "do not hang up"). A sentence that tells the owner NOT to share a code SHALL NOT count as asking for it.
+  3. THE narrowing SHALL be done by narrowing what counts as an ask. THE SYSTEM SHALL NOT add to the list of reassuring words that turn a warning off (INFORMATIONAL, a known blind spot), and a test SHALL pin that list as it is.
+  4. THE SYSTEM SHALL write a new frozen set `evals/guard-holdout` BEFORE the rule change: at least 10 honest money-talk calls and at least 10 scam money asks, written fresh, labelled SIMULATED, pinned by a test (file hashes and ids). Its results SHALL NOT be looked at until the rule change is done, and no rule or label SHALL be changed after they are seen. `evals/DECISIONS.md` SHALL record that it was written first and frozen.
+  5. THE targets on the existing sets, in order: 0 of 53 replayed real callers warned; at most 1 of 10 honest money-talk scripts warned; at least 9 of 10 scam asks caught. A target that is not met SHALL be reported plainly. Labels SHALL NOT be tuned.
+  6. THE SYSTEM SHALL keep every other eval number (main set, holdouts 1 to 4, texts, email) identical, compared through evals/results.json.
+  7. THE SYSTEM SHALL prove criteria 1 to 3 with tests written first and seen failing for each of the 3 false warnings (g-real-doctor-balance, g-real-delivery-verification, g-real-tax-preparer), and a test that each existing scam catch still warns.

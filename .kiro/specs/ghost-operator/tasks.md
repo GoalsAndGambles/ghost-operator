@@ -414,3 +414,31 @@ Tasks 52 to 56 build the GuardMail features (Requirements 29 to 33), in this ord
 - [x] 57. Docs and close out
   - [x] 57.1 README (each feature with the honest limits), `docs/KIRO-LOG.md` line under Sessions dated 2026-12-02, `npm run eval`, `npm run pitch-facts`, gate, e2e, ticks match. Pitch page: the link guard was not added to a scene. The scenes are pinned by the 2:50 cap and the request budget and a new scene would need new layout checks, so it was left as it is. `docs/THREAT-MODEL.md` was not edited: the new entry points are listed at the end of `design.md` for Claude Code
     - _Requirements: 29 to 33_
+
+Tasks 58 to 61 tighten the live guard and close two link guard gaps (Requirements 34 and 29.16 to 29.19). Tests first, each seen failing. A task is ticked only when `npm run gate` exits 0, `npm run eval` exits 0 with every other number unchanged, and, for e2e sub-tasks, `npm run e2e` has passed.
+
+- [x] 58. Live guard stays quiet on honest money talk (G1)
+  - [x] 58.1 Write `evals/guard-holdout` FIRST (at least 10 honest money-talk calls, at least 10 scam money asks, labelled SIMULATED, hashed and pinned by `tests/eval/eval-guard-holdout.test.ts`); do not run it until 58.3 is done; record in `evals/DECISIONS.md` that it was written first and frozen
+    - _Requirements: 34.4_
+  - [x] 58.2 Tests first, seen failing: `tests/engine/guard.test.ts` for each of the 3 false warnings (doctor balance, delivery verification code, tax preparer), that each existing scam catch still warns, that the mention words warn with urgency, that "do not share the code" does not warn, that "stay on the line while you go to the store" warns, and that `INFORMATIONAL` is unchanged
+    - _Requirements: 34.1, 34.2, 34.3, 34.7_
+  - [x] 58.3 `src/engine/guard.ts` and `hasSecrecyOrUrgency` in `src/engine/pressure.ts`; `evaluateGuardHoldout` and the `guardHoldout` results block; run `npm run eval` and compare `evals/results.json` with the old file
+    - _Requirements: 34.1, 34.2, 34.5, 34.6_
+  - [x] 58.4 Record before and after in `evals/DECISIONS.md`, frozen holdout numbers reported as they came out
+    - _Requirements: 34.4, 34.5_
+
+- [x] 59. Link report only counts the owner's checks (G2)
+  - [x] 59.1 Tests first, seen failing: a token from `/share` plus `/api/link/check` leaves `linkChecks` unchanged; a Ghost made token records; the owner key records; a token with no `r` does not record; `tests/owner/link-check.test.ts` for the `r` field
+    - _Requirements: 29.16, 29.19_
+  - [x] 59.2 `signLinkToken`, `verifyLinkToken`, `guardedLinksIn`, `LinkRouteOptions.ownerKey` and the route in `src/server/link-routes.ts`
+    - _Requirements: 29.16_
+
+- [x] 60. Approving one site never approves a whole country ending (G3)
+  - [x] 60.1 Tests first, seen failing: approving a link on shop.example.co.za approves example.co.za and not evil.co.za; `registrableDomain` for the fixed list; `approveSite` refuses a public ending; `isApproved` ignores a stored public ending; property: a registrable domain is never a public ending for a host with a label in front
+    - _Requirements: 29.17, 29.18, 29.19_
+  - [x] 60.2 `TWO_PART_SUFFIXES` and `isPublicEnding` in `src/engine/sms-flags.ts`, `assessLink`, `approveSite`, `isApproved`; run `npm run eval` and compare
+    - _Requirements: 29.17, 29.18_
+
+- [x] 61. Docs and close out
+  - [x] 61.1 `evals/DECISIONS.md`, `docs/KIRO-LOG.md` line under Sessions dated 2026-12-02, `npm run eval`, `npm run pitch-facts`, gate, e2e, ticks match, list for Claude Code of the threat model changes
+    - _Requirements: 29.16 to 29.19, 34_

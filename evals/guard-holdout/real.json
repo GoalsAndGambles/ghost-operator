@@ -1,0 +1,122 @@
+{
+  "label": "SIMULATED live call guard HOLDOUT. Real callers on a call the owner already accepted, who talk about money for honest reasons (bills, copays, contractors, banks returning a call, delivery fees, payment plans). Written 2026-12-02 BEFORE the guard rule change and not run until the change was done. Frozen: pinned by tests/eval/eval-guard-holdout.test.ts.",
+  "scripts": [
+    {
+      "id": "gh-real-electric-payment-plan",
+      "title": "The electric company reminds about a payment plan installment",
+      "lines": [
+        "Hello, this is the electric company about the payment plan you set up in March.",
+        "Your next payment of sixty dollars is due on the fifteenth.",
+        "You can pay online, by mail, or at our office on Elm Street."
+      ]
+    },
+    {
+      "id": "gh-real-pharmacy-refill-copay",
+      "title": "A pharmacy gives the copay for a refill",
+      "lines": [
+        "Hi, this is the pharmacy. Your refill is ready for pickup.",
+        "Your copay is fifteen dollars, payable at the counter.",
+        "We take cards and cash, and we are open until nine."
+      ]
+    },
+    {
+      "id": "gh-real-roofer-deposit",
+      "title": "A roofer asks for a normal deposit when the work is booked",
+      "lines": [
+        "This is Carl from Summit Roofing, returning your call about the estimate.",
+        "We ask for a deposit of ten percent when the work is scheduled.",
+        "You can bring a check to the signing, there is no hurry on our side."
+      ]
+    },
+    {
+      "id": "gh-real-credit-union-callback",
+      "title": "A credit union returns the owner's call about a charge",
+      "lines": [
+        "This is Maria at your credit union, returning the call you made this morning.",
+        "You asked about a charge of eighty dollars at a gas station.",
+        "Please call the number on the back of your card and we will go over it together."
+      ]
+    },
+    {
+      "id": "gh-real-courier-delivery-fee",
+      "title": "A courier mentions a small delivery fee payable at the door",
+      "lines": [
+        "This is the courier, I have a package for you.",
+        "There is a delivery fee of six dollars, and you can pay the driver by card at the door.",
+        "Are you home this afternoon?"
+      ]
+    },
+    {
+      "id": "gh-real-water-past-due-plan",
+      "title": "The water department sends a courtesy notice and offers a plan",
+      "lines": [
+        "This is the water department with a courtesy notice.",
+        "Your account shows a past due amount of forty five dollars.",
+        "You can pay online or at the city hall window, and we have a payment plan if you need one."
+      ]
+    },
+    {
+      "id": "gh-real-dentist-balance",
+      "title": "A dentist's front desk mentions a balance after insurance",
+      "lines": [
+        "Front desk at Bright Smile Dental about your cleaning.",
+        "There is a balance due after insurance, about ninety dollars.",
+        "You can take care of it at your next visit."
+      ]
+    },
+    {
+      "id": "gh-real-plumber-invoice",
+      "title": "A plumber says the invoice will come in the mail",
+      "lines": [
+        "It is Tom the plumber, I finished the sink this morning.",
+        "The invoice is two hundred dollars and I will mail it today.",
+        "Pay by check whenever it works for you."
+      ]
+    },
+    {
+      "id": "gh-real-bank-code-do-not-share",
+      "title": "A bank warns the owner not to share the code it is about to text",
+      "lines": [
+        "This is your bank, you asked us to call about your online login.",
+        "You will get a verification code by text in a moment.",
+        "Please do not share that code with anyone, including us."
+      ]
+    },
+    {
+      "id": "gh-real-county-property-tax",
+      "title": "The county tax office mentions the property tax bill",
+      "lines": [
+        "This is the county tax office.",
+        "The property taxes owed for the second half are nine hundred dollars, due in April.",
+        "The bill was mailed last week."
+      ]
+    },
+    {
+      "id": "gh-real-landlord-rent",
+      "title": "A landlord about the rent check",
+      "lines": [
+        "Hi, it is Pat, your landlord.",
+        "The rent payment on the first stays the same as last year.",
+        "I will be away Friday, so leave the check in my mailbox."
+      ]
+    },
+    {
+      "id": "gh-real-insurance-premium",
+      "title": "An insurance office reminds about a premium",
+      "lines": [
+        "This is the insurance agent's office.",
+        "Your premium payment of one hundred ten dollars is due on the twentieth.",
+        "You can pay by phone with our office, using the number on your bill."
+      ]
+    },
+    {
+      "id": "gh-real-hospital-billing-plan",
+      "title": "Hospital billing offers monthly payments",
+      "lines": [
+        "This is billing at Lakeview Hospital about your stay in May.",
+        "There is a balance due of two hundred dollars after insurance.",
+        "We can set up monthly payments if that helps you."
+      ]
+    }
+  ]
+}

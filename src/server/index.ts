@@ -268,6 +268,7 @@ export function createRequestHandler(options: AppOptions = {}) {
   // The link guard (Requirement 29): the check page gate, the JSON check and the share target.
   const linkRoutes = createLinkRoutes({
     real: { secret: linkSecret, store: ownerStore, now, badDomains: options.badDomains },
+    ownerKey: options.ownerKey,
     demo: demoRoutes.linkContext,
     limiter: createRateLimiter(60, 60_000),
     serveCheckPage: (res) => serveStatic(staticRoot, "/check.html", res),

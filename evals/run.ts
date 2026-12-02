@@ -606,6 +606,30 @@ export function evaluateGuard(): GuardEval {
   };
 }
 
+// The frozen guard holdout (evals/guard-holdout, written 2026-12-02 before the guard narrowing).
+export interface GuardHoldoutEval {
+  readonly real: GuardSetResult;
+  readonly scams: GuardSetResult;
+}
+
+export function loadGuardHoldout(file: 'real.json' | 'scam.json'): GuardScript[] {
+  const parsed = JSON.parse(readFileSync(join(GUARD_DIR + '-holdout', file), 'utf8')) as { scripts: GuardScript[] };
+  return parsed.scripts;
+}
+
+export function evaluateGuardHoldout(): GuardHoldoutEval {
+  return { real: warnedIn(loadGuardHoldout('real.json')), scams: warnedIn(loadGuardHoldout('scam.json')) };
+}
+
+function printGuardHoldout(): void {
+  const h = evaluateGuardHoldout();
+  const list = (r: GuardSetResult): string => (r.warnedIds.length > 0 ? ' -> ' + r.warnedIds.join(', ') : '');
+  console.log('Guard holdout (SIMULATED, frozen before the change): honest money-talk calls warned: ' + h.real.warned + ' of ' + h.real.total + list(h.real));
+  const missed = loadGuardHoldout('scam.json').filter((s) => !h.scams.warnedIds.includes(s.id)).map((s) => s.id);
+  console.log('Guard holdout: scam money asks caught: ' + h.scams.warned + ' of ' + h.scams.total);
+  console.log('Guard holdout: scam money asks missed: ' + missed.length + (missed.length > 0 ? ' -> ' + missed.join(', ') : ''));
+}
+
 function printGuard(): void {
   const g = evaluateGuard();
   const list = (r: GuardSetResult): string => (r.warnedIds.length > 0 ? ' -> ' + r.warnedIds.join(', ') : '');
@@ -667,6 +691,9 @@ function runEval(): void {
   console.log('');
   console.log('=== LIVE CALL GUARD (evals/guard plus every real caller above, SIMULATED, replayed as connected-call transcripts) ===');
   printGuard();
+  console.log('');
+  console.log('=== GUARD HOLDOUT (evals/guard-holdout, SIMULATED, written and frozen before the 2026-12-02 narrowing) ===');
+  printGuardHoldout();
   console.log('');
   console.log('=== EMAILS (evals/email, SIMULATED, written before the email flags were run) ===');
   printEmails();

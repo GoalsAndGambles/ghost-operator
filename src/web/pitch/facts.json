@@ -38,17 +38,17 @@
   ],
   "kiro": {
     "requirements": {
-      "count": 33,
+      "count": 34,
       "ears": {
         "id": "23.6",
         "text": "WHEN the owner removes the contact THE SYSTEM SHALL stop alerts at once and invalidate the contact's links."
       }
     },
     "tasks": {
-      "done": 58,
-      "total": 59,
-      "subDone": 133,
-      "subTotal": 133
+      "done": 62,
+      "total": 63,
+      "subDone": 142,
+      "subTotal": 142
     },
     "steering": {
       "count": 6,
@@ -116,8 +116,8 @@
       "publish_watchlist"
     ],
     "tests": {
-      "testFiles": 140,
-      "propertyAsserts": 198
+      "testFiles": 141,
+      "propertyAsserts": 199
     },
     "bugfixSpecs": 2,
     "propertyCaught": {
@@ -522,18 +522,30 @@
       },
       "newReal": {
         "total": 10,
-        "warned": 3,
-        "warnedIds": [
-          "g-real-doctor-balance",
-          "g-real-delivery-verification",
-          "g-real-tax-preparer"
-        ]
+        "warned": 0,
+        "warnedIds": []
       },
       "scamAsks": {
         "total": 10,
         "caught": 9,
         "missedIds": [
           "g-scam-retainer-app"
+        ]
+      }
+    },
+    "guardHoldout": {
+      "real": {
+        "total": 13,
+        "warned": 0,
+        "warnedIds": []
+      },
+      "scamAsks": {
+        "total": 13,
+        "caught": 10,
+        "missedIds": [
+          "gh-scam-bail-courier",
+          "gh-scam-confirm-code",
+          "gh-scam-apple-pay-past-due"
         ]
       }
     }

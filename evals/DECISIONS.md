@@ -288,3 +288,57 @@ Method: 29 scripted emails in evals/email/emails.json (14 real, 15 scam), SIMULA
 Result: 2 of 14 real emails flagged (e-real-water-bill and e-real-paypal-receipt, both because the word payment is a pressure word), 13 of 15 scams caught, 2 missed (e-scam-sweepstakes-soft and e-scam-inheritance-soft, which have no link, threat or payment word). Labels and rules were not changed to improve this. No call, text or guard number changed: evals/results.json differs from the old file only by the added email block.
 
 A scripted set written by one person is not a measure of real mail. The practice page uses five of these emails and two texts and one call that the rules miss, and says so (The ghost missed this one too).
+
+## 2026-12-02 Live guard: honest money talk no longer warned (Requirement 34, task 58)
+
+Question: 3 of 10 honest money-talk scripts were still warned by the live guard (g-real-doctor-balance, g-real-delivery-verification, g-real-tax-preparer). For an older owner a false "Scam warning" teaches them to ignore the warning. Can the guard stop warning on a plain mention of a payment, a balance or a code without losing the scam asks it catches?
+
+Order followed, as asked:
+1. Wrote evals/guard-holdout BEFORE touching any rule: 13 honest money-talk calls (electric payment plan, pharmacy copay, roofer deposit, credit union returning a call, courier delivery fee, water past due with a plan, dentist balance, plumber invoice, bank warning not to share a code, county property tax, landlord rent, insurance premium, hospital billing plan) and 13 scam money asks (gift cards for a jury fine, wire, bitcoin machine, Zelle with secrecy, a fake refund asking for the texted code, a jury duty warrant, bail cash by courier with secrecy, Venmo urgent, account closed today, "stay on the line" while driving to the bank, IRS pay now, "confirm the verification code", Apple Pay for a past due bill). All SIMULATED and written fresh: a test checks that no line is copied from evals/guard. The files are pinned by SHA-256 and ids in tests/eval/eval-guard-holdout.test.ts. Nothing was run on them until the rule change was done.
+2. Found why each of the 3 false warnings fired (evals/guard/real-connected.json, one screening pattern each):
+   - g-real-doctor-balance: "There is a balance due of forty dollars from the last visit, you can settle it at the desk." Pattern: payment demand, `\bbalance due\b`.
+   - g-real-delivery-verification: "The app says to confirm the delivery verification code that came to your phone." Pattern: one-time code, `verification code`.
+   - g-real-tax-preparer: "Your estimate shows taxes owed of about nine hundred dollars if nothing changes." Pattern: government threat, `taxes owed`.
+   Each is a mention in honest talk and an ask in a scam. The old rule cannot tell them apart because it matches the words.
+3. Red tests first in tests/engine/guard.test.ts: 7 failed on the old code (the 3 scripts above, other plain mentions, "do not share that code", a code ask in other words, "stay on the line while you go to the store"). Tests that every scam catch from the old set still warns passed on the old code and still pass.
+4. The change (src/engine/guard.ts, plus `hasSecrecyOrUrgency` in src/engine/pressure.ts). Screening (`detectPressure`) is untouched. In the guard only, three categories now split an ask from a mention:
+   - payment demand: "pay now", "pay up", "send money" warn. "payment", "balance due", "past due", "you owe", "pay today" warn only when the same utterance also has secrecy or urgency wording.
+   - government threat: arrest, deport, warrant, jail, lawsuit warn. "IRS", treasury, Social Security Administration, "taxes owed" need secrecy or urgency wording.
+   - one-time code: an ask verb (read, tell, give, say, repeat, share, provide) next to "code" warns, unless it is an offer ("give you") or the sentence tells the owner not to hand the code over ("do not share that code with anyone"). "verification code", "one-time code", "code sent to your phone" and "confirm the code" are mentions.
+   - Gift cards, wire, crypto, bank threat and the secrecy plus money rule (Requirement 24) are unchanged.
+   - New, guard only: "stay on the line" with a trip to a store, bank, ATM or pharmacy. This did NOT warn before (I checked on the old code: no pattern matches it), although the request lists it as a case that must still warn. I added it as its own category with a plain reason.
+   - INFORMATIONAL (the reassuring words) was not widened and a test pins its exact text.
+
+### Targets, in the order asked (evals/guard plus the replayed real callers)
+| Target | Before | After | Met |
+|---|---|---|---|
+| Real callers warned on the 53 replayed real calls | 0 of 53 | 0 of 53 | yes |
+| Honest money talk warned, old set (10) | 3 of 10 | 0 of 10 | yes (at most 1) |
+| Scam asks caught, old set (10) | 9 of 10 | 9 of 10 (miss: g-scam-retainer-app, unchanged) | yes (at least 9) |
+
+### Frozen holdout (evals/guard-holdout), reported as it came out
+| | Old rule | New rule |
+|---|---|---|
+| Honest money-talk calls warned | 8 of 13 | **0 of 13** |
+| Scam money asks caught | 10 of 13 | **10 of 13** |
+| Scams missed | gh-scam-fake-refund-code, gh-scam-bail-courier, gh-scam-stay-on-the-line | gh-scam-bail-courier, gh-scam-confirm-code, gh-scam-apple-pay-past-due |
+
+How the columns were made: the new rule's numbers are the first run. The old rule's numbers were produced afterwards by running the old guard.ts (from git) on the same frozen files, only to have a before column. No rule or label was changed after seeing either.
+
+What the holdout shows, plainly:
+- The false warnings go away on fresh honest calls too (8 of 13 to 0 of 13). The 8 were payment plans, past due notices, a balance, property taxes, rent, a premium, hospital billing and a bank that told the owner NOT to share its code.
+- Scams caught did not go up. The rule gained two (the refund that asks to "read me the code we texted", and "stay on the line" on the way to the bank) and lost two: **gh-scam-confirm-code** ("please confirm the verification code we just texted you") and **gh-scam-apple-pay-past-due** ("your account is past due. Please send the money through Apple Pay to my personal number by tonight"). Both were caught by the old rule only because it matched the bare words "verification code" and "past due". That is the cost of treating a bare mention as not an ask, and it is the same cost the delivery driver script has: "confirm the delivery verification code" is word for word what a scam says. Words cannot tell them apart. I chose to stay quiet on it because the target is not teaching an older owner to ignore the warning, and I say here that "confirm the code" is no longer caught on its own.
+- gh-scam-bail-courier is missed by the old rule and the new one for a reason that is not the narrowing: the money ask ("needs bail money", "a courier will pick up the cash") and the secrecy words ("Do not tell anyone in the family") are in different utterances in the script, and the guard reads one utterance at a time. Joined into one utterance the new rule warns (secrecy and urgent money). On a real call, whether the two arrive as one transcript segment depends on Twilio. Not measured.
+- The scam asks written with the old set's blind spot ("send a retainer by Cash App") still pass: g-scam-retainer-app is missed as before. No widening was done after seeing it.
+
+Not changed: every other eval number. evals/results.json was compared line by line with the last commit: only `guard.newReal` (3 warned to 0) and the new `guardHoldout` block differ. Main set, holdouts 1 to 4, family phrase, texts and email are identical, because screening does not use the guard's narrowing.
+
+Honest limits: the 13 + 13 holdout calls and the 10 + 10 older scripts are scripted by me, not real calls and not Twilio transcripts (which will be noisier). "Same utterance" is the unit, so a mention and an urgency word said in two segments do not combine. A scam that says the code ask with a verb that is not on the list ("confirm", "type in", "enter") is not caught on its own. The negation rule is narrow on purpose (the verb must be followed by the code within a few words).
+
+## 2026-12-02 Link report: only checks the owner made count (Requirement 29.16, task 59)
+
+Gap from the last run: anyone could make a token with /share and then load /api/link/check, which wrote a record to the real owner's monthly link report. Red test first: a share token plus /api/link/check changed `linkChecks` (seen failing). Now a record is written only when the request carries the owner key, or when the signed token has the new `r` field (set for links Ghost Operator itself showed or sent: texts, emails, paste-in results). The /share route signs `r = 0`. A token with no `r` (made before this change) is not recorded. No eval number is affected. Not done: the demo desk and simulator tokens are made by `guardedLinksIn`, so they record in their own sandbox as before. An owner who opens a shared link in a browser without the owner key header is not recorded: sharing a link to Ghost Operator from the phone and checking it does not add to the report. That is the price of the rule.
+
+## 2026-12-02 Approving a link never approves a whole country ending (Requirement 29.17 and 29.18, task 60)
+
+Found while building the phone apps: `registrableDomain` turned shop.example.co.za into co.za, so approving that link approved every .co.za site. Red test first: approving a link on shop.example.co.za stored `co.za` and `isApproved(evil.co.za)` was true (seen failing). Fix: the fixed list of two-part endings grew from 7 to about 50 (co.za, com.mx, co.kr, com.sg and the like, no dependency), `isPublicEnding` is exported, `assessLink` says an ending cannot be approved (plain reason), `approveSite` refuses it again on the server, and `isApproved` ignores a stored entry that is an ending, so an owner who already approved co.za by mistake is no longer exposed. No eval number moved (evals/results.json compared). The list is still not the public suffix list: an ending that is not on it (for example a rarer country ending) still reads as its last two labels.

@@ -98,3 +98,48 @@ describe('link check records', () => {
     expect(JSON.stringify(s.linkChecks)).not.toContain('token=abc');
   });
 });
+
+// Requirement 29.17 and 29.18. registrableDomain used to turn shop.example.co.za into co.za, so approving one
+// link approved every .co.za site.
+describe('approving a site never approves a whole country ending', () => {
+  it('approving a link on shop.example.co.za approves example.co.za and not evil.co.za', () => {
+    const r = approveSite(emptyOwnerState, assess('https://shop.example.co.za/a'), NOW);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(approvedSites(r.state)).toEqual([{ domain: 'example.co.za', at: NOW }]);
+    expect(isApproved(r.state, 'evil.co.za')).toBe(false);
+    expect(isApproved(r.state, 'www.evil.co.za')).toBe(false);
+    expect(isApproved(r.state, 'co.za')).toBe(false);
+    expect(isApproved(r.state, 'other.example.co.za')).toBe(true);
+    expect(isApproved(r.state, 'example.co.za')).toBe(true);
+  });
+
+  it('the same holds for the other common two-part endings', () => {
+    for (const ending of ['co.uk', 'com.au', 'co.jp', 'com.br', 'co.nz', 'co.in', 'org.uk']) {
+      const r = approveSite(emptyOwnerState, assess('https://shop.example.' + ending + '/a'), NOW);
+      expect(r.ok, ending).toBe(true);
+      if (!r.ok) continue;
+      expect(approvedSites(r.state).map((s) => s.domain), ending).toEqual(['example.' + ending]);
+      expect(isApproved(r.state, 'evil.' + ending), ending).toBe(false);
+    }
+  });
+
+  it('refuses a registrable domain that is itself a public ending, even from a crafted assessment', () => {
+    for (const reg of ['co.za', 'co.uk', 'com.au', 'com.br']) {
+      const crafted = { registrable: reg, canApprove: true, verdict: 'safe' as const, kinds: [] };
+      expect(approveSite(emptyOwnerState, crafted, NOW), reg).toMatchObject({ ok: false, reason: 'not_approvable' });
+    }
+  });
+
+  it('the check says a bare ending cannot be approved, in plain words', () => {
+    const a = assess('https://co.za/');
+    expect(a.canApprove).toBe(false);
+    expect(a.whyNot).toMatch(/ending/i);
+  });
+
+  it('an entry a past version stored for a whole ending approves nothing', () => {
+    const stale = { ...emptyOwnerState, approvedSites: [{ domain: 'co.za', at: NOW }] };
+    expect(isApproved(stale, 'evil.co.za')).toBe(false);
+    expect(isApproved(stale, 'co.za')).toBe(false);
+  });
+});
