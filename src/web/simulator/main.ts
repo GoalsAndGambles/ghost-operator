@@ -13,6 +13,7 @@ import type { SimCallInput, SimCallResult, SimTextResult } from '../../server/si
 import type { SimScenario } from '../../server/sim-scenarios.js';
 import { renderVerdict, renderScreening, renderDecoyNote, renderStep, renderTextResult, CLONE_ID, LEAKED_ID } from './render.js';
 import { mountReportPanel } from '../owner/render-report.js';
+import { bringIntoView, startCallScreen, startTextScreen, type PlayHandle } from '../call/play.js';
 
 const root = document.getElementById('sim-app');
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -35,10 +36,54 @@ let extras: Extras = {};
 let runId = 0;
 let runScenario: (id: string) => void = () => undefined;
 let timers: number[] = [];
+let phone: PlayHandle | undefined;
+
+// The call screen takes the place of the detailed panels at phone widths and on a short, sideways screen.
+const PHONE_QUERY = '(max-width: 640px), (max-height: 500px) and (orientation: landscape)';
 
 function clearTimers(): void {
   timers.forEach((t) => window.clearTimeout(t));
   timers = [];
+  phone?.stop();
+  phone = undefined;
+}
+
+// The toggle between the call screen ("Phone view") and the detailed panels ("Detailed view").
+function toggleHtml(): string {
+  return '<p class="view-toggle"><button id="view-toggle" type="button" class="small" aria-controls="phone-view"></button></p>';
+}
+
+function phoneHostHtml(): string {
+  return '<div id="phone-view" role="region" aria-live="off" aria-label="Phone view"></div>';
+}
+
+function setPhoneMode(on: boolean): void {
+  const out = $('output');
+  out.classList.toggle('phone-mode', on);
+  const b = $<HTMLButtonElement>('view-toggle');
+  b.textContent = on ? 'Detailed view' : 'Phone view';
+  b.setAttribute('aria-pressed', String(on));
+}
+
+// What the visitor chose with the toggle stays chosen for the next callers on this page.
+let phonePref: boolean | undefined;
+
+function wirePhoneToggle(): void {
+  const b = $<HTMLButtonElement>('view-toggle');
+  setPhoneMode(phonePref ?? window.matchMedia(PHONE_QUERY).matches);
+  b.addEventListener('click', () => {
+    phonePref = !$('output').classList.contains('phone-mode');
+    setPhoneMode(phonePref);
+  });
+}
+
+// After "Done" the call screen is gone and the callers are back in front.
+function phoneDone(): void {
+  phone?.stop();
+  phone = undefined;
+  $('phone-view').innerHTML = '<p class="note">Done. Pick another caller to see another call.</p>';
+  $('pick').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  $<HTMLButtonElement>('scenario-buttons').querySelector<HTMLButtonElement>('.scenario-card')?.focus();
 }
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -218,11 +263,13 @@ async function playCall(scenarioId?: string): Promise<void> {
   const result = r.result as SimCallResult;
   const out = $('output');
   out.innerHTML =
-    '<div class="result-top"><div id="decision"></div>' +
+    toggleHtml() + '<div class="result-top"><div id="decision"></div>' +
     '<section class="panel transcript"><h2>The call</h2><p class="banner-sim"><strong>Simulated call.</strong>' + (scenarioId === CLONE_ID || scenarioId === LEAKED_ID ? ' These are typed words standing in for a cloned voice. No real voice, audio or model output is used.' : '') + '</p><ul class="chat" id="chat" tabindex="0" aria-label="Call transcript"></ul></section></div>' +
     '<div id="guard-wrap" hidden></div><div id="owner-card-wrap"><section class="panel" id="owner-card"></section></div><div id="decoy"></div><div id="report"></div>' +
-    '<p><button id="again" type="button" class="small">Play another caller</button></p>' +
+    phoneHostHtml() + '<p><button id="again" type="button" class="small">Play another caller</button></p>' +
     '<p class="note">See what the owner sees after a call: <a class="btn-link" href="/owner.html?demo=1">Try the owner desk with demo data</a></p>';
+  wirePhoneToggle();
+  phone = startCallScreen($('phone-view'), result, { onDone: phoneDone });
   $('decision').innerHTML = renderScreening();
   $('decoy').hidden = true;
   $('report').hidden = true;
@@ -231,7 +278,9 @@ async function playCall(scenarioId?: string): Promise<void> {
     $('pick').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
     $<HTMLButtonElement>('scenario-buttons').querySelector<HTMLButtonElement>('.scenario-card')?.focus();
   });
-  showOutput();
+  // In the phone view the call screen is what the visitor came to see: bring it to the top with its heading focused.
+  if ($('output').classList.contains('phone-mode')) bringIntoView($('phone-view'));
+  else showOutput();
   const chat = $('chat');
   const finish = (): void => {
     if (myRun !== runId) return;
@@ -288,7 +337,10 @@ async function playText(): Promise<void> {
   runId += 1;
   const r = await post('/api/sim/text', { text: $<HTMLTextAreaElement>('f-text').value });
   if (!r.ok || r.result === undefined) return showError(r.error ?? 'I could not read that text. Paste the message and try again.');
-  $('output').innerHTML = renderTextResult(r.result as SimTextResult);
+  $('output').innerHTML = toggleHtml() + '<div class="sim-extra">' + renderTextResult(r.result as SimTextResult) + '</div>' + phoneHostHtml();
+  wirePhoneToggle();
+  phone = startTextScreen($('phone-view'), r.result as SimTextResult);
+  if ($('output').classList.contains('phone-mode')) bringIntoView($('phone-view'));
 }
 
 async function init(): Promise<void> {

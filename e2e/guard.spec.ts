@@ -2,6 +2,7 @@
 // phone width. Simulated data only: no call is placed and no audio is used.
 import { expect, test } from '@playwright/test';
 import { BARE_PORT, CONFIGURED_PORT } from '../playwright.config';
+import { showDetailed } from './phone-view';
 
 const SIM = `http://localhost:${CONFIGURED_PORT}`;
 const DESK = `http://localhost:${BARE_PORT}`;
@@ -15,6 +16,7 @@ for (const size of SIZES) {
     test('friendly at first, then asks for gift cards: warning on the timeline, two buttons, then the summary', async ({ page }) => {
       await page.goto(`${SIM}/simulator.html`);
       await page.getByRole('button', { name: SCENARIO, exact: true }).click();
+      await showDetailed(page);
       const timeline = page.locator('#guard-sim');
       await expect(timeline).toBeVisible();
       await expect(timeline).toContainText('Simulated');
@@ -39,6 +41,7 @@ for (const size of SIZES) {
     test('"I know this caller" says no more warnings', async ({ page }) => {
       await page.goto(`${SIM}/simulator.html`);
       await page.getByRole('button', { name: SCENARIO, exact: true }).click();
+      await showDetailed(page);
       await page.locator('#guard-sim').getByRole('button', { name: 'I know this caller' }).click();
       await expect(page.locator('#guard-sim .guard-msg')).toContainText('no more warnings');
     });

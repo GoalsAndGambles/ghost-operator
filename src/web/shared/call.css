@@ -1,0 +1,132 @@
+/* The call screen (Requirement 28). Designed at 375 px wide, good at 1280 px. All sizes are in rem or em, so the
+   browser's text size and 200 percent zoom scale them. Base text 1.25rem (20 px), the verdict and warning
+   headings 1.8em (36 px), buttons at least 4rem (64 px) tall and full width, 1rem (16 px) or more between them.
+   Palette on the call screen, with the contrast measured by e2e/call-screen.spec.ts:
+     text #f4efdc on #0b120d (about 16:1)      white on main button #14452c (about 11:1)
+     white on Block and End buttons #7a0f0f (about 11:1)   warning: white on #2b0606 (about 18:1)  */
+
+.cs {
+  --cs-bg: #0b120d;
+  --cs-text: #f4efdc;
+  --cs-brass: #d1a94e;
+  --cs-brass-dark: #8a6d2b;
+  font-size: 1.25rem;
+  line-height: 1.5;
+  max-width: 40rem;
+  margin: 0 auto;
+  color: var(--cs-text);
+  overflow-wrap: anywhere;
+}
+.cs-size-1 { font-size: 1.5rem; }
+.cs-size-2 { font-size: 1.8rem; }
+
+.cs-main {
+  display: flex; flex-direction: column; gap: 0.75em;
+  background: var(--cs-bg); border: 2px solid var(--cs-brass-dark); border-radius: 12px; padding: 0.8em;
+}
+.cs p, .cs h2, .cs h3, .cs ul, .cs ol { margin: 0; }
+.cs :focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+
+.cs .cs-heading { display: flex; align-items: center; gap: 0.5em; font-size: 1.6em; line-height: 1.2; color: var(--cs-brass); font-weight: bold; }
+.cs .cs-heading:focus { outline: none; }
+.cs-heading:focus-visible { outline: 4px solid #fff; }
+.cs-shape { width: 1.6em; height: 1.6em; flex: none; }
+.cs-ghost .operator { width: 2.2em; height: 2.2em; display: block; }
+
+.cs-number strong { font-size: 1.2em; letter-spacing: 0.02em; }
+.cs-label, .cs-who { color: var(--cs-brass); font-weight: bold; }
+.cs-lamp { display: flex; align-items: center; gap: 0.5em; }
+.cs-lamp .lamp-text { color: var(--cs-text); }
+
+.cs-status { border-left: 6px solid var(--cs-brass); padding-left: 0.6em; font-weight: bold; }
+.cs-lines { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.6em; }
+.cs-line { padding: 0.5em 0.7em; border-radius: 10px; border: 2px solid var(--cs-brass-dark); }
+.cs-line .cs-who { display: block; }
+.cs-caller { border-style: dashed; }
+
+.cs-verdict { display: flex; align-items: center; gap: 0.5em; font-weight: bold; }
+.cs-verdict .cs-shape { width: 2.2em; height: 2.2em; }
+.cs-verdict-word { font-size: 1.8em; line-height: 1.15; }
+.cs-verdict-low { color: #c9f5d8; }
+.cs-verdict-medium { color: #ffe9a8; }
+.cs-verdict-high { color: #ffd9d0; }
+.cs-why { font-size: 1em; }
+.cs-timer { color: var(--cs-brass); font-weight: bold; }
+.cs-guard { display: flex; align-items: center; gap: 0.5em; font-weight: bold; }
+.cs-notice { border: 2px solid var(--cs-brass); border-radius: 10px; padding: 0.5em 0.7em; }
+.cs-note { font-size: 1em; }
+.cs-flags { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.6em; }
+.cs-flags li { display: flex; gap: 0.5em; align-items: flex-start; }
+.cs-flags .cs-shape { width: 1.4em; height: 1.4em; margin-top: 0.1em; }
+
+/* Buttons: full width, at least 64 px tall, at least 16 px apart. */
+.cs-actions { display: flex; flex-direction: column; gap: max(1rem, 0.8em); }
+.cs-btn {
+  display: block; width: 100%; min-height: max(4rem, 3.2em); padding: 0.4em 0.8em;
+  font: inherit; font-weight: bold; line-height: 1.2; text-align: center; cursor: pointer;
+  color: #fff; background: #14452c; border: 3px solid var(--cs-brass); border-radius: 12px; touch-action: manipulation;
+}
+.cs-btn:disabled { opacity: 0.6; cursor: wait; }
+.cs-btn-quiet { background: var(--cs-bg); color: var(--cs-text); border-color: var(--cs-brass-dark); }
+.cs-btn-block, .cs-btn-danger, .cs-btn-end { background: #7a0f0f; color: #fff; border-color: #ffd9d0; }
+.cs-btn-main.cs-btn-block { background: #7a0f0f; }
+.cs-btn-known { background: #000; color: #fff; border-color: #fff; }
+.cs-btn-xl { min-height: max(5rem, 4em); font-size: 1.3em; }
+.cs-tools { margin-top: 0.25em; }
+.cs-btn-tool { background: var(--cs-bg); color: var(--cs-text); border-color: var(--cs-brass-dark); font-weight: normal; }
+
+.cs-confirm { display: flex; flex-direction: column; gap: 0.75em; border: 3px solid #ffd9d0; border-radius: 12px; padding: 0.8em; }
+.cs .cs-confirm h3 { font-size: 1.3em; }
+.cs .cs-confirm h3:focus { outline: none; }
+
+.cs-details { border: 2px solid var(--cs-brass-dark); border-radius: 12px; }
+.cs-details summary { min-height: max(4rem, 3.2em); display: flex; align-items: center; padding: 0 0.8em; cursor: pointer; font-weight: bold; color: var(--cs-brass); }
+.cs-details-body { padding: 0.5em; overflow-x: auto; }
+/* The full review card inside "See the details" takes the call screen's sizes: 20 px text, 64 px buttons, 16 px apart. */
+.cs .cs-details-body * { font-size: 1em; }
+.cs .cs-details-body h3 { font-size: 1.1em; }
+.cs .cs-details-body .buttons { grid-template-columns: 1fr; gap: max(1rem, 0.8em); }
+.cs .cs-details-body .btn { min-height: max(4rem, 3.2em); font-size: 1em; }
+.cs .cs-details-body .guard-buttons { display: flex; flex-direction: column; gap: max(1rem, 0.8em); }
+.cs .cs-details-body .guard-buttons .btn { min-width: 0; width: 100%; min-height: max(4rem, 3.2em); }
+
+/* The summary inside the call screen keeps the screen's own size. */
+.cs .plain-summary { font-size: 1em; }
+.cs .plain-summary h3 { font-size: 1.1em; color: var(--cs-brass); margin-top: 0.6em; }
+.cs .plain-summary p, .cs .plain-summary li { font-size: 1em; }
+.cs .banner-sim { font-size: 1em; }
+
+/* The scam warning covers the whole screen. White on near-black red, about 18:1. */
+.cs-warning {
+  position: fixed; inset: 0; z-index: 1000; overflow-y: auto; background: #2b0606; color: #fff;
+  display: flex; align-items: flex-start; justify-content: center;
+}
+.cs-warning-inner { width: 100%; max-width: 40rem; display: flex; flex-direction: column; gap: 0.8em; padding: 1em; }
+.cs .cs-warning h2 { display: flex; align-items: center; gap: 0.5em; font-size: 1.8em; line-height: 1.15; color: #ffd9d0; }
+.cs .cs-warning h2:focus { outline: none; }
+.cs .cs-warning h2:focus-visible { outline: 4px solid #fff; outline-offset: 4px; }
+.cs .cs-warning h2 .cs-shape { width: 1.4em; height: 1.4em; }
+.cs-heard-label { font-weight: bold; }
+.cs-heard { margin: 0.3em 0 0; padding: 0.5em 0.8em; border-left: 8px solid #ffd9d0; font-size: 1.2em; font-weight: bold; background: #000; }
+.cs-callback { border: 3px solid #fff; border-radius: 10px; padding: 0.5em 0.7em; margin-top: 0.6em; }
+.cs-warn-why { margin-top: 0.6em; }
+.cs-warning :focus-visible { outline: 4px solid #fff; outline-offset: 4px; }
+
+/* A phone held sideways: the words on the left, the buttons on the right, so nothing needs a long scroll. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .cs-warning-inner { display: grid; grid-template-columns: 1.2fr 1fr; column-gap: 1.2em; max-width: none; align-items: start; }
+  .cs-warning-inner > h2, .cs-warning-inner > #cs-warn-desc, .cs-warning-inner > .cs-note { grid-column: 1; }
+  .cs-warning-inner > .cs-actions { grid-column: 2; grid-row: 1 / span 3; }
+  .cs { max-width: none; }
+}
+
+/* The simulator's phone view. At phone widths and on a short, sideways screen the call screen takes the place of the detailed panels. */
+#phone-view { display: none; }
+#output.phone-mode #phone-view { display: block; }
+#output.phone-mode .result-top, #output.phone-mode #guard-wrap, #output.phone-mode #owner-card-wrap,
+#output.phone-mode #decoy, #output.phone-mode #report, #output.phone-mode .sim-extra { display: none; }
+.view-toggle { margin: 0 0 1rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cs * { animation: none !important; transition: none !important; }
+}

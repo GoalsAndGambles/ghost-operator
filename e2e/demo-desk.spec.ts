@@ -2,6 +2,7 @@
 // no environment variables at all. Run at a desktop and a phone width. Simulated data only.
 import { expect, test, type Page } from '@playwright/test';
 import { BARE_PORT, VOICE_PORT } from '../playwright.config';
+import { showDetailed } from './phone-view';
 
 const BASE = `http://localhost:${BARE_PORT}`;
 // Playing a simulator call uses the voice-port server, so the bare server's simulator rate limit (30 a minute)
@@ -128,6 +129,7 @@ for (const size of SIZES) {
       await expect(page.getByText('Demo data: fictional numbers, nothing is saved.')).toBeVisible();
       await page.goto(`${SIM_BASE}/simulator.html`);
       await page.getByRole('button', { name: 'Caller with a valid access code', exact: true }).click();
+      await showDetailed(page);
       await expect(page.getByRole('heading', { name: /Engine decision: Connect/ })).toBeVisible();
       await page.getByRole('link', { name: 'Try the owner desk with demo data' }).click();
       await expect(page.getByText('Demo data: fictional numbers, nothing is saved.')).toBeVisible();

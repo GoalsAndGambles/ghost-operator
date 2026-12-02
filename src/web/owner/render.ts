@@ -29,7 +29,10 @@ function lampHtml(card: ReviewCard): string {
   );
 }
 
-export function renderReviewCard(card: ReviewCard, opts: { readonly guardButtons?: boolean; readonly revokeButton?: boolean } = {}): string {
+// landmarks is false for the copy shown under "See the details" on the call screen (Requirement 28), so no
+// region on the page repeats a name the detailed panels or the demo desk already use.
+export function renderReviewCard(card: ReviewCard, opts: { readonly guardButtons?: boolean; readonly revokeButton?: boolean; readonly landmarks?: boolean } = {}): string {
+  const landmarks = opts.landmarks !== false;
   const parts: string[] = [];
   parts.push('<article class="card" aria-label="Review card" data-call-id="' + escapeHtml(card.callId) + '">');
   if (card.simulated) {
@@ -37,8 +40,8 @@ export function renderReviewCard(card: ReviewCard, opts: { readonly guardButtons
   }
   parts.push(lampHtml(card));
   parts.push('<p class="caller-number">Caller: <strong>' + escapeHtml(card.callerNumber) + '</strong></p>');
-  if (card.guard !== undefined) parts.push(renderCardGuard(card.callId, card.guard, opts.guardButtons !== false));
-  parts.push(renderSummary(card.summary));
+  if (card.guard !== undefined) parts.push(renderCardGuard(card.callId, card.guard, opts.guardButtons !== false, landmarks));
+  parts.push(renderSummary(card.summary, { landmark: landmarks }));
   if (card.outcome === undefined) {
     parts.push('<p class="timer" aria-live="polite">' + card.secondsLeft + ' seconds left before the rules decide.</p>');
   }
@@ -61,7 +64,7 @@ export function renderReviewCard(card: ReviewCard, opts: { readonly guardButtons
   parts.push('</dl>');
 
   parts.push(
-    '<section class="suggest" aria-label="Suggested decision"><h3>Suggested decision: ' +
+    '<section class="suggest"' + (landmarks ? ' aria-label="Suggested decision"' : '') + '><h3>Suggested decision: ' +
       escapeHtml(plainAction(card.suggestion.action)) +
       ' (risk ' + escapeHtml(card.suggestion.risk) + ')</h3><ul>' +
       card.suggestion.reasons.map((r) => '<li>' + escapeHtml(r) + '</li>').join('') +

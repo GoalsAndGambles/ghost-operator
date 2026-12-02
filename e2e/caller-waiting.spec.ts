@@ -63,6 +63,8 @@ test('owner page shows a Caller waiting banner and the review card when a call i
 
   // The page polls every 3 seconds, so the banner appears without a reload.
   await expect(page.locator('.waiting-banner')).toContainText('Caller waiting', { timeout: 10_000 });
+  // The call screen comes first now (Requirement 28). The banner and the review card are under See the details.
+  await page.locator('#waiting .cs-details summary').click();
   const card = page.locator('#waiting article.card');
   await expect(card).toBeVisible();
   await expect(card).toContainText(CALLER);

@@ -6,8 +6,9 @@
 // Every fact comes from the call's signals or the caller's own words. Missing
 // facts say so. Type-only engine imports keep this bundle-safe for the browser.
 
-import type { CallRecord, LampState, OwnerAction } from './calls.js';
-import { OWNER_ACTIONS, holdRemainingMs, lampState } from './calls.js';
+import type { CallRecord, DecisionSource, LampState, OwnerAction } from './calls.js';
+import { OWNER_ACTIONS, holdRemainingMs, lampState, timeoutAction } from './calls.js';
+import { isConnectedNow } from './call-stage.js';
 import { buildCallSummary, type PlainSummary, type SummaryContext } from './summary.js';
 
 export interface CardRow {
@@ -42,6 +43,10 @@ export interface ReviewCard {
   readonly crackedLamp: boolean;
   readonly secondsLeft: number;
   readonly outcome?: string;
+  // For the call screen (Requirement 28): what was recorded, whether the call is still connected, and what the 45 second rule will do.
+  readonly decision?: { readonly action: OwnerAction; readonly source: DecisionSource };
+  readonly connectedNow: boolean;
+  readonly timeoutAction: OwnerAction;
   // The plain four-part summary (Requirement 21).
   readonly summary: PlainSummary;
   // Set when a caller with a valid code was asked the family phrase and did not know it (Requirement 27.7). One tap revokes the code.
@@ -49,6 +54,7 @@ export interface ReviewCard {
   // The live call guard (Requirement 22), when it was switched on for this call.
   readonly guard?: {
     readonly status: string;
+    readonly notRunningWhy?: string;
     readonly hits: readonly { readonly id: string; readonly at: number; readonly category: string; readonly said: string; readonly why: string; readonly response?: 'end' | 'known' }[];
     readonly unanswered: boolean;
   };
@@ -230,6 +236,9 @@ export function buildReviewCard(call: CallRecord, now: number, summaryCtx: Summa
     crackedLamp: s.stir === 'failed',
     secondsLeft: Math.ceil(holdRemainingMs(call, now) / 1000),
     outcome: outcomeText(call),
+    ...(call.decided === undefined ? {} : { decision: { action: call.decided.action, source: call.decided.source } }),
+    connectedNow: isConnectedNow(call, now),
+    timeoutAction: timeoutAction(call.recommendation.action),
     summary: buildCallSummary(call, summaryCtx),
     ...revokeFor(call),
     guard:
@@ -237,6 +246,7 @@ export function buildReviewCard(call: CallRecord, now: number, summaryCtx: Summa
         ? undefined
         : {
             status: call.guard.status,
+            ...(call.guard.notRunningWhy === undefined ? {} : { notRunningWhy: call.guard.notRunningWhy }),
             hits: call.guard.hits.map((h) => ({ id: h.id, at: h.at, category: h.category, said: plain(h.said), why: plain(h.why), response: h.response?.kind })),
             unanswered: call.guard.hits.some((h) => h.response === undefined),
           },

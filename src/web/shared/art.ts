@@ -41,6 +41,9 @@ export function ghostGuide(line: string): string {
   return '<div class="guide">' + small + '<p class="guide-line"><span class="visually-hidden">The ghost operator says: </span>' + line + '</p></div>';
 }
 
+// The ghost as a plain decorative icon (the words next to it carry the meaning).
+export const ghostIcon = operatorSvg.replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true" focusable="false"');
+
 // A lamp with a text label beside it, so the state is never shown by color alone.
 export function lampLabel(stateClass: string, label: string): string {
   return '<span class="lamp ' + stateClass + '" aria-hidden="true"></span><span class="lamp-text">' + label + '</span>';

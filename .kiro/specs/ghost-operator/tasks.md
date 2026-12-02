@@ -318,3 +318,55 @@ Tasks 41 to 43 close three gaps found after the first family phrase run (tasks.m
     - _Requirements: 27.9_
   - [x] 43.2 `runFamilyPhrase` and `phraseGate` lock only for pressure words; update the holdout-4 note in `evals/DECISIONS.md` (no number changes)
     - _Requirements: 27.9, 27.14_
+
+Tasks 44 to 50 build the call screen (Requirement 28). Presentation only: no engine decision, eval label, telephony, alert text or existing API field changes. Tests first, each seen failing. A task and its sub-tasks are ticked only when `npm run gate` exits 0, and the e2e sub-tasks only when `npm run e2e` has passed for them.
+
+- [x] 44. Stage logic, plain words and the fields the screen needs (pure)
+  - [x] 44.1 Tests first, seen failing: `tests/owner/call-stage.test.ts` (which stage for which call state, the warning always wins, a guard hit answered or a phrase failure answered goes away, `choiceOrder` always gives three unique choices with the likely one first, `needsConfirm` is true for block only and property tested, `isConnectedNow`), `tests/web/call-labels.test.ts` (verdict words for each risk, status words, timeout words for each timeout action and for 1 second, guard words for running, not running with each reason, off), `tests/owner/card-call-fields.test.ts` (`decision`, `connectedNow`, `timeoutAction` come from the stored call and equal `timeoutAction()` of the recommendation), `tests/server/owner-state-connected.test.ts` (`connected` lists real connected calls only, existing fields unchanged)
+    - _Requirements: 28.2, 28.4, 28.5, 28.6, 28.13, 28.14, 28.18_
+  - [x] 44.2 `src/owner/call-stage.ts`, the label functions in `src/web/shared/labels.ts`, the three card fields, `connected` in the owner state; update any test that pins the exact card or state shape
+    - _Requirements: 28.2, 28.4, 28.5, 28.6, 28.13, 28.14, 28.18_
+
+- [x] 45. The call screen view (pure render and the DOM mount)
+  - [x] 45.1 Tests first, seen failing: `tests/web/call-render.test.ts` (each stage renders its heading, icon, words and only its buttons, stage 1 has "Send to voicemail" and nothing else that acts, "number registered in" only when an area is known, never "calling from", the alertdialog has role, aria-modal, labelledby, describedby and the call-back sentence only when the stored why has it, the phrase failure variant has no "End the call", text screen never contains `<a`, `href` or a link, every string escaped). The plain words scan sits in the same file instead of a separate `call-words.test.ts`: the eight simulator call scenarios through all five stages (seen failing on "VoIP"), and the demo desk seed calls (added after the code, so not seen failing): no `ENGINE_TERMS`, no em dash, no "calling from". The focus trap, Escape, vibration, Larger text and countdown in `mount.ts` are proven by the e2e in task 46, not by unit tests
+    - _Requirements: 28.3, 28.4, 28.7, 28.8, 28.9, 28.10, 28.13_
+  - [x] 45.2 `src/web/call/render.ts`, `src/web/call/mount.ts` (focus trap, Escape swallowed, vibration rules, Larger text switch, Block confirmation, countdown text), `src/web/shared/call.css` (sizes in rem, 64 px buttons, 16 px gaps, palette in the design)
+    - _Requirements: 28.3 to 28.17_
+
+- [x] 46. The simulator
+  - [x] 46.1 Tests first, seen failing: `e2e/call-screen.spec.ts` on two new bare servers (ports 3208 and 3209, so the simulator rate limit is not shared) at 375 by 812, 812 by 375 and 1280 by 720: each stage reachable (ghost, your turn, talking, warning, after, text), the warning takes focus and keeps it (Tab wraps, Escape does not close it), no horizontal scroll, no console error, button heights at least 64 px and gaps at least 16 px, body text at least 20 px and headings at least 32 px, 200 percent zoom keeps every button in view, the phone view toggle works, the detailed view is unchanged. First run: 9 failed (no toggle, 16 px text in the details card, no vibration before a touch was seen); a later spec, "a warning the owner cannot see does not take over the page", failed on a real bug (the hidden call screen marked part of the page inert) before the fix
+    - _Requirements: 28.1, 28.2, 28.3, 28.7, 28.11, 28.16, 28.19, 28.20_
+  - [x] 46.2 `src/web/call/play.ts` and the simulator wiring: phone view by default at phone widths and short landscape, "Phone view" and "Detailed view" toggle; existing simulator tests keep passing (specs that look at the detailed panels call `showDetailed` from `e2e/phone-view.ts` first)
+    - _Requirements: 28.1, 28.19_
+
+- [x] 47. The demo desk
+  - [x] 47.1 Tests in `e2e/call-screen.spec.ts`: the demo desk "See an incoming call" reaches the ghost, your turn, after, talking and both warnings, and "See an incoming text" reaches the text screen, at the three sizes; `e2e/states.ts` walks every stage and the text screen so the contrast and target size checks cover them; a 7 to 1 contrast check on the warning text and buttons. Honest note: the desk buttons were wired before these desk tests were written, so they were not seen failing for a missing button; their first run failed on the 32 px heading rule (a real CSS bug, fixed)
+    - _Requirements: 28.1, 28.12, 28.20_
+  - [x] 47.2 Wire the two buttons on the demo desk (labeled simulated), add every stage to `e2e/states.ts`
+    - _Requirements: 28.1, 28.20_
+
+- [x] 48. The owner page and the review link
+  - [x] 48.1 Tests first, seen failing (3 of 3): `e2e/call-screen-owner.spec.ts` in the voice harness (signed test caller, no Twilio): the owner page shows "Your turn" for a waiting call with the plain timer words, "See the details" opens the existing review card with its four buttons, Answer, voicemail and Block (with its one confirmation) record the right decision, a connected call shows "You are talking" with the guard words, and the review link page shows the same call screen; `e2e/caller-waiting.spec.ts` is updated only to open "See the details" first (that edit was not seen failing first: the unedited spec passed once on a server that still held earlier calls). The voice-harness server got a fixture `OWNER_LINK_SECRET` so the spec can sign a review link
+    - _Requirements: 28.1, 28.4, 28.5, 28.6, 28.14, 28.19_
+  - [x] 48.2 `mountWaiting` and `loadReview` draw the call screen, the old banner and card sit under "See the details", polling and the hidden tab rule are unchanged
+    - _Requirements: 28.1, 28.19_
+
+- [x] 49. Pitch page: decide with numbers
+  - [x] 49.1 Decide: show the call screen in the scene that plays the gift card scenario only if the request budget (8 per play-through) and the time cap (170000 ms) stay as they are and no pitch test changes meaning; otherwise leave the pitch as it is and say so. Result: left as it is. The budget and the cap would hold (the scene already has the result), but scene 6 already swaps the guard timeline for the summary in 18 s, and the real warning is a fixed, focus-trapping alert dialog that would cover the pitch controls and break keyboard play. Showing it would need a new static, non-modal preview and new pitch layout checks, which is not cheap. The pitch page code is unchanged; only `src/web/pitch/facts.json` is rebuilt by `npm run pitch-facts`
+    - _Requirements: 26.17, 28.1_
+
+- [x] 50. Docs and close out
+  - [x] 50.1 README (the call screen, with the honest limit, the sizes and the palette contrast pairs), `docs/KIRO-LOG.md` line under Sessions dated 2026-12-01, `npm run eval` and `npm run pitch-facts` so the facts files are fresh, ticks match what the run says
+    - _Requirements: 28.1, 28.18_
+
+Task 51 fixes three findings from an axe-core and screenshot check at 375 by 812 after task 50. Presentation only, tests first and seen failing, ticked only when `npm run gate` exits 0 and the e2e for it has passed.
+
+- [x] 51. Call screen follow-up fixes
+  - [x] 51.1 F1 landmark names. Test first, seen failing: an e2e check (`e2e/landmarks.ts`, used by `e2e/call-screen-a11y.spec.ts`) that no two landmarks on the page share a role and an accessible name, run at each call screen stage in the simulator and the demo desk. It failed on "Plain summary" twice in the simulator and on "Plain summary" and "Suggested decision" twice on the desk with a log card open. Fix: the plain summary and the review card copied inside the call screen are not landmarks (no region role), through a `landmark` option on `renderSummary`, `renderReviewCard` and `renderCardGuard` that defaults to the old output, so the call screen never repeats a name the detailed panels or the desk use
+    - _Requirements: 28.19, 28.20_
+  - [x] 51.2 F2 the call screen comes into view. Test first, seen failing: after tapping "See an incoming call" or "See an incoming text" on the demo desk, the stage heading is inside the viewport and has focus at 375 by 812 and 812 by 375; the same check after picking a scenario in the simulator. It failed on the desk at 375 by 812 (both the normal and the reduced motion test) and in the simulator after a second pick at 375 by 812 and 812 by 375; the first simulator pick was already in view. Fix: `bringIntoView` in `src/web/call/play.ts` scrolls the call screen to the top of the viewport (no smooth scrolling with prefers-reduced-motion) and moves focus to its heading, on the desk and in the simulator's phone view
+    - _Requirements: 28.1, 28.16_
+  - [x] 51.3 F3 the family phrase warning line. Test first, seen failing, in `tests/web/call-render.test.ts`: the phrase warning ends with "This call already went to voicemail. Nothing else happens unless you choose." and not the live guard line; the guard warning keeps "The guard never hangs up or blocks by itself. You choose."
+    - _Requirements: 28.7_
+  - [x] 51.4 `npm run pitch-facts`, gate, e2e, the 2026-12-01 call screen row in `docs/KIRO-LOG.md` extended, ticks match
+    - _Requirements: 28.20_

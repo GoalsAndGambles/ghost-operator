@@ -38,17 +38,17 @@
   ],
   "kiro": {
     "requirements": {
-      "count": 27,
+      "count": 28,
       "ears": {
         "id": "23.6",
         "text": "WHEN the owner removes the contact THE SYSTEM SHALL stop alerts at once and invalidate the contact's links."
       }
     },
     "tasks": {
-      "done": 44,
-      "total": 45,
-      "subDone": 102,
-      "subTotal": 102
+      "done": 52,
+      "total": 53,
+      "subDone": 118,
+      "subTotal": 118
     },
     "steering": {
       "count": 6,
@@ -116,8 +116,8 @@
       "publish_watchlist"
     ],
     "tests": {
-      "testFiles": 120,
-      "propertyAsserts": 186
+      "testFiles": 125,
+      "propertyAsserts": 193
     },
     "bugfixSpecs": 2,
     "propertyCaught": {
@@ -135,6 +135,7 @@
       "Live call guard",
       "Trusted contact",
       "Family phrase behind the access code",
+      "Call screen",
       "Call alerts",
       "In your own voice, if you choose"
     ],

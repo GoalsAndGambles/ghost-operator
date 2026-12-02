@@ -5,6 +5,7 @@
 //   3201  no environment variables at all: this is what a judge gets by default
 //   3200  a fictional setup number and a fixture owner key, for the setup and owner pages
 //   3202  voice webhooks on with fixture values, so a signed test call can wait on hold (no Twilio, no phone)
+//   3208 and 3209  no environment variables, used only by the call screen spec (each has its own simulator rate limit)
 //   3203  no environment variables, used only by the page-and-state walk for contrast and target-size checks
 // Simulated data only. No real calls, texts, lookups, emails or pushes.
 
@@ -25,8 +26,12 @@ export const PITCH_NARROW_PORT = 3205;
 export const PITCH_STATES_PORT = 3206;
 // The fixed control bar check (task 30) loads the long scene 6 on its own server, so it does not use the narrow spec's request budget.
 export const PITCH_CONTROLS_PORT = 3207;
+// The call screen specs (task 46 to 48) play several simulator calls per run. Two bare servers keep each one under the simulator rate limit (30 a minute per client).
+export const CALL_PHONE_PORT = 3208;
+export const CALL_WIDE_PORT = 3209;
 export const E2E_TWILIO_TOKEN = 'e2e-twilio-token-fixture';
 export const E2E_OWNER_KEY = 'e2e-owner-key-fixture';
+export const E2E_LINK_SECRET = 'e2e-link-secret-fixture-not-real-0001';
 export const E2E_GHOST_NUMBER = '+14045550199';
 // The Your voice test records into this folder, never into the repo.
 export const E2E_VOICE_DIR = join(tmpdir(), 'ghost-operator-e2e-voice');
@@ -62,6 +67,8 @@ export default defineConfig({
         ...BLANK,
         PORT: String(VOICE_PORT),
         OWNER_KEY: E2E_OWNER_KEY,
+        // A fixture secret, so the call screen spec can sign a review link like the one in an alert.
+        OWNER_LINK_SECRET: E2E_LINK_SECRET,
         GHOST_OPERATOR_NUMBER: E2E_GHOST_NUMBER,
         TWILIO_AUTH_TOKEN: E2E_TWILIO_TOKEN,
         PUBLIC_BASE_URL: `http://localhost:${VOICE_PORT}`,
@@ -105,6 +112,19 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
+      command: serverCommand,
+      url: `http://localhost:${CALL_PHONE_PORT}/health`,
+      env: { ...BLANK, PORT: String(CALL_PHONE_PORT) },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: serverCommand,
+      url: `http://localhost:${CALL_WIDE_PORT}/health`,
+      env: { ...BLANK, PORT: String(CALL_WIDE_PORT) },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },    {
       command: serverCommand,
       url: `http://localhost:${BARE_PORT}/health`,
       env: { ...BLANK, PORT: String(BARE_PORT) },

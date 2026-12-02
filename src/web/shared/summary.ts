@@ -16,13 +16,15 @@ function part(heading: string, key: string, list: readonly SummarySentence[]): s
   );
 }
 
-export function renderSummary(summary: PlainSummary): string {
+// landmark is false for a copy inside the call screen (Requirement 28), so the page never has two regions with one name.
+export function renderSummary(summary: PlainSummary, opts: { readonly landmark?: boolean } = {}): string {
   const lists = [summary.found, summary.did, summary.should, summary.next] as const;
   const keys = ['found', 'did', 'should', 'next'] as const;
+  const landmark = opts.landmark !== false;
   return (
-    '<section class="plain-summary" aria-label="Plain summary">' +
+    (landmark ? '<section class="plain-summary" aria-label="Plain summary">' : '<div class="plain-summary">') +
     (summary.simulated ? '<p class="banner-sim"><strong>Simulated.</strong> Made-up call, made-up facts.</p>' : '') +
     SUMMARY_HEADINGS.map((h, i) => part(h, keys[i] ?? 'found', lists[i] ?? [])).join('') +
-    '</section>'
+    (landmark ? '</section>' : '</div>')
   );
 }

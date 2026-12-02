@@ -36,9 +36,9 @@ export function renderGuardHit(callId: string, hit: { id: string; said: string; 
   );
 }
 
-// The guard part of the review card.
-export function renderCardGuard(callId: string, guard: NonNullable<ReviewCard['guard']>, buttons = true): string {
-  const head = '<section class="guard-card" aria-label="Live call guard"><h3>Live call guard</h3>';
+// The guard part of the review card. landmark is false for a copy inside the call screen.
+export function renderCardGuard(callId: string, guard: NonNullable<ReviewCard['guard']>, buttons = true, landmark = true): string {
+  const head = (landmark ? '<section class="guard-card" aria-label="Live call guard">' : '<section class="guard-card">') + '<h3>Live call guard</h3>';
   if (guard.status === 'not_running') {
     return head + '<p>The live call guard was switched on but was not running on this call, so nobody listened for scam signs.</p></section>';
   }

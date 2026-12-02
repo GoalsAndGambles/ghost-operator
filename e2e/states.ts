@@ -1,8 +1,9 @@
 // Walks every page and state the judge can reach, calling a check in each. Shared by the
 // contrast and target-size specs so both cover the same screens. Simulated data only.
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { PITCH_STATES_PORT, STATES_PORT } from '../playwright.config';
 import { SCENES } from '../src/web/pitch/scenes';
+import { showDetailed, showPhone } from './phone-view';
 
 export const BASE = `http://localhost:${STATES_PORT}`;
 
@@ -21,6 +22,7 @@ export async function forEachState(page: Page, check: (where: string) => Promise
   await expect(page.locator('#own-caller')).toBeVisible();
   await at('simulator-own-caller');
   await page.getByRole('button', { name: 'Hard scam (failed caller ID, gift cards, arrest threat)', exact: true }).click();
+  await showDetailed(page);
   await expect(page.getByText('Made-up call. Do not file this.')).toBeVisible();
   await expect(page.locator('#lost-money')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Try the owner desk with demo data' })).toBeVisible();
@@ -28,27 +30,67 @@ export async function forEachState(page: Page, check: (where: string) => Promise
   await expect(page.locator('.plain-summary').first()).toBeVisible();
   await at('simulator-summary');
   await page.getByRole('button', { name: 'Cloned family voice (no code)', exact: true }).click();
+  await showDetailed(page);
   await expect(page.locator('.clone-note')).toBeVisible();
   await expect(page.locator('#verdict-word')).toHaveText('Voicemail');
   await at('simulator-voice-clone');
   await page.getByRole('button', { name: 'See the real grandson get through' }).click();
+  await showDetailed(page);
   await expect(page.locator('#verdict-word')).toHaveText('Connected');
   await at('simulator-voice-clone-pointer');
 
   await page.getByRole('button', { name: 'Cloned voice with a leaked code', exact: true }).click();
+  await showDetailed(page);
   await expect(page.locator('#verdict-word')).toHaveText('Voicemail');
   await expect(page.locator('.clone-note')).toBeVisible();
   await at('simulator-leaked-code');
   await page.getByRole('button', { name: 'See the real grandson answer it' }).click();
+  await showDetailed(page);
   await expect(page.locator('#verdict-word')).toHaveText('Connected');
   await at('simulator-leaked-code-real-grandson');
 
   await page.getByRole('button', { name: 'Friendly at first, then asks for gift cards', exact: true }).click();
+  await showDetailed(page);
   await expect(page.locator('#guard-sim .guard-buttons')).toBeVisible();
   await at('simulator-live-guard');
   await page.getByRole('button', { name: 'End the call' }).click();
   await expect(page.locator('#guard-sim .guard-msg')).toContainText('Simulated');
   await at('simulator-live-guard-answered');
+
+  // The call screen (Requirement 28), every stage, in the simulator.
+  const phone = (name: string): Locator => page.locator(`#phone-view [data-stage="${name}"]`);
+  await page.locator('.scenario-card[data-scenario="real-sounding"]').click();
+  await showPhone(page);
+  await expect(phone('ghost')).toBeVisible();
+  await at('call-screen-ghost');
+  await expect(phone('your_turn')).toBeVisible({ timeout: 15_000 });
+  await at('call-screen-your-turn');
+  await phone('your_turn').getByRole('button', { name: 'Block this number' }).click();
+  await expect(phone('your_turn').getByRole('button', { name: 'Yes, block' })).toBeVisible();
+  await at('call-screen-block-question');
+  await phone('your_turn').getByRole('button', { name: 'No, go back' }).click();
+  await phone('your_turn').locator('summary').click();
+  await expect(phone('your_turn').locator('.cs-details-body article.card')).toBeVisible();
+  await at('call-screen-details');
+  await phone('your_turn').getByRole('button', { name: 'Send to voicemail' }).first().click();
+  await expect(phone('after')).toBeVisible();
+  await at('call-screen-after');
+  await page.locator('.scenario-card[data-scenario="friendly-then-gift-cards"]').click();
+  await showPhone(page);
+  await expect(phone('talking')).toBeVisible({ timeout: 20_000 });
+  await at('call-screen-talking');
+  await expect(page.locator('#phone-view [role="alertdialog"]')).toBeVisible({ timeout: 15_000 });
+  await at('call-screen-warning');
+  await page.locator('#phone-view [role="alertdialog"]').getByRole('button', { name: 'I know this caller' }).click();
+  await page.locator('.scenario-card[data-scenario="leaked-code"]').click();
+  await showPhone(page);
+  await expect(page.locator('#phone-view [role="alertdialog"]')).toContainText('did not know the family phrase', { timeout: 20_000 });
+  await at('call-screen-phrase-warning');
+  await page.locator('#phone-view [role="alertdialog"]').getByRole('button', { name: 'I know this caller' }).click();
+  await page.locator('.scenario-card[data-scenario="text-scam"]').click();
+  await showPhone(page);
+  await expect(phone('text')).toBeVisible();
+  await at('call-screen-text');
 
   // The pitch page: the poster, then every scene (a jump shows all of a scene's pieces at once). It has its own
   // server so its 7 simulator requests never count against the one the simulator states above use.
@@ -113,6 +155,17 @@ export async function forEachState(page: Page, check: (where: string) => Promise
   await expect(page.getByRole('button', { name: 'Revoke this code' })).toBeVisible();
   await at('desk-card-revoke-code');
 
+  // The call screen on the demo desk.
+  await page.goto(`${BASE}/owner.html?demo=1`);
+  await expect(page.getByRole('heading', { name: 'Decision log' })).toBeVisible();
+  await page.getByRole('button', { name: 'See an incoming call' }).click();
+  await expect(page.locator('#desk-phone [data-stage="ghost"]')).toBeVisible();
+  await at('desk-call-screen-ghost');
+  await expect(page.locator('#desk-phone [data-stage="your_turn"]')).toBeVisible({ timeout: 15_000 });
+  await at('desk-call-screen-your-turn');
+  await page.getByRole('button', { name: 'See an incoming text' }).click();
+  await expect(page.locator('#desk-phone [data-stage="text"]')).toBeVisible();
+  await at('desk-call-screen-text');
   await page.goto(`${BASE}/privacy.html`);
   await expect(page.locator('h1').first()).toBeVisible();
   await at('privacy');

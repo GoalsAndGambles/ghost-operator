@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { BARE_PORT } from '../playwright.config';
+import { showDetailed } from './phone-view';
 
 const BASE = `http://localhost:${BARE_PORT}`;
 const NOTICE = 'This call is screened by an automated assistant and may be recorded.';
@@ -113,6 +114,7 @@ test('a typed text is reviewed too', async ({ page }) => {
   await openOwnCaller(page);
   await page.locator('#f-text').fill('Hi, it is Sam from the dentist. See you Tuesday at 3.');
   await page.getByRole('button', { name: 'Review the text' }).click();
+  await showDetailed(page);
   await expect(page.locator('#output [aria-label="Text review"]')).toBeVisible();
   await expect(page.getByText('No red flags matched.')).toBeVisible();
   await expect(page.getByText('Simulated.').first()).toBeVisible();

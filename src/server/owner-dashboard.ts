@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { buildReviewCard } from '../owner/card.js';
 import { summaryContextFor } from '../owner/summary.js';
 import { guardWarnings, respondToHit } from '../owner/guard.js';
+import { isConnectedNow } from '../owner/call-stage.js';
 import { getSettings, setLiveGuard } from '../owner/settings.js';
 import { familyPhraseView, removeFamilyPhrase, setFamilyPhrase } from '../owner/family-phrase.js';
 import { trustedView } from './trusted-routes.js';
@@ -49,6 +50,14 @@ export function waitingCalls(state: OwnerState, now: number): WaitingCall[] {
     .sort((a, b) => b.holdStartedAt - a.holdStartedAt);
 }
 
+// Real calls the owner connected that may still be going, newest first. The call screen shows "You are talking".
+export function connectedCalls(state: OwnerState, now: number): WaitingCall[] {
+  return Object.values(state.calls)
+    .filter((c) => !c.simulated && isConnectedNow(c, now))
+    .map((c) => ({ id: c.id, holdStartedAt: c.decided?.at ?? c.holdStartedAt }))
+    .sort((a, b) => b.holdStartedAt - a.holdStartedAt);
+}
+
 // The owner's settings as the page sees them. "available" is true only when the server has LIVE_GUARD=true.
 export function settingsView(state: OwnerState, liveGuardEnv: string | undefined) {
   return { liveGuard: getSettings(state).liveGuard, available: liveGuardEnv === 'true' };
@@ -58,6 +67,7 @@ export function dashboardView(state: OwnerState, now: number, smsConfig: SmsRepl
   return {
     log: decisionLog(state),
     waiting: waitingCalls(state, now),
+    connected: connectedCalls(state, now),
     allow: state.allow,
     block: state.block,
     callbacks: state.callbacks,

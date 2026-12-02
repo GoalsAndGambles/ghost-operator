@@ -3,6 +3,7 @@
 // plays the valid-code scenario so a judge sees both sides. Simulated data only.
 import { expect, test } from '@playwright/test';
 import { CONFIGURED_PORT } from '../playwright.config';
+import { showDetailed } from './phone-view';
 
 const BASE = `http://localhost:${CONFIGURED_PORT}`;
 const TITLE = 'Cloned family voice (no code)';
@@ -15,6 +16,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 375, height: 812 }]) 
     await expect(card).toBeVisible();
     await expect(card).toContainText("Sounds like your grandson. Doesn't know the code.");
     await card.click();
+    await showDetailed(page);
 
     const word = page.locator('#verdict-word');
     await expect(word).toHaveText('Voicemail');
@@ -32,6 +34,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 375, height: 812 }]) 
     const box = await pointer.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     await pointer.click();
+    await showDetailed(page);
     await expect(page.locator('#verdict-word')).toHaveText('Connected');
     await expect(page.getByRole('heading', { name: /Engine decision: Connect/ })).toBeVisible();
     await expect(page.locator('.clone-note')).toHaveCount(0);
@@ -50,6 +53,7 @@ test('home page: the cloned voice link is a small link, does not overflow at 375
   expect(main?.height ?? 0).toBeGreaterThan(small?.height ?? 0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await link.click();
+  await showDetailed(page);
   await expect(page.locator('#verdict-word')).toHaveText('Voicemail');
   await expect(page.locator('.clone-note')).toBeVisible();
 });

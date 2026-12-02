@@ -1,0 +1,34 @@
+Call screen for phones, senior friendly, spec first. Read .kiro/steering (all, switchboard-ui.md closely), .kiro/specs/ghost-operator (requirements.md, design.md, tasks.md), src/web/owner (main, waiting, render, render-guard, dashboard, demo), src/web/simulator, src/web/pitch, src/web/shared (summary, labels, switchboard.css), src/owner (alerts, card, guard, summary), src/server (owner-routes, owner-dashboard, demo-desk, simulator), public/manifest.webmanifest and sw.js, e2e/states.ts.
+
+Why (the owner's words, tidied): the phone UI needs work for calls and texts. It should feel like a call screen app: the ghost answers first, then the human. It must be senior citizen friendly and easy to use, with big alerts and clear warnings.
+
+Honest limit, state it in the design and the README: this is a web app the owner opens from the alert (or installs to the home screen). It cannot replace the phone's own incoming call screen. Do not imply it does.
+
+STEP 1, spec only: one requirement in EARS form (Call screen) with acceptance criteria, a design.md section, tasks with tests listed first. Then build in the same run, one task at a time, ticking a task (and its sub-tasks) only when the gate exits 0.
+
+What to build: one shared "call screen" view, mobile first (designed at 375 px wide, still good at 1280), used in three places: (1) the owner page whenever a call is waiting or connected, and as the page an alert's review link opens; (2) the simulator, as the main view of a played call at phone widths and as a "Phone view" toggle on wide screens; (3) the demo desk, with a "See an incoming call" button that plays a simulated call through it. It must use the same data and render helpers the review card, guard warning and plain summary already use: no second copy of decision text, and no hard-coded verdicts.
+
+Stages, one thing on screen at a time, in this order:
+1. "The ghost is answering." The ghost, the lamp, the caller's number (and "number registered in <area>" when known), and the operator's questions with the caller's answers appearing as large lines. A plain status line such as "Asking who they are". No buttons that can do harm yet, only "Send to voicemail".
+2. "Your turn." Hand over from ghost to human: one big verdict in plain words ("Looks real", "Not sure", "Likely a scam"), one sentence of why, then large full width buttons, most likely choice first: "Answer the call", "Send to voicemail", "Block this number". A link "See the details" opens the full review card. The 45 second timer is shown as plain words ("If you do nothing, the call goes to voicemail in 30 seconds"), using whatever the rules really do.
+3. "You are talking." Connected state. When the live call guard is on: "The ghost is still listening for scam signs". When it is off or not running: say so in plain words.
+4. Scam warning (live guard hit, family phrase failure, or a high-risk block alert): a full screen takeover that cannot be missed. Heading "Scam warning", the exact words heard, one sentence of why, then "End the call" (largest) and "I know this caller". When the call-back rule applies, show "Hang up and call them on the number you already have." It is an alert dialog for assistive tech (role alertdialog, focus moved to it, focus kept inside, Escape does not dismiss it without a choice). It never ends or blocks a call by itself.
+5. After the call: the plain call summary in its four parts, then "Done".
+Texts get the same treatment as one screen: "A text arrived", the verdict in plain words, "We did not open the link", the red flags as short lines, and buttons "Block this sender" and "It is fine". Never render the link as a link.
+
+Senior friendly rules (write them into the requirement and test what can be tested):
+- Body text at least 20 px on the call screen, verdict and warning headings at least 32 px, buttons at least 64 px tall and full width at phone widths, at least 16 px between buttons.
+- Every state is told by words and an icon or shape, never by color alone. Contrast AA at least; warning text and buttons AAA (7 to 1) where the palette allows, and say where it does not.
+- One main action per screen. No tabs, tables or jargon on the call screen: use plain words for every engine term (extend src/web/shared/labels.ts; "risk high" becomes "Likely a scam", "hold for owner" becomes "Waiting for you"). A test fails if a raw engine term reaches the call screen.
+- Destructive or final choices ("Block this number", "End the call") confirm with one clear step only where a slip would hurt a real caller (Block), and never add a step to "End the call".
+- Warnings also use vibration where the browser allows it (navigator.vibrate, only after the owner has touched the page, off with prefers-reduced-motion) and never sound. No flashing.
+- Works with text zoom at 200 percent and with the phone in landscape without losing a button.
+- A "Larger text" switch on the call screen (three sizes), remembered in the browser. It must not be needed for the defaults above to hold.
+
+Rules for the run:
+- Presentation only. Do not change engine decisions, eval labels, telephony, alert content or API responses, except adding fields the screen needs that are already in the stored call. Existing eval numbers stay the same.
+- The existing dashboard, review card and simulator desktop layout keep working; the call screen is added, and links between them are clear.
+- Tests first, each seen failing. Unit tests for the stage logic (which stage for which call state, pure function) and the plain-word labels. e2e at 375 by 812, 812 by 375 (landscape) and 1280 by 720: each stage reachable in the simulator and the demo desk, button sizes and gaps measured, font sizes measured, the warning takes focus and keeps it, 200 percent zoom keeps every button in view, no horizontal scroll, no console errors. Add every stage to e2e/states.ts so the contrast and target-size checks cover them. Mind the simulator rate limit; use the bare states server or a new one.
+- Pitch page: if it is cheap, show the call screen in the scene that plays the gift card scenario; keep the time cap and request budget, and say if you left it as it is.
+- README: add the call screen, with the honest limit above. No new dependencies. No em dashes, never "calling from". Edit with file tools, not PowerShell strings.
+- Run npm run eval, npm run pitch-facts, npm run gate (exit code, test count) and npm run e2e (count). Add one line to docs/KIRO-LOG.md under ## Sessions dated 2026-12-01. Stop and summarize per task, with what is not done and what was not verified, and check that tasks.md ticks match what you say.

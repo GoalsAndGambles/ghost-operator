@@ -2,6 +2,7 @@
 // Simulated data only.
 import { expect, test, type Page } from '@playwright/test';
 import { BARE_PORT, CONFIGURED_PORT } from '../playwright.config';
+import { showDetailed } from './phone-view';
 
 const SIM = `http://localhost:${CONFIGURED_PORT}`;
 const DESK = `http://localhost:${BARE_PORT}`;
@@ -26,6 +27,7 @@ for (const size of SIZES) {
     test('the simulator result has the summary, in plain words, labeled simulated', async ({ page }) => {
       await page.goto(`${SIM}/simulator.html`);
       await page.getByRole('button', { name: 'Hard scam (failed caller ID, gift cards, arrest threat)', exact: true }).click();
+      await showDetailed(page);
       await expect(page.locator('#verdict-word')).toHaveText('Blocked');
       await expectSummary(page);
       const summary = page.locator('.plain-summary').first();
@@ -39,6 +41,7 @@ for (const size of SIZES) {
     test('the simulated text result has the summary too', async ({ page }) => {
       await page.goto(`${SIM}/simulator.html`);
       await page.getByRole('button', { name: 'A scam text', exact: true }).click();
+      await showDetailed(page);
       const summary = page.locator('.plain-summary').first();
       await expect(summary).toBeVisible();
       await expect(summary).toContainText('never opened');

@@ -3,6 +3,7 @@
 // stand in for a voice, the phrase is fictional, and the demo desk keeps everything in a sandbox.
 import { expect, test } from '@playwright/test';
 import { BARE_PORT, CONFIGURED_PORT } from '../playwright.config';
+import { showDetailed } from './phone-view';
 
 const SIM = `http://localhost:${CONFIGURED_PORT}`;
 const DESK = `http://localhost:${BARE_PORT}`;
@@ -20,6 +21,7 @@ for (const size of SIZES) {
       const card = page.getByRole('button', { name: TITLE, exact: true });
       await expect(card).toBeVisible();
       await card.click();
+      await showDetailed(page);
 
       await expect(page.locator('#verdict-word')).toHaveText('Voicemail');
       const transcript = page.locator('.transcript');
