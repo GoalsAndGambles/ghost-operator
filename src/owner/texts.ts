@@ -11,12 +11,13 @@
 // its wrong-attempt counters per sender, so texts cannot be used to guess codes.
 
 import { checkCode, freshCallState, freshNumberState } from '../engine/codes.js';
+import { codeEntryPaused, recordWrongEntry } from '../engine/code-guard.js';
 import { isStopKeyword, reviewText } from '../engine/sms-flags.js';
 import type { Brand, SmsFlag, SmsReview } from '../engine/sms-flags.js';
 import type { NumberAttemptState } from '../engine/types.js';
 import type { NumberLookupFacts } from '../lookup/index.js';
 import type { OwnerState } from './state.js';
-import { listMatchFor } from './lists.js';
+import { listMatchFor, markCodeSpent } from './lists.js';
 import { decideSmsReply, noReplyText, utcDay } from './sms-reply.js';
 import type { NoReplyReason, ReplyDecision, SmsReplyConfig } from './sms-reply.js';
 
@@ -77,6 +78,8 @@ export interface IngestResult {
   // Tell the owner (trusted sender). The alert carries no number and no text.
   readonly notifyOwner: boolean;
   readonly reply: ReplyDecision;
+  // This text's wrong code started a pause on code entry for everyone (Requirement 35.6). True once for each pause.
+  readonly codesPausedNow: boolean;
 }
 
 // "code maple1947" or "code: maple1947". Only this form counts as a code try, so
@@ -140,6 +143,7 @@ export function ingestText(state: OwnerState, text: IncomingText, ctx: IngestCon
       record: existing,
       duplicate: true,
       notifyOwner: false,
+      codesPausedNow: false,
       reply: { send: false, reason: 'already_today' },
     };
   }
@@ -152,10 +156,14 @@ export function ingestText(state: OwnerState, text: IncomingText, ctx: IngestCon
   // Access code in the text, only for senders not already on a list.
   let trusted: TextRecord['trusted'];
   let codeAttempts = textState.codeAttempts;
+  let codeGuard = state.codeGuard;
+  let codesAfter = state.codes;
+  let codesPausedNow = false;
   const redacted = redactCode(body);
   if (listMatch === 'allow') {
     trusted = { via: 'allow_list' };
-  } else if (listMatch !== 'block' && !stop && redacted.value !== undefined) {
+  } else if (listMatch !== 'block' && !stop && redacted.value !== undefined && !codeEntryPaused(codeGuard, text.now)) {
+    // Not while code entry is paused for everyone: nothing is checked and the text is screened like any other.
     const r = checkCode({
       input: redacted.value,
       codes: state.codes,
@@ -164,7 +172,15 @@ export function ingestText(state: OwnerState, text: IncomingText, ctx: IngestCon
       now: text.now,
     });
     codeAttempts = { ...codeAttempts, [text.from]: r.numberState };
-    if (r.outcome.outcome === 'valid') trusted = { via: 'access_code', name: r.outcome.name };
+    if (r.outcome.outcome === 'valid') {
+      trusted = { via: 'access_code', name: r.outcome.name };
+      codesAfter = markCodeSpent(state, r.outcome.codeId, text.now).codes;
+    } else if (r.callState.wrongOnCall > 0) {
+      // A wrong code that was really checked counts across all senders (Requirement 35.6).
+      const counted = recordWrongEntry(codeGuard, text.now);
+      codeGuard = counted.guard;
+      codesPausedNow = counted.justTripped;
+    }
   }
 
   const review = reviewText(redacted.text, { badDomains: ctx.badDomains, brands: ctx.brands });
@@ -205,6 +221,8 @@ export function ingestText(state: OwnerState, text: IncomingText, ctx: IngestCon
 
   const next: OwnerState = {
     ...state,
+    codes: codesAfter,
+    ...(codeGuard === undefined ? {} : { codeGuard }),
     texts: { ...state.texts, [text.id]: record },
     textState: {
       ...textState,
@@ -213,7 +231,7 @@ export function ingestText(state: OwnerState, text: IncomingText, ctx: IngestCon
       optOuts: stop && !optedOut ? [...textState.optOuts, text.from] : textState.optOuts,
     },
   };
-  return { state: next, record, duplicate: false, notifyOwner: trusted !== undefined && !stop, reply };
+  return { state: next, record, duplicate: false, notifyOwner: trusted !== undefined && !stop, reply, codesPausedNow };
 }
 
 // Record what the dispatch did. A sent reply uses up the sender's one question for the day.

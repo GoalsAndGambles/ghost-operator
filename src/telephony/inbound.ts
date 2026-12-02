@@ -17,6 +17,9 @@ export interface InboundCall {
   readonly stirVerstat?: string;
   readonly stir: StirVerstat;
   readonly callToken?: string;
+  // The city and state Twilio reports for the number (Requirement 35.14). FromZip is not kept: nothing here needs it.
+  readonly fromCity?: string;
+  readonly fromState?: string;
 }
 
 // Twilio values: TN-Validation-Passed-A, -B, -C, TN-Validation-Failed-A, -B, -C
@@ -56,6 +59,8 @@ export function parseInbound(fields: Readonly<Record<string, string>>): ParsedIn
       stirVerstat: verstat,
       stir: stirFromVerstat(verstat),
       callToken: clean(fields['CallToken'], 2000),
+      fromCity: clean(fields['FromCity'], 60),
+      fromState: clean(fields['FromState'], 60),
     },
   };
 }

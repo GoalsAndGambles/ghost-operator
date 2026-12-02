@@ -108,12 +108,12 @@ for (const size of SIZES) {
 
       await page.getByRole('button', { name: 'Access codes' }).click();
       await page.locator('#code-name').fill('Dentist');
-      await page.locator('#code-value').fill('molar2026');
+      await page.locator('#code-value').fill('246802');
       await page.getByRole('button', { name: 'Create code' }).click();
       const row = page.locator('#tab-body li', { hasText: 'Dentist' });
       await expect(row).toContainText('Active');
       // Shown once: after saving, only the name and expiry are on the page, never the value.
-      expect(await page.locator('body').innerText()).not.toContain('molar2026');
+      expect(await page.locator('body').innerText()).not.toContain('246802');
       await row.getByRole('button', { name: 'Revoke' }).click();
       await expect(page.locator('#tab-body li', { hasText: 'Dentist' })).toContainText('Revoked');
 
@@ -121,6 +121,31 @@ for (const size of SIZES) {
       await page.reload();
       await page.getByRole('button', { name: 'Allow and block' }).click();
       await expect(page.locator('#tab-body').getByText('+14045550123')).toBeVisible();
+    });
+
+    test('a judge makes a one-time code: shown once with a line to copy, then only its name and state', async ({ page }) => {
+      await page.goto(`${BASE}/owner.html?demo=1`);
+      await page.getByRole('button', { name: 'Access codes' }).click();
+      // The demo seed has older codes of unknown length, so the desk suggests a 6 digit code.
+      await expect(page.locator('.code-note')).toContainText('6 digit code');
+      await page.locator('#otc-name').fill('Roofer');
+      await page.locator('#otc-expiry').selectOption('1h');
+      await page.getByRole('button', { name: 'Make a one-time code' }).click();
+      const line = page.locator('#otc-line');
+      await expect(line).toContainText('and type');
+      const shown = (await line.innerText()).match(/type (\d{6}) when asked\./);
+      expect(shown, 'a 6 digit value is in the share line').not.toBeNull();
+      const value = shown?.[1] ?? '';
+      await expect(page.locator('#tab-body li', { hasText: 'Roofer' })).toContainText('Not used yet');
+      expect(await page.locator('#tab-body li', { hasText: 'Roofer' }).innerText()).not.toContain(value);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+      await page.getByRole('button', { name: 'I have copied it, hide it' }).click();
+      await expect(page.locator('#otc-line')).toHaveCount(0);
+      expect(await page.locator('body').innerText()).not.toContain(value);
+      await page.reload();
+      await page.getByRole('button', { name: 'Access codes' }).click();
+      expect(await page.locator('body').innerText()).not.toContain(value);
+      await expect(page.locator('#tab-body li', { hasText: 'Roofer' })).toContainText('One-time');
     });
 
     test('the home page and the simulator result link to the demo desk', async ({ page }) => {

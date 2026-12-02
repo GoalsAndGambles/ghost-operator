@@ -44,13 +44,13 @@ describe('dashboard routes', () => {
     expect(((await added.json()) as { allow: string[] }).allow).toEqual(['+14045550100']);
     expect((await post(base, '/api/owner/lists', { list: 'allow', op: 'add', number: 'nope' })).status).toBe(400);
 
-    const code = await post(base, '/api/owner/codes', { name: 'Mom', value: 'zebra2026' });
+    const code = await post(base, '/api/owner/codes', { name: 'Mom', value: '482913' });
     expect(code.status).toBe(200);
     const text = await code.text();
-    expect(text).not.toContain('zebra2026');
+    expect(text).not.toContain('482913');
     const body = JSON.parse(text) as { codes: { id: string; status: string }[] };
     expect(body.codes[0]?.status).toBe('active');
-    expect(JSON.stringify(store.get())).not.toContain('zebra2026');
+    expect(JSON.stringify(store.get())).not.toContain('482913');
 
     const revoked = await post(base, '/api/owner/codes/revoke', { id: body.codes[0]?.id });
     expect(((await revoked.json()) as { codes: { status: string }[] }).codes[0]?.status).toBe('revoked');

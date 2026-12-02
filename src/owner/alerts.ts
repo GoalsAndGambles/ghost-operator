@@ -21,7 +21,7 @@ export interface AlertDetail {
 
 export interface Alert {
   // 'guard' is the live call guard warning (Requirement 22). Absent means a caller on hold.
-  readonly kind?: 'guard' | 'phrase';
+  readonly kind?: 'guard' | 'phrase' | 'codes';
   readonly title: string;
   readonly body: string;
   readonly url: string;
@@ -144,6 +144,19 @@ export function buildPhraseAlert(params: {
     body: reason + leak,
     url: buildReviewUrl(params.baseUrl, token),
     ...(params.detail === undefined ? {} : { detail: params.detail }),
+  };
+}
+
+// Access codes were paused because of many wrong tries (Requirement 35.3). One alert for each pause. Like the others it carries no number, name,
+// words or code: push travels through the browser vendor. The link goes to the owner page, where the owner key is asked for.
+export const CODES_PAUSED_TITLE = 'Access codes are paused';
+
+export function buildCodesPausedAlert(params: { baseUrl: string }): Alert {
+  return {
+    kind: 'codes',
+    title: CODES_PAUSED_TITLE,
+    body: 'Access codes are paused for 1 hour because of many wrong tries. Callers are still screened. Code holders are screened like everyone else until it ends.',
+    url: params.baseUrl.replace(/\/+$/, '') + '/owner.html',
   };
 }
 

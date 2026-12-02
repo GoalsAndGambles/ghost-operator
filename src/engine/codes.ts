@@ -44,6 +44,8 @@ export function createCode(params: {
   expiresAt?: number;
   id?: string;
   salt?: string;
+  temporary?: boolean;
+  oneTime?: boolean;
 }): CodeRecord {
   const salt = params.salt ?? randomBytes(16).toString('hex');
   const id = params.id ?? randomBytes(8).toString('hex');
@@ -53,6 +55,9 @@ export function createCode(params: {
     salt,
     hash: hashCode(params.value, salt),
     expiresAt: params.expiresAt,
+    length: params.value.length,
+    ...(params.temporary === true ? { temporary: true } : {}),
+    ...(params.oneTime === true ? { oneTime: true } : {}),
   };
 }
 
@@ -61,7 +66,15 @@ export function revokeCode(code: CodeRecord, now: number): CodeRecord {
   return { ...code, revokedAt: now };
 }
 
+// A one-time code that was used is spent (Requirement 35.12). A spent code is simply not usable, so using it again
+// falls into the wrong-code path and is counted like any wrong try.
+export function markCodeUsed(code: CodeRecord, now: number): CodeRecord {
+  if (code.oneTime !== true || code.usedAt !== undefined) return code;
+  return { ...code, usedAt: now };
+}
+
 function isCodeUsable(code: CodeRecord, now: number): boolean {
+  if (code.oneTime === true && code.usedAt !== undefined && code.usedAt <= now) return false;
   if (code.revokedAt !== undefined && code.revokedAt <= now) return false;
   if (code.expiresAt !== undefined && code.expiresAt <= now) return false;
   return true;

@@ -91,6 +91,9 @@ export function buildEmailText(alert: Alert): string {
       alert.url,
     ].join('\n');
   }
+  if (alert.kind === 'codes') {
+    return ['Ghost Operator: ' + alert.body, '', 'Open the owner page:', alert.url].join('\n');
+  }
   if (alert.kind === 'guard') {
     return [
       'Ghost Operator: the live call guard saw a scam sign on a call you accepted.',

@@ -29,6 +29,15 @@ function lampHtml(card: ReviewCard): string {
   );
 }
 
+// Who called (Requirement 35.15): first on the card, in large plain type. Every value is escaped; the phone data and the caller's words are untrusted.
+function renderCallerSummary(summary: ReviewCard['callerSummary'], landmark: boolean): string {
+  return (
+    '<section class="caller-summary"' + (landmark ? ' aria-label="Who called"' : '') + '><h3>' + escapeHtml(summary.heading) + '</h3><dl>' +
+    summary.rows.map((r) => '<div class="cs-row" data-key="' + escapeHtml(r.key) + '"><dt>' + escapeHtml(r.label) + '</dt><dd>' + escapeHtml(r.value) + '</dd></div>').join('') +
+    '</dl></section>'
+  );
+}
+
 // landmarks is false for the copy shown under "See the details" on the call screen (Requirement 28), so no
 // region on the page repeats a name the detailed panels or the demo desk already use.
 export function renderReviewCard(card: ReviewCard, opts: { readonly guardButtons?: boolean; readonly revokeButton?: boolean; readonly landmarks?: boolean } = {}): string {
@@ -38,6 +47,7 @@ export function renderReviewCard(card: ReviewCard, opts: { readonly guardButtons
   if (card.simulated) {
     parts.push('<p class="banner-sim"><strong>Simulated call.</strong> Nothing here is a real call, real lookup or real caller.</p>');
   }
+  parts.push(renderCallerSummary(card.callerSummary, landmarks));
   parts.push(lampHtml(card));
   parts.push('<p class="caller-number">Caller: <strong>' + escapeHtml(card.callerNumber) + '</strong></p>');
   if (card.guard !== undefined) parts.push(renderCardGuard(card.callId, card.guard, opts.guardButtons !== false, landmarks));

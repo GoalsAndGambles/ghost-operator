@@ -80,6 +80,8 @@ const POST_ROUTES: ReadonlySet<string> = new Set([
   '/owner/lists',
   '/owner/codes',
   '/owner/codes/revoke',
+  // A one-time code works in the sandbox. It is made and kept in this visitor's memory only (Requirement 35.10).
+  '/owner/codes/temporary',
   '/owner/callbacks/remove',
   '/owner/report/filed',
   '/owner/text/review',

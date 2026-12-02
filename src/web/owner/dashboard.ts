@@ -4,7 +4,7 @@ import type { ReviewCard } from '../../owner/card.js';
 import { escapeHtml, renderReviewCard } from './render.js';
 import { mountReportPanel } from './render-report.js';
 import type { ReportDraft, ReportKind } from '../../report/draft.js';
-import { renderCallbacks, renderCodes, renderEmailTab, renderLists, renderLog, renderPasteResult, renderSettings, renderTexts, type DashboardData } from './render-dashboard.js';
+import { renderCallbacks, renderCodes, type OneTimeShown, renderEmailTab, renderLists, renderLog, renderPasteResult, renderSettings, renderTexts, type DashboardData } from './render-dashboard.js';
 import type { PasteReview } from '../../owner/texts.js';
 import { mountVoice } from './voice.js';
 import { wireGuardButtons } from './render-guard.js';
@@ -40,7 +40,7 @@ interface Api {
   error?: string;
 }
 
-async function call(path: string, key: string, body?: unknown): Promise<{ status: number; json: Api & Partial<DashboardData> & { result?: PasteReview; card?: ReviewCard; draft?: ReportDraft; filed?: Partial<Record<ReportKind, number>> } }> {
+async function call(path: string, key: string, body?: unknown): Promise<{ status: number; json: Api & Partial<DashboardData> & { result?: PasteReview; card?: ReviewCard; draft?: ReportDraft; filed?: Partial<Record<ReportKind, number>>; oneTimeCode?: OneTimeShown } }> {
   const res = await ownerFetch(path, {
     method: body === undefined ? 'GET' : 'POST',
     headers: { 'content-type': 'application/json' },
@@ -60,6 +60,8 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
   let shownOnce: string | undefined;
   // The decision log filter (Requirement 33).
   let logFilter: ClaimFilter = 'all';
+  // A one-time code, kept for exactly one draw of the page (Requirement 35.10). Never read back from the server.
+  let oneTimeShown: OneTimeShown | undefined;
   // The email result screen, so a new paste replaces the last one (Requirement 31.3).
   let emailScreen: CallScreenHandle | undefined;
 
@@ -101,6 +103,7 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
   }
 
   async function send(path: string, body: unknown, errorId: string): Promise<void> {
+    oneTimeShown = undefined;
     const r = await call(path, key(), body);
     if (r.status === 200) {
       data = r.json as DashboardData;
@@ -177,7 +180,7 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
     emailScreen?.destroy();
     emailScreen = undefined;
     const body =
-      tab === 'log' ? renderLog(d.log, logFilter) : tab === 'texts' ? renderTexts(d, demoSession()) : tab === 'links' ? renderLinksTab(d.approvedSites ?? []) : tab === 'email' ? renderEmailTab() : tab === 'month' ? (d.month === undefined ? '<p class="note">No report yet.</p>' : renderMonth(d.month, { demo: inDemo() })) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : tab === 'network' ? renderNetwork() : tab === 'voice' ? '<div id="voice-host"></div>' : tab === 'settings' ? renderSettings(d, { shownOnce, demo: inDemo() }) : renderCodes(d);
+      tab === 'log' ? renderLog(d.log, logFilter) : tab === 'texts' ? renderTexts(d, demoSession()) : tab === 'links' ? renderLinksTab(d.approvedSites ?? []) : tab === 'email' ? renderEmailTab() : tab === 'month' ? (d.month === undefined ? '<p class="note">No report yet.</p>' : renderMonth(d.month, { demo: inDemo() })) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : tab === 'network' ? renderNetwork() : tab === 'voice' ? '<div id="voice-host"></div>' : tab === 'settings' ? renderSettings(d, { shownOnce, demo: inDemo() }) : renderCodes(d, { oneTime: oneTimeShown });
     host.innerHTML =
       '<nav aria-label="Dashboard"><ul class="tabs">' +
       TABS.map((t) => '<li><button type="button" data-tab="' + t.id + '"' + (t.id === tab ? ' aria-current="true"' : '') + '>' + t.label + '</button></li>').join('') +
@@ -185,7 +188,8 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
     shownOnce = undefined;
     host.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) =>
       b.addEventListener('click', () => {
-        tab = b.dataset['tab'] as Tab;
+        oneTimeShown = undefined;
+      tab = b.dataset['tab'] as Tab;
         if (tab === 'network' && hotspots === undefined) void loadNetwork();
         draw();
       }),
@@ -333,6 +337,29 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
       const exp = (host.querySelector('#code-expiry') as HTMLInputElement).value;
       const expiresAt = exp === '' ? undefined : new Date(exp).getTime();
       void send('/api/owner/codes', { name, value, expiresAt }, 'code-error');
+    });
+    host.querySelector('#otc-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = (host.querySelector('#otc-name') as HTMLInputElement).value;
+      const expiresIn = (host.querySelector('#otc-expiry') as HTMLSelectElement).value;
+      void call('/api/owner/codes/temporary', key(), { name, expiresIn }).then((r) => {
+        if (r.status === 200 && r.json.oneTimeCode !== undefined) {
+          oneTimeShown = r.json.oneTimeCode;
+          data = r.json as DashboardData;
+          draw();
+        } else {
+          const el = host.querySelector('#otc-error');
+          if (el) el.textContent = r.json.error ?? 'That did not work.';
+        }
+      });
+    });
+    host.querySelector('[data-otc-hide]')?.addEventListener('click', () => {
+      oneTimeShown = undefined;
+      draw();
+    });
+    host.querySelector('[data-otc-copy]')?.addEventListener('click', () => {
+      const line = oneTimeShown?.shareLine ?? '';
+      void navigator.clipboard?.writeText(line).catch(() => undefined);
     });
     host.querySelectorAll<HTMLButtonElement>('[data-revoke]').forEach((b) =>
       b.addEventListener('click', () => void send('/api/owner/codes/revoke', { id: b.dataset['revoke'] }, 'code-error')),

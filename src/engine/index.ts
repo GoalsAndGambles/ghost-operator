@@ -37,12 +37,22 @@ export type {
 export * from './family-phrase.js';
 export { decide, defaultRules, isNetworkHighConfidence } from './rules.js';
 export {
+  GLOBAL_CODE_PAUSE_MS,
+  GLOBAL_WRONG_CODE_LIMIT,
+  GLOBAL_WRONG_CODE_WINDOW_MS,
+  codeEntryPaused,
+  freshCodeGuard,
+  recordWrongEntry,
+} from './code-guard.js';
+export type { CodeGuardState } from './code-guard.js';
+export {
   checkCode,
   constantTimeHashEqual,
   createCode,
   freshCallState,
   freshNumberState,
   hashCode,
+  markCodeUsed,
   revokeCode,
 } from './codes.js';
 export {

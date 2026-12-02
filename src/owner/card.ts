@@ -10,6 +10,7 @@ import type { CallRecord, DecisionSource, LampState, OwnerAction } from './calls
 import { OWNER_ACTIONS, holdRemainingMs, lampState, timeoutAction } from './calls.js';
 import { isConnectedNow } from './call-stage.js';
 import { buildCallSummary, type PlainSummary, type SummaryContext } from './summary.js';
+import { buildCallerSummary, type CallerSummary } from './caller-summary.js';
 
 export interface CardRow {
   readonly key:
@@ -47,6 +48,8 @@ export interface ReviewCard {
   readonly decision?: { readonly action: OwnerAction; readonly source: DecisionSource };
   readonly connectedNow: boolean;
   readonly timeoutAction: OwnerAction;
+  // Who called, in a few rows, shown first on the card (Requirement 35.14 and 35.15).
+  readonly callerSummary: CallerSummary;
   // The plain four-part summary (Requirement 21).
   readonly summary: PlainSummary;
   // Set when a caller with a valid code was asked the family phrase and did not know it (Requirement 27.7). One tap revokes the code.
@@ -239,6 +242,7 @@ export function buildReviewCard(call: CallRecord, now: number, summaryCtx: Summa
     ...(call.decided === undefined ? {} : { decision: { action: call.decided.action, source: call.decided.source } }),
     connectedNow: isConnectedNow(call, now),
     timeoutAction: timeoutAction(call.recommendation.action),
+    callerSummary: buildCallerSummary(call),
     summary: buildCallSummary(call, summaryCtx),
     ...revokeFor(call),
     guard:

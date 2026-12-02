@@ -6,7 +6,8 @@
 // An access code value is hashed on the way in and never stored, returned or
 // logged. The public view of a code has no hash, no salt and no value.
 
-import { createCode, hashCode, constantTimeHashEqual, revokeCode } from '../engine/codes.js';
+import { randomInt } from 'node:crypto';
+import { createCode, hashCode, constantTimeHashEqual, markCodeUsed, revokeCode } from '../engine/codes.js';
 import type { CodeRecord, ListMatch } from '../engine/types.js';
 import type { DecisionSource, OwnerAction } from './calls.js';
 import type { OwnerState } from './state.js';
@@ -64,6 +65,7 @@ export function removeCallback(state: OwnerState, id: string): OwnerState {
 // --- Access codes ---
 
 export const MAX_CODE_NAME = 40;
+export const NEW_CODE_PATTERN = /^\d{6}$/;
 
 export type CodeResult =
   | { readonly ok: true; readonly state: OwnerState; readonly code: PublicCode }
@@ -74,17 +76,29 @@ export interface PublicCode {
   readonly name: string;
   readonly expiresAt?: number;
   readonly revokedAt?: number;
-  readonly status: 'active' | 'expired' | 'revoked';
+  readonly status: 'active' | 'expired' | 'revoked' | 'used';
+  // A code the owner made for one person (Requirement 35). Never the value, hash or salt.
+  readonly temporary?: boolean;
+  readonly used?: boolean;
 }
 
 export function publicCode(code: CodeRecord, now: number): PublicCode {
   const status =
     code.revokedAt !== undefined && code.revokedAt <= now
       ? 'revoked'
-      : code.expiresAt !== undefined && code.expiresAt <= now
-        ? 'expired'
-        : 'active';
-  return { id: code.id, name: code.name, expiresAt: code.expiresAt, revokedAt: code.revokedAt, status };
+      : code.oneTime === true && code.usedAt !== undefined && code.usedAt <= now
+        ? 'used'
+        : code.expiresAt !== undefined && code.expiresAt <= now
+          ? 'expired'
+          : 'active';
+  return {
+    id: code.id,
+    name: code.name,
+    expiresAt: code.expiresAt,
+    revokedAt: code.revokedAt,
+    status,
+    ...(code.temporary === true ? { temporary: true, used: code.usedAt !== undefined } : {}),
+  };
 }
 
 function isActive(code: CodeRecord, now: number): boolean {
@@ -99,10 +113,13 @@ export function addAccessCode(
   params: { name: string; value: string; expiresAt?: number },
   now: number,
   id?: string,
+  // 'new' is what the owner API uses: exactly 6 digits (Requirement 35.7). 'legacy' keeps the old 4 to 12 letters or digits for stored data, fixtures and the demo seed.
+  format: 'legacy' | 'new' = 'legacy',
 ): CodeResult {
   const name = params.name.trim().replace(/[\u2014\u2013]/g, ' ');
   if (name.length === 0 || name.length > MAX_CODE_NAME) return { ok: false, reason: 'invalid_name' };
-  if (!/^[A-Za-z0-9]{4,12}$/.test(params.value)) return { ok: false, reason: 'invalid_value' };
+  const shape = format === 'new' ? NEW_CODE_PATTERN : /^[A-Za-z0-9]{4,12}$/;
+  if (!shape.test(params.value)) return { ok: false, reason: 'invalid_value' };
   if (params.expiresAt !== undefined && (!Number.isFinite(params.expiresAt) || params.expiresAt <= now)) {
     return { ok: false, reason: 'invalid_expiry' };
   }
@@ -129,6 +146,57 @@ export function revokeAccessCode(
   return { ok: true, state: { ...state, codes: state.codes.map((c) => (c.id === id ? revokeCode(c, now) : c)) } };
 }
 
+export function markCodeSpent(state: OwnerState, codeId: string, now: number): OwnerState {
+  if (!state.codes.some((c) => c.id === codeId)) return state;
+  return { ...state, codes: state.codes.map((c) => (c.id === codeId ? markCodeUsed(c, now) : c)) };
+}
+
+// --- One-time codes the owner sends a person (Requirement 35.10 to 35.13) ---
+
+const HOUR_MS = 60 * 60 * 1000;
+export const EXPIRY_CHOICES: Readonly<Record<'1h' | '24h' | '7d', number>> = { '1h': HOUR_MS, '24h': 24 * HOUR_MS, '7d': 7 * 24 * HOUR_MS };
+export const DEFAULT_EXPIRY = '24h';
+
+export type OneTimeResult =
+  | { readonly ok: true; readonly state: OwnerState; readonly code: PublicCode; readonly value: string; readonly expiresAt: number }
+  | { readonly ok: false; readonly reason: 'invalid_name' | 'invalid_expiry' | 'could_not_make' };
+
+// The value is made here, returned once, and only its salted hash is kept. `pick` is for tests; it must return 0 to 999999.
+export function makeOneTimeCode(
+  state: OwnerState,
+  params: { name: string; expiresIn?: string; oneUse?: boolean },
+  now: number,
+  pick: () => number = () => randomInt(0, 1_000_000),
+  id?: string,
+): OneTimeResult {
+  const name = params.name.trim().replace(/[\u2014\u2013]/g, ' ');
+  if (name.length === 0 || name.length > MAX_CODE_NAME) return { ok: false, reason: 'invalid_name' };
+  const choice = params.expiresIn ?? DEFAULT_EXPIRY;
+  if (!Object.prototype.hasOwnProperty.call(EXPIRY_CHOICES, choice)) return { ok: false, reason: 'invalid_expiry' };
+  const expiresAt = now + EXPIRY_CHOICES[choice as keyof typeof EXPIRY_CHOICES];
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const value = String(pick()).padStart(6, '0');
+    if (!NEW_CODE_PATTERN.test(value)) continue;
+    // A value a live code already uses would make the log unable to say which code was used.
+    if (state.codes.some((c) => isActive(c, now) && constantTimeHashEqual(hashCode(value, c.salt), c.hash))) continue;
+    const record = createCode({ name, value, expiresAt, id, temporary: true, oneTime: params.oneUse !== false });
+    return { ok: true, state: { ...state, codes: [...state.codes, record] }, code: publicCode(record, now), value, expiresAt };
+  }
+  return { ok: false, reason: 'could_not_make' };
+}
+
+// The line the owner copies. It holds the value, so it is built from the one response that carries the value and never stored.
+export function oneTimeShareLine(ghostNumber: string | undefined, value: string): string {
+  return 'Call ' + (ghostNumber === undefined || ghostNumber === '' ? 'your Ghost Operator number' : ghostNumber) + ' and type ' + value + ' when asked.';
+}
+
+export const SIX_DIGIT_NOTE =
+  'Some of your access codes may be shorter than 6 digits. A 6 digit code is much harder to guess. Make a new 6 digit code, then revoke the old one.';
+
+// Shown on the owner desk while a standing code is not known to have 6 characters. Records made before the length was saved have none.
+export function codeLengthNote(state: OwnerState, now: number): string | undefined {
+  return state.codes.some((c) => c.temporary !== true && isActive(c, now) && c.length !== 6) ? SIX_DIGIT_NOTE : undefined;
+}
 // --- Decision log (Requirement 7.3) ---
 
 export interface LogEntry {

@@ -207,7 +207,7 @@ function sceneNotDone(scene: SceneDef, d: SceneData): string {
   const n = d.facts.notDone;
   return wrap(scene,
     '<div class="cols cols-2">' +
-    cue(300, '<div class="panel"><h3>Not yet tested on a real phone</h3><ul>' + n.notOnRealPhone.map((i) => '<li>' + esc(i) + '</li>').join('') + '</ul>' +
+    cue(300, '<div class="panel"><h3>Not yet tested on a real phone</h3><ul class="tight-list">' + n.notOnRealPhone.map((i) => '<li>' + esc(i) + '</li>').join('') + '</ul>' +
       (n.noRealCall !== null ? '<p class="note">' + esc(n.noRealCall) + '</p>' : '') + '</div>') +
     cue(1800, '<div class="panel"><h3>Not built yet</h3><ul>' + n.notBuilt.map((i) => '<li>' + esc(i) + '</li>').join('') + '</ul>' +
       '<h3>What is next</h3><p>' + esc(n.next) + '</p><ul class="idea-list"><li class="idea">' + esc(IDEA_NOT_BUILT) + '</li></ul></div>') +

@@ -23,6 +23,7 @@ import { createSmsRoutes } from "./sms-route.js";
 import { createLookupsFromEnv, type LookupSet } from "../lookup/index.js";
 import { loadBadDomains } from "../lookup/domain-list.js";
 import { NO_REPLIES, smsReplyConfigFromEnv, type SmsReplyConfig, type SmsSender } from "../owner/sms-reply.js";
+import { notifyOwnerBySms, ownerSmsConfigFromEnv, type OwnerSmsConfig, type OwnerSmsSender } from "../owner/owner-sms.js";
 import type { Alerter } from "../owner/alerts.js";
 import { createCapTracker, limitsFromEnv, type CapTracker } from "./caps.js";
 import { createVoiceRoutes } from "./voice-route.js";
@@ -123,6 +124,9 @@ export interface AppOptions {
   readonly publicBaseUrl?: string;
   readonly smsConfig?: SmsReplyConfig;
   readonly smsSender?: SmsSender;
+  // The owner text alert (Requirement 35.17). Off unless the config says on; with no sender nothing can leave.
+  readonly ownerSms?: OwnerSmsConfig;
+  readonly ownerSmsSender?: OwnerSmsSender;
   readonly lookups?: LookupSet;
   readonly allowLookup?: () => boolean;
   readonly alerter?: Alerter;
@@ -218,6 +222,14 @@ export function createRequestHandler(options: AppOptions = {}) {
     guardEnv: options.liveGuardEnv,
     onGuardHit: (call, hit) => void trusted.notifyGuard(call, hit).catch(() => undefined),
     onBlocked: (call) => void trusted.notifyBlock(call).catch(() => undefined),
+    onScreened:
+      options.ownerSms === undefined
+        ? undefined
+        : (call) =>
+            void notifyOwnerBySms(
+              { config: options.ownerSms as OwnerSmsConfig, sender: options.ownerSmsSender, store: ownerStore, linkSecret, baseUrl: options.publicBaseUrl ?? "", now },
+              call,
+            ).catch(() => undefined),
   });
   const deps: OwnerDeps = {
     store: ownerStore,
@@ -239,6 +251,7 @@ export function createRequestHandler(options: AppOptions = {}) {
     voice: voiceStore,
     stallBank: options.stallBank,
     mimicOn: options.mimicOn === true,
+    ghostNumber: telephony.ghostNumber,
   };
   const staticDir = options.staticDir ?? DEFAULT_STATIC_DIR;
   // The judge simulator is always on and needs no environment variable.
@@ -425,6 +438,8 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     publicBaseUrl: envValue(env, "PUBLIC_BASE_URL"),
     // Replies stay off unless all three SMS variables are set. No sender exists in this build.
     smsConfig: smsReplyConfigFromEnv(env),
+    // The owner text alert stays off unless OWNER_SMS_ALERTS=true and the rest of its settings are set. No sender exists in this build.
+    ownerSms: ownerSmsConfigFromEnv(env),
     lookups: createLookupsFromEnv(env),
     allowLookup: () => caps.tryConsume("lookups", 1, Date.now()),
     caps,

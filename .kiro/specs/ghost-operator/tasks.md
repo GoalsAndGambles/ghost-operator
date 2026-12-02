@@ -442,3 +442,45 @@ Tasks 58 to 61 tighten the live guard and close two link guard gaps (Requirement
 - [x] 61. Docs and close out
   - [x] 61.1 `evals/DECISIONS.md`, `docs/KIRO-LOG.md` line under Sessions dated 2026-12-02, `npm run eval`, `npm run pitch-facts`, gate, e2e, ticks match, list for Claude Code of the threat model changes
     - _Requirements: 29.16 to 29.19, 34_
+
+Tasks 62 to 68 cover Requirement 35. Tests first, each seen failing. A task is ticked only when `npm run gate` exits 0, `npm run eval` exits 0 with every number identical to `evals/results.json` from before, and, for e2e sub-tasks, `npm run e2e` has passed.
+
+- [x] 62. Stop code guessing across numbers (C1)
+  - [x] 62.1 Tests first, seen failing: `tests/engine/code-guard.test.ts`, `tests/telephony/code-global-limit.test.ts` (10 numbers trip the pause; a correct code in the pause is still screened; the pause ends after the hour; one alert; restart through a file store; per-call and per-number limits unchanged; a 4 and a 6 digit code both connect; the gather has `finishOnKey` and no `numDigits`; worst case guesses per day measured)
+    - _Requirements: 35.1 to 35.5, 35.8, 35.9_
+  - [x] 62.2 `src/engine/code-guard.ts`, `OwnerState.codeGuard`, the pause in `flow.ts` `code()`, `buildCodesPausedAlert`
+    - _Requirements: 35.1 to 35.4_
+  - [x] 62.3 The same limit for a code in a text (`src/owner/texts.ts`), test first
+    - _Requirements: 35.6_
+
+- [x] 63. 6 digit codes and the owner desk note (C1)
+  - [x] 63.1 Tests first, seen failing: `addAccessCode` with format `new` refuses 4 digits and letters and accepts 6 digits; the route refuses a 4 digit code; the dashboard view reports the note while an old code is live
+    - _Requirements: 35.7_
+  - [x] 63.2 `CodeRecord.length`, `addAccessCode` format, route, desk note and form hint
+    - _Requirements: 35.7_
+
+- [x] 64. One-time codes (C2)
+  - [x] 64.1 Tests first, seen failing: `tests/owner/one-time-code.test.ts` (spent fails and counts as wrong, expired fails, value never stored or logged, share line has no em dash, revoke, list has no value), `tests/server/one-time-code-route.test.ts` (owner key required, default 24 hours, three choices only)
+    - _Requirements: 35.10 to 35.13_
+  - [x] 64.2 `makeOneTimeCode`, `isCodeUsable`, `markCodeSpent`, the route, the owner desk panel and list
+    - _Requirements: 35.10 to 35.13_
+
+- [x] 65. Caller summary (C3)
+  - [x] 65.1 Tests first, seen failing: `tests/owner/caller-summary.test.ts` (FORNEY, TX, forwarded from, caller ID not checked, unknown for blanks, code results, said name, no "calling from", no em dash), push bodies carry no number or name, email unchanged, a call from the real flow keeps FromCity and FromState
+    - _Requirements: 35.14 to 35.16_
+  - [x] 65.2 `src/owner/caller-summary.ts`, `parseInbound`, `CallInfo`, `ReviewCard.callerSummary`, the card renderer
+    - _Requirements: 35.14 to 35.16_
+
+- [x] 66. Owner text alert, built and off (C4)
+  - [x] 66.1 Tests first, seen failing: `tests/owner/owner-sms.test.ts` (each missing setting sends nothing, shared sender refused, only the owner's number, no code value, one guarded link only, 1 per call, 30 per day)
+    - _Requirements: 35.17 to 35.19_
+  - [x] 66.2 `src/owner/owner-sms.ts`, `OwnerState.ownerSms`, the hook in the flow, `.env.example` and `render.yaml`
+    - _Requirements: 35.17 to 35.19_
+
+- [x] 67. Simulator and demo
+  - [x] 67.1 Check `src/server/simulator.ts` and `sim-scenarios.ts` for the new card field and the code length; add nothing the tests do not need
+    - _Requirements: 35.14, 35.15_
+
+- [x] 68. Docs and close out
+  - [x] 68.1 README, `evals/DECISIONS.md` (no decision changed), `docs/KIRO-LOG.md` line under Sessions dated 2026-12-02, `npm run eval` compared with the file from before, `npm run pitch-facts`, gate, e2e, ticks match, threat model list for Claude Code
+    - _Requirements: 35_

@@ -112,21 +112,21 @@ describe('demo desk, no key and no setup', () => {
 
   it('access codes follow the real rules: the value is never sent back, a duplicate and a bad value are refused, revoke works', async () => {
     const base = await boot();
-    const made = await post(base, '/api/demo/owner/codes', { name: 'Neighbor', value: 'zebra2026' });
+    const made = await post(base, '/api/demo/owner/codes', { name: 'Neighbor', value: '482913' });
     expect(made.status).toBe(200);
     const text = await made.text();
-    expect(text).not.toContain('zebra2026');
+    expect(text).not.toContain('482913');
     const v = JSON.parse(text) as View;
     const mine = v.codes.find((c) => c.name === 'Neighbor') as { id: string; status: string };
     expect(mine.status).toBe('active');
-    expect((await post(base, '/api/demo/owner/codes', { name: 'Again', value: 'zebra2026' })).status).toBe(400);
+    expect((await post(base, '/api/demo/owner/codes', { name: 'Again', value: '482913' })).status).toBe(400);
     expect((await post(base, '/api/demo/owner/codes', { name: 'Short', value: 'ab' })).status).toBe(400);
-    expect((await post(base, '/api/demo/owner/codes', { name: 'Past', value: 'past2026', expiresAt: 1 })).status).toBe(400);
+    expect((await post(base, '/api/demo/owner/codes', { name: 'Past', value: '135790', expiresAt: 1 })).status).toBe(400);
     const revoked = (await (await post(base, '/api/demo/owner/codes/revoke', { id: mine.id })).json()) as View;
     expect(revoked.codes.find((c) => c.id === mine.id)?.status).toBe('revoked');
     // No route returns a stored code value or hash.
     const all = JSON.stringify(await (await get(base, '/api/demo/owner/state')).json());
-    expect(all).not.toMatch(/zebra2026|"hash"|"salt"/);
+    expect(all).not.toMatch(/482913|"hash"|"salt"/);
   });
 
   it('caps the sandbox: lists, codes, and the number of visitors', async () => {
@@ -134,7 +134,7 @@ describe('demo desk, no key and no setup', () => {
     let last = 200;
     for (let i = 0; i < 20; i++) last = (await post(base, '/api/demo/owner/lists', { list: 'allow', op: 'add', number: '+1404555' + String(1000 + i).padStart(4, '0') })).status;
     expect(last).toBe(400);
-    for (let i = 0; i < 10; i++) last = (await post(base, '/api/demo/owner/codes', { name: 'C' + String(i), value: 'code' + String(1000 + i) })).status;
+    for (let i = 0; i < 10; i++) last = (await post(base, '/api/demo/owner/codes', { name: 'C' + String(i), value: String(100000 + i) })).status;
     expect(last).toBe(400);
     expect((await get(base, '/api/demo/owner/state', SESSION_B)).status).toBe(200);
     expect((await get(base, '/api/demo/owner/state', 'c'.repeat(32))).status).toBe(503);

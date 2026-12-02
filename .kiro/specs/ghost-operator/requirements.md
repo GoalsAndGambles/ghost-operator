@@ -460,3 +460,37 @@ Acceptance criteria
   5. THE targets on the existing sets, in order: 0 of 53 replayed real callers warned; at most 1 of 10 honest money-talk scripts warned; at least 9 of 10 scam asks caught. A target that is not met SHALL be reported plainly. Labels SHALL NOT be tuned.
   6. THE SYSTEM SHALL keep every other eval number (main set, holdouts 1 to 4, texts, email) identical, compared through evals/results.json.
   7. THE SYSTEM SHALL prove criteria 1 to 3 with tests written first and seen failing for each of the 3 false warnings (g-real-doctor-balance, g-real-delivery-verification, g-real-tax-preparer), and a test that each existing scam catch still warns.
+
+## Requirement 35: Access codes that bots cannot guess, one-time codes, and a caller summary
+  **User story:** As an owner, I want a bot with a million phone numbers to be unable to guess my access codes, I want to give one person a code that works once, and I want to see who called, so that my fast lane stays safe and I know every caller.
+
+  Background (2026-12-02, a real forwarded test call): Twilio sent the caller number, `ForwardedFrom`, and `FromCity`, `FromState` and `FromZip` on the call, and no STIR/SHAKEN verification (`StirVerstat` blank, so the caller ID rating is "not available"). Before this requirement a code was 4 digits, 3 wrong tries per call and 3 wrong-code calls from one number in 24 hours locked that number for a day (about 7 evaluated guesses per number per day). Nothing limited wrong tries across numbers.
+
+  Acceptance criteria: code guessing
+  1. THE SYSTEM SHALL count every evaluated wrong code entry on a call or a text, across all callers, for the one owner. WHEN `GLOBAL_WRONG_CODE_LIMIT` (10) wrong entries happen inside a rolling `GLOBAL_WRONG_CODE_WINDOW_MS` (1 hour) THE SYSTEM SHALL pause code entry for every caller for `GLOBAL_CODE_PAUSE_MS` (1 hour). The three values SHALL be named constants in one file.
+  2. WHILE code entry is paused THE SYSTEM SHALL NOT check a typed or spoken code for anyone. A caller who gives a correct code during the pause SHALL be screened exactly like a caller with no code, SHALL NOT be told why, and SHALL NOT be told a code was close. A paused entry SHALL NOT count as a wrong try and SHALL NOT extend the pause.
+  3. WHEN the pause starts THE SYSTEM SHALL send the owner exactly one alert for that pause (not one per try). THE alert SHALL say that access codes are paused because of many wrong tries, and SHALL carry no caller number, name or code (the push rule of Requirement 6.1 and `docs/THREAT-MODEL.md`).
+  4. THE pause SHALL end by itself after the hour, with the window empty. THE state SHALL be saved in the owner file, so a server restart inside the hour does not end it. (The per-number state of Requirements 3.3 and 3.4 is held in memory only and is NOT changed here; see the design.)
+  5. THE per-call limit (3 wrong tries) and the per-number limit (3 wrong-code calls in 24 hours) SHALL work exactly as before.
+  6. THE same global limit SHALL apply to a code sent in a text to the screening number, because it is a second way to guess.
+  7. NEW codes the owner makes SHALL be 6 digits. Existing codes of any length SHALL keep working until the owner changes them. THE owner desk SHALL show a plain note suggesting a 6 digit code while any live code has a length that is not 6 or is not known.
+  8. THE call gather SHALL accept 4 or 6 digits by keeping `finishOnKey="#"` with a timeout and NOT setting `numDigits`, because `numDigits` ends the gather at one fixed count and would make one of the two lengths impossible.
+  9. THE SYSTEM SHALL report the worst case number of guesses per day for a bot with unlimited numbers, before and after, measured by a test and not by arithmetic alone.
+
+  Acceptance criteria: one-time codes
+  10. WHEN the owner (owner key required) asks for "Make a one-time code" with a name, an expiry of 1 hour, 24 hours or 7 days (default 24 hours) THE SYSTEM SHALL make a random 6 digit value on the server, store only its salted hash, and return the value once, with a share line "Call <Ghost Operator number> and type <code> when asked." and the expiry.
+  11. THE value SHALL NOT be stored, returned again, or written to a log. THE share line SHALL contain no em dash.
+  12. WHEN a one-time code is used successfully THE SYSTEM SHALL mark it spent at once. A spent code SHALL count as a wrong code if used again, and an expired code SHALL fail. THE owner SHALL be able to revoke it early.
+  13. THE owner desk SHALL list one-time codes with name, expiry and used or not, and never the value.
+
+  Acceptance criteria: caller summary
+  14. FOR each screened call THE SYSTEM SHALL build a caller summary: the number, the city and state Twilio reported (the word "unknown" when blank), the forwarded-from number, the line type from the lookup (when it came back), the FTC result (labelled unverified consumer reports), the caller ID rating (saying "not checked" when none came), the verdict (looks real, not sure, likely a scam), the code result (none, valid code with its name, wrong code, paused), and the name the caller said, if any.
+  15. THE summary SHALL be shown first on the call's review card, in large plain type. It SHALL say "number issued in" style wording for the number and SHALL NOT say "calling from"; the city and state are labelled as what Twilio reported for the number, not a live location.
+  16. THE summary SHALL appear only on the review card (behind the owner key or the signed review link, as the card already is). Push alerts SHALL carry no number, name or words. The email alert SHALL NOT gain new fields, because the steering and requirements do not allow summary details in email (see the design for the lines quoted).
+
+  Acceptance criteria: owner text alert (built, off)
+  17. THE SYSTEM SHALL be able to text the caller summary to the owner's own saved phone number, and SHALL do so only when ALL are true: `OWNER_SMS_ALERTS` is exactly `true`; `OWNER_SMS_FROM` is set and is not the Ghost Operator voice number, the screening number or the owner's own number; `SMS_CARRIER_VERIFICATION` is `approved`; a sender is configured. With any one missing nothing is sent. This is the one exception to "Owner alerts go by web push or email, never SMS" in `tech.md`, and it is off by default.
+  18. THE text SHALL go only to the owner's saved number, SHALL be short, SHALL carry no access code value, and SHALL carry no link except the owner desk link made through the link guard (`/check.html?t=`).
+  19. THE SYSTEM SHALL send at most 1 text per call and 30 texts a day, counted in the owner file.
+
+  Honest limits: nothing here was tried on a real phone. Twilio's `FromCity` and `FromState` describe the number's records, not where a person is. An old 4 digit code stays guessable by the number of tries the global limit allows (240 a day against 10,000 values).

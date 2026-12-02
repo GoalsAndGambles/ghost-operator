@@ -18,6 +18,8 @@ export interface DashboardData {
   readonly block: readonly string[];
   readonly callbacks: readonly CallbackEntry[];
   readonly codes: readonly PublicCode[];
+  // A plain note suggesting a 6 digit code, while an older standing code may be shorter (Requirement 35.7).
+  readonly codeNote?: string;
   readonly texts: readonly (TextRecord & { readonly guardedLinks?: readonly GuardedLinkView[] })[];
   // Sites the owner approved in the link guard (Requirement 29).
   readonly approvedSites?: readonly ApprovedSiteView[];
@@ -141,17 +143,46 @@ export function renderCallbacks(data: DashboardData): string {
   );
 }
 
-const STATUS_LABEL: Readonly<Record<string, string>> = { active: 'Active', expired: 'Expired', revoked: 'Revoked' };
+const STATUS_LABEL: Readonly<Record<string, string>> = { active: 'Active', expired: 'Expired', revoked: 'Revoked', used: 'Used' };
 
-export function renderCodes(data: DashboardData): string {
+export interface OneTimeShown {
+  readonly name: string;
+  readonly value: string;
+  readonly shareLine: string;
+  readonly expiresAt: number;
+  readonly oneUse: boolean;
+}
+
+// Requirement 35.10 to 35.13. The value is drawn only from the answer that made it, once, and never from stored data.
+function renderOneTime(shown: OneTimeShown | undefined): string {
+  return (
+    '<section aria-label="One-time code"><h3>Make a one-time code</h3>' +
+    '<p class="note">A code for one person, made here. It works once and then stops working. You see it only now, so copy the line below and send it to them.</p>' +
+    '<form id="otc-form"><div class="row"><div><label for="otc-name">Name (who it is for)</label>' +
+    '<input id="otc-name" type="text" maxlength="40" autocomplete="off"></div>' +
+    '<div><label for="otc-expiry">Expires after</label><select id="otc-expiry">' +
+    '<option value="1h">1 hour</option><option value="24h" selected>24 hours</option><option value="7d">7 days</option></select></div></div>' +
+    '<p><button type="submit" class="small primary">Make a one-time code</button></p></form><p id="otc-error" class="error" role="alert"></p>' +
+    (shown === undefined
+      ? ''
+      : '<div class="otc-shown" role="status"><p class="note">Shown once. Copy it now.</p><p class="otc-line" id="otc-line">' + escapeHtml(shown.shareLine) + '</p>' +
+        '<p class="note">For ' + escapeHtml(shown.name) + '. Expires ' + escapeHtml(when(shown.expiresAt)) + (shown.oneUse ? '. Works once.' : '.') + '</p>' +
+        '<p><button type="button" class="small primary" data-otc-copy>Copy this line</button> <button type="button" class="small" data-otc-hide>I have copied it, hide it</button></p></div>') +
+    '</section>'
+  );
+}
+
+export function renderCodes(data: DashboardData, options: { readonly oneTime?: OneTimeShown } = {}): string {
   return (
     '<h2>Access codes</h2><p class="note">A code lets one person or group skip screening. The code itself is never shown again after you save it.</p>' +
+    (data.codeNote === undefined ? '' : '<p class="note code-note" role="note">' + escapeHtml(data.codeNote) + '</p>') +
     '<form id="code-form"><div class="row"><div><label for="code-name">Name (who it is for)</label>' +
     '<input id="code-name" type="text" maxlength="40" autocomplete="off"></div>' +
-    '<div><label for="code-value">Code (4 to 12 letters or digits)</label>' +
-    '<input id="code-value" type="password" autocomplete="off" maxlength="12"></div>' +
+    '<div><label for="code-value">New code (exactly 6 digits)</label>' +
+    '<input id="code-value" type="password" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" maxlength="6"></div>' +
     '<div><label for="code-expiry">Expires (optional)</label><input id="code-expiry" type="datetime-local"></div></div>' +
     '<p><button type="submit" class="small primary">Create code</button></p></form><p id="code-error" class="error" role="alert"></p>' +
+    renderOneTime(options.oneTime) +
     (data.codes.length === 0
       ? '<p class="note">No codes yet.</p>'
       : '<ul class="plain">' +
@@ -159,6 +190,7 @@ export function renderCodes(data: DashboardData): string {
           .map(
             (c) =>
               '<li><div><strong>' + escapeHtml(c.name) + '</strong> <span class="tag">' + (STATUS_LABEL[c.status] ?? c.status) + '</span>' +
+              (c.temporary === true ? ' <span class="tag">One-time</span> <span class="note">' + (c.used === true ? 'Used' : 'Not used yet') + '</span>' : '') +
               (c.expiresAt !== undefined ? '<br><span class="note">Expires ' + escapeHtml(when(c.expiresAt)) + '</span>' : '') +
               '</div>' +
               (c.status === 'active'
@@ -170,7 +202,6 @@ export function renderCodes(data: DashboardData): string {
         '</ul>')
   );
 }
-
 function flagList(flags: readonly { text: string }[]): string {
   return flags.length === 0
     ? '<p class="note">No red flags matched. This does not mean the text is safe.</p>'

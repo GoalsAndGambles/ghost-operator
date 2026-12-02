@@ -5,6 +5,7 @@
 // Type-only engine imports keep this bundle-safe.
 
 import type { CodeRecord } from '../engine/types.js';
+import type { CodeGuardState } from '../engine/code-guard.js';
 import type { CallRecord, DecisionSource, OwnerAction } from './calls.js';
 import { applyDecision } from './calls.js';
 import type { ReportKind } from '../report/draft.js';
@@ -46,6 +47,16 @@ export interface OwnerState {
   readonly approvedSites?: readonly ApprovedSite[];
   // Link checks, for the monthly report. Domain, verdict and kinds only, never the address.
   readonly linkChecks?: readonly LinkCheckRecord[];
+  // Wrong access code entries across all callers, and the pause they can start (Requirement 35.1). Absent means none yet.
+  readonly codeGuard?: CodeGuardState;
+  // Owner text alerts sent today, so the limits survive a restart (Requirement 35.19). Absent means none.
+  readonly ownerSms?: OwnerSmsCount;
+}
+
+export interface OwnerSmsCount {
+  readonly day: string;
+  readonly count: number;
+  readonly callIds: readonly string[];
 }
 
 export const emptyOwnerState: OwnerState = {

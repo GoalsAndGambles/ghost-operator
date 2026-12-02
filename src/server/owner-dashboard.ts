@@ -12,7 +12,10 @@ import { trustedView } from './trusted-routes.js';
 import {
   addAccessCode,
   addToList,
+  codeLengthNote,
   decisionLog,
+  makeOneTimeCode,
+  oneTimeShareLine,
   publicCode,
   removeCallback,
   removeFromList,
@@ -76,6 +79,8 @@ export function dashboardView(state: OwnerState, now: number, smsConfig: SmsRepl
     block: state.block,
     callbacks: state.callbacks,
     codes: state.codes.map((c) => publicCode(c, now)),
+    // A plain note while a standing code may be shorter than 6 digits (Requirement 35.7).
+    codeNote: codeLengthNote(state, now),
     // Each text carries its links as guarded links (Requirement 29.1): the domain and a signed token, never a live raw address.
     texts: listTexts(state).slice(0, MAX_TEXTS_SHOWN).map((t) => ({ ...t, guardedLinks: linkSecret === undefined ? [] : guardedLinksIn(t.body, linkSecret, now) })),
     approvedSites: approvedSites(state),
@@ -318,16 +323,40 @@ export async function handleDashboard(
         state,
         { name: str(b['name']), value: str(b['value']), expiresAt: typeof exp === 'number' ? exp : undefined },
         now,
+        undefined,
+        // New codes are exactly 6 digits (Requirement 35.7). Codes already stored keep working.
+        'new',
       );
       if (!r.ok) {
         const msg: Record<string, string> = {
           invalid_name: 'Give the code a name of 1 to 40 characters.',
-          invalid_value: 'A code is 4 to 12 letters or digits.',
+          invalid_value: 'A new code is exactly 6 digits.',
           invalid_expiry: 'The expiry must be in the future.',
           duplicate: 'Another live code already uses that value.',
         };
         fail(msg[r.reason] ?? 'Could not add the code.');
       } else finish(r.state);
+      return true;
+    }
+    // Requirement 35.10 to 35.13: a code made on the server for one person. The value is in this one answer and nowhere else.
+    case '/api/owner/codes/temporary': {
+      const oneUse = typeof b['oneUse'] === 'boolean' ? b['oneUse'] : undefined;
+      const r = makeOneTimeCode(state, { name: str(b['name']), expiresIn: typeof b['expiresIn'] === 'string' ? b['expiresIn'] : undefined, oneUse }, now);
+      if (!r.ok) {
+        const msg: Record<string, string> = {
+          invalid_name: 'Give the code a name of 1 to 40 characters.',
+          invalid_expiry: 'Choose 1 hour, 24 hours or 7 days.',
+          could_not_make: 'Could not make a new code. Try again.',
+        };
+        fail(msg[r.reason] ?? 'Could not make the code.');
+        return true;
+      }
+      deps.store.set(r.state);
+      sendJson(res, 200, {
+        ok: true,
+        ...view(r.state),
+        oneTimeCode: { id: r.code.id, name: r.code.name, value: r.value, expiresAt: r.expiresAt, oneUse: oneUse !== false, shareLine: oneTimeShareLine(deps.ghostNumber, r.value) },
+      });
       return true;
     }
     case '/api/owner/codes/revoke': {

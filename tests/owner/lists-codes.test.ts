@@ -161,6 +161,7 @@ describe('dashboard HTML', () => {
   it('every control has a visible label and the code field is a password input', () => {
     const html = renderCodes({ log: [], allow: [], block: [], callbacks: [], codes: [], texts: [], sms: { repliesPending: true } });
     expect(html).toContain('type="password"');
-    expect((html.match(/<label /g) ?? []).length).toBe(3);
+    // 3 for the code form, 2 for the one-time code form (Requirement 35.10).
+    expect((html.match(/<label /g) ?? []).length).toBe(5);
   });
 });

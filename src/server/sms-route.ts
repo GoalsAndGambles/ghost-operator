@@ -14,7 +14,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isStopKeyword, extractPhones } from '../engine/sms-flags.js';
 import type { Brand } from '../engine/sms-flags.js';
 import { lookupNumber, type LookupSet } from '../lookup/index.js';
-import type { Alerter } from '../owner/alerts.js';
+import { buildCodesPausedAlert, type Alerter } from '../owner/alerts.js';
 import { listMatchFor, normalizeNumber } from '../owner/lists.js';
 import { dispatchReply, type SmsReplyConfig, type SmsSender } from '../owner/sms-reply.js';
 import { ingestText, MAX_LOOKUP_NUMBERS_IN_TEXT, recordReplyOutcome, redactCode } from '../owner/texts.js';
@@ -107,6 +107,14 @@ export function createSmsRoutes(deps: SmsRouteDeps) {
     );
     if (!result.duplicate) {
       deps.store.set(result.state);
+      // Requirement 35.6: a wrong code in a text started the pause on codes. Once for each pause; no number, name or code in it.
+      if (result.codesPausedNow && deps.alerter !== undefined) {
+        try {
+          await deps.alerter.alert(buildCodesPausedAlert({ baseUrl: deps.publicBaseUrl }));
+        } catch {
+          // An alert failure never stops the text from being stored.
+        }
+      }
       if (result.notifyOwner && deps.alerter !== undefined) {
         const base = deps.publicBaseUrl.replace(/\/+$/, '');
         try {

@@ -38,7 +38,16 @@ export interface CallInfo {
   readonly forwardedFrom?: string;
   // The raw StirVerstat value, kept for the audit trail. Absent when Twilio sent none.
   readonly stirVerstat?: string;
+  // What Twilio reported for the number (Requirement 35.14). The city and state of the number's records, not where anyone is.
+  readonly fromCity?: string;
+  readonly fromState?: string;
+  // What happened with the access code on this call. Never the value.
+  readonly codeResult?: CodeResult;
+  // The name the caller said at the first prompt, with any spoken code removed.
+  readonly saidName?: string;
 }
+
+export type CodeResult = 'none' | 'valid' | 'wrong' | 'paused';
 
 export interface VoicemailInfo {
   readonly recordingUrl: string;

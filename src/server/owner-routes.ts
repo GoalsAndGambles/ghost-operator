@@ -52,6 +52,8 @@ export interface OwnerDeps {
   readonly trusted?: TrustedService;
   // True in the judge demo desk.
   readonly demo?: boolean;
+  // The Ghost Operator number, for the share line of a one-time code (Requirement 35.10).
+  readonly ghostNumber?: string;
 }
 
 // Returns true when the request was handled here.

@@ -291,3 +291,10 @@ ol.stall-preview li { margin: 6px 0; font-style: italic; }
 
 /* The safety settings are for older owners too: every button there is at least 48 px tall. */
 .setting button { min-height: 48px; }
+
+/* Who called: the first thing on the review card, in large plain type (Requirement 35.15). */
+.caller-summary { border: 1px solid var(--brass); border-radius: 8px; padding: 12px 14px; margin: 0 0 14px; }
+.caller-summary h3 { margin: 0 0 8px; font-size: 1.25rem; }
+.caller-summary dl { margin: 0; display: grid; gap: 8px; }
+.caller-summary dt { font-size: 1rem; color: var(--brass); }
+.caller-summary dd { margin: 0; font-size: 1.375rem; line-height: 1.3; overflow-wrap: anywhere; }

@@ -9,19 +9,19 @@
 //   StirVerstat       missing means caller ID "not available" (inbound.ts)
 //   ForwardedFrom     optional, only recorded (inbound.ts)
 
-import { FAMILY_PHRASE_LOCKED_REASON, FAMILY_PHRASE_PROMPT_SUFFIX, FAMILY_PHRASE_REASON, assessScam, checkCode, decide, defaultBank, detectEvasive, detectPressure, freshNumberState, phraseGate, pickNextQuestion, runFamilyPhrase } from '../engine/index.js';
+import { FAMILY_PHRASE_LOCKED_REASON, FAMILY_PHRASE_PROMPT_SUFFIX, FAMILY_PHRASE_REASON, assessScam, checkCode, codeEntryPaused, decide, recordWrongEntry, defaultBank, detectEvasive, detectPressure, freshNumberState, phraseGate, pickNextQuestion, runFamilyPhrase } from '../engine/index.js';
 import { pickEndLine, pickStallLine, type StallBank } from '../decoy/stall.js';
 import type { CodeCheckResult, NumberAttemptState, Signals } from '../engine/index.js';
 import { HOLD_LIMIT_MS, timeoutAction, type CallInfo, type CallRecord, type GuardHit, type GuardNotRunningWhy, type OwnerAction } from '../owner/calls.js';
 import { decideWithCaps } from '../server/safety.js';
-import { listMatchFor, normalizeNumber } from '../owner/lists.js';
+import { listMatchFor, markCodeSpent, normalizeNumber } from '../owner/lists.js';
 import { addCall, decideCall, setCallbackNumber } from '../owner/state.js';
 import type { OwnerStore } from '../server/store.js';
 import type { CapTracker } from '../server/caps.js';
 import { createRateLimiter, type RateLimiter } from '../server/rate-limit.js';
 import type { LookupSet } from '../lookup/index.js';
 import type { NetworkSource } from '../lookup/network.js';
-import { buildAlert, buildGuardAlert, buildPhraseAlert, type Alerter } from '../owner/alerts.js';
+import { buildAlert, buildCodesPausedAlert, buildGuardAlert, buildPhraseAlert, type Alerter } from '../owner/alerts.js';
 import { addGuardLine, finishGuard, markNotRunning, removeSpokenCode, startGuard } from '../owner/guard.js';
 import { failuresFor, recordFamilyFailures } from '../owner/family-phrase.js';
 import { getSettings, guardAvailability } from '../owner/settings.js';
@@ -126,6 +126,8 @@ export interface FlowDeps {
   readonly guardEnv?: string;
   // Called after a guard warning was saved, for the trusted contact alert (Requirement 23). Never awaited.
   readonly onGuardHit?: (call: CallRecord, hit: GuardHit) => void;
+  // Called after any screened call was stored (decided at once, held, or decoyed), for the owner text alert (Requirement 35.17). Never awaited.
+  readonly onScreened?: (call: CallRecord) => void;
   // Called after a call was recorded as blocked, for the trusted contact alert (Requirement 23). Never awaited.
   readonly onBlocked?: (call: CallRecord) => void;
   // Run n after ms, and return a function that cancels it. Tests pass a manual one.
@@ -184,12 +186,32 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
 
   // --- Records ---
 
-  const callInfo = (s: CallSession): CallInfo => ({
-    to: s.to,
-    callSid: s.callSid,
-    forwardedFrom: s.forwardedFrom,
-    stirVerstat: s.stirVerstat,
-  });
+  const callInfo = (s: CallSession): CallInfo => {
+    // The name the caller said, with any spoken code taken out (Requirement 35.14).
+    const said = s.slots.name?.text;
+    const saidName = said === undefined ? '' : removeSpokenCode(said).replace(/\s+/g, ' ').trim().slice(0, 80);
+    return {
+      to: s.to,
+      callSid: s.callSid,
+      forwardedFrom: s.forwardedFrom,
+      stirVerstat: s.stirVerstat,
+      fromCity: s.fromCity,
+      fromState: s.fromState,
+      codeResult: s.codeResult,
+      ...(saidName === '' ? {} : { saidName }),
+    };
+  };
+
+  // A call was stored. The owner text alert (off unless configured) hears about it; a failure never touches the call.
+  function noticeScreened(callId: string): void {
+    const call = deps.store.get().calls[callId];
+    if (call === undefined || deps.onScreened === undefined) return;
+    try {
+      deps.onScreened(call);
+    } catch {
+      // A failing notice never touches the call.
+    }
+  }
 
   // Every spoken line is also kept in the transcript (Requirement 4.7).
   function say(s: CallSession, text: string): string {
@@ -233,6 +255,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
       liveNote,
     };
     deps.store.set(addCall(deps.store.get(), call));
+    noticeScreened(s.callId);
     if (action === 'block') noticeBlocked(s.callId);
   }
 
@@ -311,6 +334,8 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
       forwardedFrom: c.forwardedFrom,
       stirVerstat: c.stirVerstat,
       stir: c.stir,
+      fromCity: c.fromCity,
+      fromState: c.fromState,
       startedAt: now,
       lookup: startLookups(
         { lookups: deps.lookups, networkSource: deps.networkSource, allowLookup, timeoutMs: deps.lookupTimeoutMs },
@@ -362,9 +387,17 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     const input = digits !== '' ? codeInputFromDigits(digits) : speech !== '' ? codeInputFromSpeech(speech) : null;
 
     if (input !== null) {
+      const now = deps.now();
+      // Requirement 35.2: while code entry is paused for everyone, nothing is checked and nothing is said about codes.
+      // The caller is screened like a caller with no code. What was typed or said is dropped, not kept as a name,
+      // because a code spoken as one word is a code.
+      if (codeEntryPaused(deps.store.get().codeGuard, now)) {
+        s.codeResult = 'paused';
+        return startInterview(s);
+      }
       const numberState = numberStateFor(s.from);
       const codes = deps.store.get().codes;
-      const now = deps.now();
+      const wrongBefore = s.codeState.wrongOnCall;
       let first: CodeCheckResult | undefined;
       let valid: CodeCheckResult | undefined;
       for (const candidate of input.candidates) {
@@ -381,7 +414,11 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
         if (valid !== undefined || input.counts) {
           s.codeState = result.callState;
           numberStates.set(s.from, result.numberState);
+          // A code that was typed and not accepted: wrong, or refused because this call or number is locked.
+          if (valid === undefined) s.codeResult = 'wrong';
         }
+        // Requirement 35.1: a wrong entry that was really checked counts across all callers.
+        if (valid === undefined && input.counts && result.callState.wrongOnCall > wrongBefore) recordGlobalWrongEntry(now);
         const outcome = result.outcome.outcome;
         // The code itself is never put in the transcript (Requirement 3.5).
         if (outcome === 'valid' && valid !== undefined) return validCode(s, valid);
@@ -402,9 +439,25 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     return startInterview(s, undefined, digits === '' && speech !== '' ? speech : undefined);
   }
 
+  // Count one wrong entry for all callers. The entry that starts a pause tells the owner, once (Requirement 35.3).
+  function recordGlobalWrongEntry(now: number): void {
+    const state = deps.store.get();
+    const r = recordWrongEntry(state.codeGuard, now);
+    deps.store.set({ ...state, codeGuard: r.guard });
+    if (!r.justTripped || deps.alerter === undefined || base === '') return;
+    try {
+      void deps.alerter.alert(buildCodesPausedAlert({ baseUrl: base })).catch(() => undefined);
+    } catch {
+      // A failed alert changes nothing: the pause is already saved.
+    }
+  }
+
   function validCode(s: CallSession, result: CodeCheckResult): string {
     const outcome = result.outcome;
     if (outcome.outcome !== 'valid') return voicemailVerbs(s.callId);
+    s.codeResult = 'valid';
+    // Requirement 35.12: a one-time code is spent now, before anything else can happen, so a second call cannot use it.
+    deps.store.set(markCodeSpent(deps.store.get(), outcome.codeId, deps.now()));
     s.accessCodeName = outcome.name;
     s.phraseCodeId = outcome.codeId;
     // Requirement 27: with a family phrase set, a caller the code let in is first asked what the call is about.
@@ -954,6 +1007,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
       decoy: { startedAt: now, durationSec: 0, turns: 0, recording: deps.rest === undefined ? 'not_configured' : 'started' },
     };
     deps.store.set(addCall(deps.store.get(), call));
+    noticeScreened(s.callId);
     // Only decoy calls are recorded, as report evidence (Requirement 11.2). The notice at the start of the call covered it.
     if (deps.rest !== undefined) {
       deps.rest.startRecording(s.callSid, url('decoy-recording', { callId: s.callId })).catch(() => {
@@ -1406,6 +1460,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
       telephony: callInfo(s),
     };
     deps.store.set(addCall(deps.store.get(), call));
+    noticeScreened(s.callId);
   }
 
   // A webhook arrived for a step the call is no longer on. Never drop the caller.

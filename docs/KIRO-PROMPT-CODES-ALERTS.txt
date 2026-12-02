@@ -1,0 +1,28 @@
+Access codes and owner caller summary: stop code guessing by bots, add temporary codes, and give the owner a caller summary. Spec first. Read .kiro/steering (all), .kiro/specs/ghost-operator (requirements.md, design.md, tasks.md), src/engine/codes.ts, src/engine/types.ts, src/telephony/flow.ts (the code gather), src/owner/lists.ts, src/owner/alerts.ts, src/owner/push.ts, src/owner/card.ts, src/owner/sms-reply.ts, src/lookup (all), src/server/owner-dashboard.ts, src/server/simulator.ts, src/server/sim-scenarios.ts, docs/THREAT-MODEL.md.
+
+Why: a real forwarded test call on 2026-12-02 showed Twilio gives the caller number, ForwardedFrom, and FromCity, FromState, FromZip on every call (STIR/SHAKEN verification is blank on forwarded calls). The owner asked: why did I not get a summary of who called, how many codes does it accept, can a bot blast a million codes, and can I send a person a temporary code to get through.
+
+Today: codes are 4 digits; 3 wrong per call; 3 wrong-code calls from one number in 24 hours locks that number for a day. There is no limit across numbers, so a bot calling from about 1,100 numbers can try all 10,000 codes in a day.
+
+C1. Stop code guessing across numbers.
+- Add a limit on wrong code entries across all callers for one owner (start at 10 wrong in any rolling hour; one named constant). Past the limit, code entry is switched off for 1 hour for every caller: the caller hears the normal screening (never told why, never told a code was close), the owner gets one alert (not one per try) saying codes are paused because of many wrong tries, and a code-holder still gets screened normally. Lockout state survives a server restart the same way the per-number state does.
+- New codes are 6 digits. Existing 4-digit codes keep working until the owner changes them, and the owner desk shows a plain note suggesting a 6-digit code. The call gather accepts 4 or 6 digits (finishOnKey or the right numDigits handling; say which and why).
+- Red tests first: 10 numbers each trying wrong codes trip the global pause; a correct code during the pause does not skip screening; the pause ends after the hour; per-number and per-call limits still work as before.
+- Answer in the summary: worst case guesses per day for a bot with unlimited numbers, before and after.
+
+C2. Temporary codes the owner sends a person.
+- On the owner desk (owner key required), "Make a one-time code": a name, a 6-digit random code made on the server, an expiry (choices: 1 hour, 24 hours, 7 days; default 24 hours) and one use by default. The code is shown once to the owner with a plain share line they can copy ("Call <owner's Ghost Operator number> and type <code> when asked"), then only its salted hash is stored, like other codes.
+- After one successful use the code is spent; using it again counts as a wrong code. The owner can revoke it early. The desk lists temporary codes with name, expiry and used or not (never the value).
+- Red tests first: a spent code fails; an expired code fails; the value is never stored or logged; the share line has no em dash.
+
+C3. Caller summary for the owner.
+- For each screened call, build a caller summary: number, city and state from Twilio's From fields (say "unknown" when blank), forwarded from, line type from the lookup if available, FTC complaint result, spam or scam verdict, the code result (none, valid code with its name, wrong code, paused), and what the caller said their name was if they said it.
+- Show it at the top of the call's review card on the owner desk, in large plain type.
+- Follow the steering on alerts: if the steering keeps names, numbers and words out of push bodies, keep it that way (push says "New call screened, open Ghost Operator") and put the summary only behind the owner key; if email alerts may carry it under the steering, add it to the email; otherwise say so and do not. Quote the steering line you followed.
+- Red tests first: the summary for a call with FromCity "FORNEY", FromState "TX", ForwardedFrom set and no verification shows those and says caller ID was not checked; push bodies still carry no number or name.
+
+C4. Owner text alert, built but off.
+- An SMS caller summary to the owner's own phone, off by default, needing OWNER_SMS_ALERTS=true, a separate sending number in OWNER_SMS_FROM, and carrier approval (reuse the SMS_CARRIER_VERIFICATION=approved pattern in sms-reply.ts). Never send from a number used for anything else; never send to anyone but the owner's saved number. Short message, no links except the owner desk check-page link through the link guard. Rate limited (at most 1 text per call, 30 a day).
+- Red tests first: with any setting missing nothing is sent; the text never includes the access code value.
+
+Rules: tests first and seen failing; no em dashes, never "calling from"; edit with file tools; no new dependencies; mark new tasks in tasks.md. Run npm run eval (every number must stay identical; compare evals/results.json and say if any moved and why), npm run pitch-facts, npm run gate (exit code, test count) and npm run e2e (count). Add one line to docs/KIRO-LOG.md under ## Sessions dated 2026-12-02. List threat model changes for Claude Code to write. Stop and summarize per item with what is not done and not verified.

@@ -142,6 +142,13 @@ export interface CodeRecord {
   readonly salt: string;
   readonly expiresAt?: number;
   readonly revokedAt?: number;
+  // Requirement 35. How many characters the value had, saved at creation so the desk can suggest 6 digits. Old records have none.
+  readonly length?: number;
+  // A code the owner made for one person (Requirement 35.10). Listed on the desk apart from the standing codes.
+  readonly temporary?: boolean;
+  // Spent after the first successful use. A spent code counts as a wrong code when used again.
+  readonly oneTime?: boolean;
+  readonly usedAt?: number;
 }
 
 export interface CallAttemptState {

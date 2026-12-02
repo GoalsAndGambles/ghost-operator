@@ -38,17 +38,17 @@
   ],
   "kiro": {
     "requirements": {
-      "count": 34,
+      "count": 35,
       "ears": {
         "id": "23.6",
         "text": "WHEN the owner removes the contact THE SYSTEM SHALL stop alerts at once and invalidate the contact's links."
       }
     },
     "tasks": {
-      "done": 62,
-      "total": 63,
-      "subDone": 142,
-      "subTotal": 142
+      "done": 69,
+      "total": 70,
+      "subDone": 155,
+      "subTotal": 155
     },
     "steering": {
       "count": 6,
@@ -116,8 +116,8 @@
       "publish_watchlist"
     ],
     "tests": {
-      "testFiles": 141,
-      "propertyAsserts": 199
+      "testFiles": 152,
+      "propertyAsserts": 204
     },
     "bugfixSpecs": 2,
     "propertyCaught": {
@@ -137,6 +137,7 @@
       "Family phrase behind the access code",
       "Call screen",
       "Link guard (\"The ghost is checking this link first\")",
+      "Code limits and caller summary",
       "Call alerts",
       "In your own voice, if you choose"
     ],

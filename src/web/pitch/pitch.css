@@ -227,3 +227,6 @@
   .pitch *, .pitch *::before, .pitch *::after { animation: none !important; transition: none !important; }
   .cue { opacity: 1; }
 }
+
+/* The last scene lists every feature not yet tried on a real phone. The list grows with each feature, so its rows are a little tighter to keep the scene above the controls at 1280 by 720. */
+.scene ul.tight-list li { line-height: 1.3; }

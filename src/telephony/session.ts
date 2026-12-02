@@ -6,7 +6,7 @@
 
 import { randomBytes } from 'node:crypto';
 import type { CallAttemptState, Decision, Signals, SlotAnswer, Slot, StirVerstat } from '../engine/types.js';
-import type { TranscriptTurn } from '../owner/calls.js';
+import type { CodeResult, TranscriptTurn } from '../owner/calls.js';
 import type { BotTiming } from './bot-live.js';
 import type { LookupBundle } from './lookups.js';
 
@@ -35,10 +35,15 @@ export interface CallSession {
   readonly forwardedFrom?: string;
   readonly stirVerstat?: string;
   readonly stir: StirVerstat;
+  // What Twilio reported for the number (Requirement 35.14).
+  readonly fromCity?: string;
+  readonly fromState?: string;
   readonly startedAt: number;
   lastTouchAt: number;
   phase: Phase;
   codeState: CallAttemptState;
+  // What happened with an access code on this call (Requirement 35.14). Never the value.
+  codeResult: CodeResult;
   codeSilences: number;
   accessCodeName?: string;
   // Family phrase (Requirement 27). The code's record id, what the caller said the call is about, the answers so far
@@ -88,6 +93,8 @@ export interface SessionInit {
   readonly forwardedFrom?: string;
   readonly stirVerstat?: string;
   readonly stir: StirVerstat;
+  readonly fromCity?: string;
+  readonly fromState?: string;
   readonly startedAt: number;
   readonly lookup: Promise<LookupBundle>;
 }
@@ -132,6 +139,7 @@ export function createSessionStore(now: () => number): SessionStore {
         lastTouchAt: init.startedAt,
         phase: 'code',
         codeState: { wrongOnCall: 0, callLocked: false },
+        codeResult: 'none',
         codeSilences: 0,
         purposeSilences: 0,
         phraseSays: [],
