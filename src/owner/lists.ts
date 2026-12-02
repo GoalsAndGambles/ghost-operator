@@ -13,6 +13,8 @@ import type { OwnerState } from './state.js';
 import { isReportWorthy } from '../report/draft.js';
 import type { ReportKind } from '../report/draft.js';
 import { buildCallSummary, summaryContextFor } from './summary.js';
+import { claimOfCall, type Claim } from './claims.js';
+import { unansweredHits } from './guard.js';
 
 export type ListName = 'allow' | 'block';
 
@@ -147,6 +149,10 @@ export interface LogEntry {
   readonly filed: Readonly<Partial<Record<ReportKind, number>>>;
   // One plain line about what was done (the plain summary headline, Requirement 21).
   readonly headline: string;
+  // Who the caller said they were, from words the engine already detects (Requirement 33). A label only.
+  readonly claim: Claim;
+  // A live call guard warning on this call is still unanswered. The log filter never hides such a call.
+  readonly warning: boolean;
 }
 
 // Newest first. Calls still on hold are not in the log yet.
@@ -168,6 +174,8 @@ export function decisionLog(state: OwnerState): LogEntry[] {
       reportReady: isReportWorthy(call),
       filed: state.reportsFiled[call.id] ?? {},
       headline: buildCallSummary(call, summaryContextFor(state, call)).headline,
+      claim: claimOfCall(call),
+      warning: call.guard !== undefined && unansweredHits(call.guard).length > 0,
     });
   }
   return entries.sort((a, b) => b.decidedAt - a.decidedAt);

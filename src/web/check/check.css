@@ -1,0 +1,13 @@
+/* The link check page (Requirement 29). Builds on call.css: 20 px body text, 32 px or larger headings, 64 px full
+   width buttons, 16 px between them. Palette contrast is the call screen's (text #f4efdc on #0b120d, about 16:1). */
+.ck .cs-heading { font-size: 2rem; }
+.ck-domain { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0; line-height: 1.2; overflow-wrap: anywhere; }
+.ck-reg { font-size: 2.25rem; font-weight: bold; color: #fff; }
+.ck-rest { font-size: 1.25rem; color: var(--cs-text); }
+.ck-note, .ck-why-not { border-left: 6px solid var(--cs-brass); padding-left: 0.6em; }
+.ck-limit { color: var(--cs-text); border-top: 1px solid var(--cs-brass-dark); padding-top: 0.6em; }
+.ck-small { font-weight: normal; }
+.ck .cs-btn.ck-link { text-decoration: none; display: flex; align-items: center; justify-content: center; }
+.ck a { color: var(--cs-text); }
+.ck .cs-confirm h2 { font-size: 1.6rem; }
+.ck .cs-confirm h2:focus { outline: none; }

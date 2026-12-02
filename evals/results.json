@@ -334,6 +334,22 @@
       ]
     }
   },
+  "email": {
+    "total": 29,
+    "real": 14,
+    "scam": 15,
+    "realFlagged": 2,
+    "realFlaggedIds": [
+      "e-real-water-bill",
+      "e-real-paypal-receipt"
+    ],
+    "scamsCaught": 13,
+    "scamsMissed": 2,
+    "missedIds": [
+      "e-scam-sweepstakes-soft",
+      "e-scam-inheritance-soft"
+    ]
+  },
   "guard": {
     "replayedReal": {
       "total": 53,

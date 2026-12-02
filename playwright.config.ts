@@ -29,6 +29,10 @@ export const PITCH_CONTROLS_PORT = 3207;
 // The call screen specs (task 46 to 48) play several simulator calls per run. Two bare servers keep each one under the simulator rate limit (30 a minute per client).
 export const CALL_PHONE_PORT = 3208;
 export const CALL_WIDE_PORT = 3209;
+// The link guard, practice and email check specs (tasks 52 to 54) each have their own bare server, so the simulator rate limit is never shared.
+export const LINK_PORT = 3210;
+export const PRACTICE_PORT = 3211;
+export const EMAIL_PORT = 3212;
 export const E2E_TWILIO_TOKEN = 'e2e-twilio-token-fixture';
 export const E2E_OWNER_KEY = 'e2e-owner-key-fixture';
 export const E2E_LINK_SECRET = 'e2e-link-secret-fixture-not-real-0001';
@@ -122,6 +126,26 @@ export default defineConfig({
       command: serverCommand,
       url: `http://localhost:${CALL_WIDE_PORT}/health`,
       env: { ...BLANK, PORT: String(CALL_WIDE_PORT) },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },    {
+      command: serverCommand,
+      url: `http://localhost:${LINK_PORT}/health`,
+      env: { ...BLANK, PORT: String(LINK_PORT) },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: serverCommand,
+      url: `http://localhost:${PRACTICE_PORT}/health`,
+      env: { ...BLANK, PORT: String(PRACTICE_PORT) },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: serverCommand,
+      url: `http://localhost:${EMAIL_PORT}/health`,
+      env: { ...BLANK, PORT: String(EMAIL_PORT) },
       reuseExistingServer: false,
       timeout: 60_000,
     },    {

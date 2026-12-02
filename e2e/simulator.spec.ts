@@ -37,7 +37,7 @@ test.beforeEach(async ({ page }) => {
 test('the simulator loads with no environment variables and lists every scenario', async ({ page }) => {
   const seen = watchRequests(page);
   await page.reload();
-  await expect(page.locator('#scenario-buttons button')).toHaveCount(10);
+  await expect(page.locator('#scenario-buttons button')).toHaveCount(12);
   await expect(page.locator('#demo-code')).not.toBeEmpty();
   await expect(page.getByText('Everything here is simulated')).toBeVisible();
   expect(seen.errors).toEqual([]);
@@ -96,7 +96,8 @@ test('a scam text: red flags, the link domain is plain text and is never request
   await expect(page.getByRole('heading', { name: 'Red flags found' })).toBeVisible();
   await expect(page.locator('#output code', { hasText: 'bit.ly' })).toBeVisible();
   await expect(page.getByText('Nothing was sent, opened or fetched.')).toBeVisible();
-  await expect(page.locator('#output a')).toHaveCount(0);
+  // A guarded link (Requirement 29) is a same-origin check page link. No live link to the raw address exists.
+  await expect(page.locator('#output a[href^="http"]')).toHaveCount(0);
   expect(seen.external).toEqual([]);
 });
 
@@ -105,7 +106,8 @@ test('a lookalike delivery text: flags the lookalike domain and opens nothing', 
   await play(page, 'A lookalike delivery text');
   await expect(page.getByRole('heading', { name: 'Red flags found' })).toBeVisible();
   await expect(page.locator('#output code', { hasText: 'fedex-redelivery.top' })).toBeVisible();
-  await expect(page.locator('#output a')).toHaveCount(0);
+  // A guarded link (Requirement 29) is a same-origin check page link. No live link to the raw address exists.
+  await expect(page.locator('#output a[href^="http"]')).toHaveCount(0);
   expect(seen.external).toEqual([]);
   expect(seen.errors).toEqual([]);
 });

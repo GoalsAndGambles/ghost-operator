@@ -72,6 +72,9 @@
 .cs-btn-main.cs-btn-block { background: #7a0f0f; }
 .cs-btn-known { background: #000; color: #fff; border-color: #fff; }
 .cs-btn-xl { min-height: max(5rem, 4em); font-size: 1.3em; }
+/* A link drawn as a button (guarded links, Practice spotting scams): same size as the buttons, no underline. */
+.cs a.cs-btn { display: flex; align-items: center; justify-content: center; text-decoration: none; color: var(--cs-text); }
+.cs-links { display: flex; flex-direction: column; gap: 0.5em; }
 .cs-tools { margin-top: 0.25em; }
 .cs-btn-tool { background: var(--cs-bg); color: var(--cs-text); border-color: var(--cs-brass-dark); font-weight: normal; }
 

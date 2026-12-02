@@ -52,6 +52,8 @@ import { normalizeNumber } from '../owner/lists.js';
 import { DEMO_CODE, DEMO_CODE_NAME, DEMO_PHRASE_ANSWER, DEMO_PHRASE_QUESTION, SIM_SCENARIOS } from './sim-scenarios.js';
 import { buildCallSummary, buildTextSummary, type PlainSummary } from '../owner/summary.js';
 import { clientKey, readJsonBody, sendJson } from './http-util.js';
+import { guardedLinksIn, type GuardedLink } from '../owner/link-check.js';
+import { DEMO_LINK_SECRET } from './demo-links.js';
 import type { RateLimiter } from './rate-limit.js';
 
 const SLOTS: readonly Slot[] = ['name', 'target', 'reason', 'source', 'callback'];
@@ -422,9 +424,11 @@ export interface SimTextResult {
   readonly advice: readonly string[];
   readonly verdict: string;
   readonly plainSummary: PlainSummary;
+  // The links in the text as guarded links, signed for the demo sandbox (Requirement 29). Never the raw address.
+  readonly guardedLinks: readonly GuardedLink[];
 }
 
-export function runSimText(raw: unknown): ParseResult<SimTextResult> {
+export function runSimText(raw: unknown, links?: { readonly secret: string; readonly now: number }): ParseResult<SimTextResult> {
   const text = typeof raw === 'string' ? raw.slice(0, MAX_TEXT_CHARS) : '';
   if (text.trim().length === 0) return { ok: false, error: 'Paste or type a text message.' };
   const review = reviewSms(text);
@@ -442,6 +446,7 @@ export function runSimText(raw: unknown): ParseResult<SimTextResult> {
       advice,
       verdict: review.suspicious ? 'Red flags found' : 'No red flags found',
       plainSummary: buildTextSummary({ review, simulated: true }, { sharingOn: false }),
+      guardedLinks: links === undefined ? [] : guardedLinksIn(text, links.secret, links.now),
     },
   };
 }
@@ -471,7 +476,7 @@ export function createSimRoutes(limiter: RateLimiter, now: () => number) {
         else sendJson(res, 200, { ok: true, result: runSimCall(parsed.value, now()) });
         return true;
       }
-      const t = runSimText(body.value['text']);
+      const t = runSimText(body.value['text'], { secret: DEMO_LINK_SECRET, now: now() });
       if (!t.ok) sendJson(res, 400, { ok: false, error: t.error });
       else sendJson(res, 200, { ok: true, result: t.value });
       return true;

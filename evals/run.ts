@@ -18,6 +18,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
+import { printEmails } from './email.js';
 import {
   decide,
   defaultRules,
@@ -666,6 +667,9 @@ function runEval(): void {
   console.log('');
   console.log('=== LIVE CALL GUARD (evals/guard plus every real caller above, SIMULATED, replayed as connected-call transcripts) ===');
   printGuard();
+  console.log('');
+  console.log('=== EMAILS (evals/email, SIMULATED, written before the email flags were run) ===');
+  printEmails();
 }
 
 function runSet(dir: string, withNetwork: boolean): void {

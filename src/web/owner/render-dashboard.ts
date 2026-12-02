@@ -4,9 +4,13 @@ import { escapeHtml } from './render.js';
 import { plainAction } from '../shared/labels.js';
 import { renderFamilyPhrase, type FamilyPhraseOptions, type FamilyPhrasePageView } from './render-phrase.js';
 import type { LogEntry, PublicCode } from '../../owner/lists.js';
+import { CLAIMS, CLAIM_LABEL, claimCounts, filterLog, type ClaimFilter } from '../../owner/claims.js';
 import type { CallbackEntry } from '../../owner/state.js';
 import type { PasteReview, TextRecord } from '../../owner/texts.js';
 import type { GuardWarning } from '../../owner/guard.js';
+import type { GuardedLinkView } from '../shared/link-href.js';
+import type { MonthReport } from '../../owner/month-report.js';
+import { renderGuardedLinks, type ApprovedSiteView } from './render-links.js';
 
 export interface DashboardData {
   readonly log: readonly LogEntry[];
@@ -14,7 +18,11 @@ export interface DashboardData {
   readonly block: readonly string[];
   readonly callbacks: readonly CallbackEntry[];
   readonly codes: readonly PublicCode[];
-  readonly texts: readonly TextRecord[];
+  readonly texts: readonly (TextRecord & { readonly guardedLinks?: readonly GuardedLinkView[] })[];
+  // Sites the owner approved in the link guard (Requirement 29).
+  readonly approvedSites?: readonly ApprovedSiteView[];
+  // The monthly report (Requirement 32), counted from the store.
+  readonly month?: MonthReport;
   readonly sms: { readonly repliesPending: boolean; readonly notice?: string };
   readonly settings?: { readonly liveGuard: boolean; readonly available: boolean };
   readonly guardWarnings?: readonly GuardWarning[];
@@ -46,10 +54,27 @@ const ACTION_LABEL: Readonly<Record<string, string>> = {
   block: 'Block',
 };
 
-export function renderLog(log: readonly LogEntry[]): string {
-  if (log.length === 0) return '<h2>Decision log</h2><p class="note">No decided calls yet.</p>';
+// Plain buttons, not tabs, with a count on each: who the caller said they were (Requirement 33). A call with an
+// unanswered warning is always listed, whatever button is pressed.
+function claimButtons(log: readonly LogEntry[], filter: ClaimFilter): string {
+  const counts = claimCounts(log);
   return (
-    '<h2>Decision log</h2><ul class="plain">' +
+    '<div class="claim-filter" role="group" aria-label="Who they say they are"><p class="note">Who they say they are:</p><p class="row">' +
+    (['all', ...CLAIMS] as const)
+      .map((c) => '<button type="button" class="small" data-claim="' + c + '" aria-pressed="' + (c === filter) + '">' + CLAIM_LABEL[c] + ' (' + counts[c] + ')</button>')
+      .join('') +
+    '</p></div>'
+  );
+}
+
+export function renderLog(all: readonly LogEntry[], filter: ClaimFilter = 'all'): string {
+  if (all.length === 0) return '<h2>Decision log</h2><p class="note">No decided calls yet.</p>';
+  const log = filterLog(all, filter);
+  const hidden = all.length - log.length;
+  return (
+    '<h2>Decision log</h2>' + claimButtons(all, filter) +
+    (hidden > 0 ? '<p class="note" role="status">Showing ' + log.length + ' of ' + all.length + ' calls.</p>' : '') +
+    '<ul class="plain">' +
     log
       .map(
         (e) =>
@@ -58,7 +83,9 @@ export function renderLog(log: readonly LogEntry[]): string {
           (e.decidedBy === 'owner' ? 'you decided' : e.decidedBy === 'rules' ? 'decided right away by the rules' : e.decidedBy === 'caller' ? 'chosen by the caller' : 'decided by the 45 second rule') +
           '. Suggested: ' + escapeHtml(plainAction(e.recommended)) + ' (risk ' + escapeHtml(e.risk) + ').' +
           (e.codeName ? ' Access code used: ' + escapeHtml(e.codeName) + '.' : '') +
-          '</span><br><span class="note">' + e.reasons.map(escapeHtml).join(' ') + '</span></div>' +
+          ' Says they are: ' + CLAIM_LABEL[e.claim] + '.' +
+          '</span><br><span class="note">' + e.reasons.map(escapeHtml).join(' ') + '</span>' +
+          (e.warning ? '<br><strong>A scam warning on this call is still waiting for you.</strong>' : '') + '</div>' +
           '<span class="row">' +
           (e.reportReady ? '<button type="button" class="small" data-open-report="' + escapeHtml(e.callId) + '">' + (e.filed.ftc !== undefined || e.filed.dnc !== undefined ? 'Report (marked filed)' : 'Report ready, tap to file') + '</button>' : '') +
           '<button type="button" class="small" data-open-card="' + escapeHtml(e.callId) + '">Open card</button></span></li>',
@@ -163,16 +190,17 @@ function missingNote(lookup: { missing: readonly string[] } | undefined): string
     : '';
 }
 
-export function renderPasteResult(r: PasteReview): string {
+export function renderPasteResult(r: PasteReview & { readonly guardedLinks?: readonly GuardedLinkView[] }, demoSession?: string): string {
   return (
     '<section class="panel" aria-label="Pasted text review"><h3>' + (r.suspicious ? 'Red flags found' : 'No red flags found') + '</h3>' +
     flagList([...r.review.flags, ...r.lookupFlags]) + domainList(r.review.domains) +
     (r.numbers.length > 0 ? r.numbers.map((n) => missingNote(n.lookup)).join('') : '') +
+    renderGuardedLinks(r.guardedLinks, demoSession) +
     '<ul>' + r.advice.map((a) => '<li>' + escapeHtml(a) + '</li>').join('') + '</ul></section>'
   );
 }
 
-export function renderTexts(data: DashboardData): string {
+export function renderTexts(data: DashboardData, demoSession?: string): string {
   const notice = data.sms.repliesPending
     ? '<p class="note" role="status"><strong>Text replies:</strong> ' + escapeHtml(data.sms.notice ?? 'replies pending carrier approval') +
       '. No text is sent from this number.</p>'
@@ -196,7 +224,7 @@ export function renderTexts(data: DashboardData): string {
                       : 'No red flags') +
               '</span><br><span class="note">' + escapeHtml(when(x.receivedAt)) + '</span>' +
               '<p>' + escapeHtml(x.body) + '</p>' +
-              flagList([...x.review.flags, ...x.lookupFlags]) + domainList(x.review.domains) + missingNote(x.sender) +
+              flagList([...x.review.flags, ...x.lookupFlags]) + domainList(x.review.domains) + renderGuardedLinks(x.guardedLinks, demoSession) + missingNote(x.sender) +
               '<p class="note">Reply: ' + escapeHtml(x.reply.why ?? (x.reply.status === 'sent' ? 'a screening question was sent' : 'none')) + '</p>' +
               '</div></li>',
           )
@@ -209,6 +237,19 @@ export function renderTexts(data: DashboardData): string {
     '<p><button type="submit" class="small primary">Review</button></p></form><p id="paste-error" class="error" role="alert"></p><div id="paste-result" aria-live="polite"></div>'
   );
 }
+// Check an email (Requirement 31): paste the sender, the subject and the message. Read as text only.
+export function renderEmailTab(): string {
+  return (
+    '<h2>Check an email</h2>' +
+    '<p class="note">Paste what you see in an email you are unsure about. Ghost Operator does not read or change your mailbox, and nothing you paste is saved. Links are read as text and never opened. Forwarding emails to a real inbox is future work and is not built.</p>' +
+    '<form id="email-form"><div><label for="email-from">Sender (the From line)</label><input id="email-from" type="text" maxlength="300" autocomplete="off" placeholder="Name &lt;name@example.com&gt;"></div>' +
+    '<div><label for="email-subject">Subject</label><input id="email-subject" type="text" maxlength="300" autocomplete="off"></div>' +
+    '<div><label for="email-body">Message</label><textarea id="email-body" rows="6" maxlength="5000"></textarea></div>' +
+    '<div><label for="email-headers">Headers (optional, only needed to see a different reply-to)</label><textarea id="email-headers" rows="3" maxlength="3000" placeholder="Reply-To: name@example.com"></textarea></div>' +
+    '<p><button type="submit" class="small primary">Check this email</button></p></form><p id="email-error" class="error" role="alert"></p><div id="email-result"></div>'
+  );
+}
+
 // Safety settings: the live call guard (Requirement 22.1). Off unless the owner turns it on.
 export function renderSettings(data: DashboardData, phraseOpts: FamilyPhraseOptions = {}): string {
   const s = data.settings ?? { liveGuard: false, available: false };

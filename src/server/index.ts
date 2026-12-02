@@ -17,6 +17,8 @@ import { securityHeaders } from "./security-headers.js";
 import { createSimRoutes } from "./simulator.js";
 import { createSetupRoutes } from "./setup-route.js";
 import { createDemoRoutes, type DemoDeskLimits } from "./demo-desk.js";
+import { createLinkRoutes } from "./link-routes.js";
+import { createPracticeRoutes } from "./practice.js";
 import { createSmsRoutes } from "./sms-route.js";
 import { createLookupsFromEnv, type LookupSet } from "../lookup/index.js";
 import { loadBadDomains } from "../lookup/domain-list.js";
@@ -262,7 +264,15 @@ export function createRequestHandler(options: AppOptions = {}) {
   });
   // The demo desk is given no store, lookups, Twilio client or key: see demo-desk.ts.
   const demoRoutes = createDemoRoutes({ now, stallBank: options.stallBank, limits: options.demoDesk });
-  const extra = [createSimRoutes(createRateLimiter(30, 60_000), now), createSetupRoutes(options.ghostNumber), demoRoutes, ...(options.extraRoutes ?? [])];
+  const staticRoot = options.staticDir ?? DEFAULT_STATIC_DIR;
+  // The link guard (Requirement 29): the check page gate, the JSON check and the share target.
+  const linkRoutes = createLinkRoutes({
+    real: { secret: linkSecret, store: ownerStore, now, badDomains: options.badDomains },
+    demo: demoRoutes.linkContext,
+    limiter: createRateLimiter(60, 60_000),
+    serveCheckPage: (res) => serveStatic(staticRoot, "/check.html", res),
+  });
+  const extra = [createSimRoutes(createRateLimiter(30, 60_000), now), createPracticeRoutes(createRateLimiter(30, 60_000), now), createSetupRoutes(options.ghostNumber), demoRoutes, ...(options.extraRoutes ?? [])];
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     try {
@@ -301,6 +311,9 @@ export function createRequestHandler(options: AppOptions = {}) {
         if (await smsRoutes(req, res, path)) return;
         sendJson(res, 404, { ok: false, error: "not found" });
         return;
+      }
+      if (path === "/check.html" || path === "/share" || path === "/api/link/check") {
+        if (await linkRoutes(req, res, path)) return;
       }
       if (path.startsWith("/api/")) {
         if (await handleOwnerRoute(deps, req, res, path)) return;

@@ -5,6 +5,7 @@
 import { writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { evaluateEmails, type EmailNumbers } from './email.js';
 import { evaluate, evaluateFamilyPhrase, evaluateGuard, loadBotContext, loadGuardScripts, loadSimulatedNetwork, loadSpoofContext, type EvalResult } from './run.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -56,6 +57,8 @@ export interface EvalResultsFile {
   readonly sets: readonly SetNumbers[];
   readonly guard: GuardNumbers;
   readonly familyPhrase: { readonly before: FamilyPhraseNumbers; readonly after: FamilyPhraseNumbers };
+  // The email eval (Requirement 31.4). A new block: every number above is unchanged.
+  readonly email: EmailNumbers;
 }
 
 function numbers(run: string, r: EvalResult): RunNumbers {
@@ -112,6 +115,7 @@ export function buildEvalResults(): EvalResultsFile {
     note: 'Simulated and scripted callers. Not real calls.',
     sets,
     familyPhrase: { before: phraseNumbers(false), after: phraseNumbers(true) },
+    email: evaluateEmails(),
     guard: {
       replayedReal: { total: g.replayedReal.total, warned: g.replayedReal.warned, warnedIds: g.replayedReal.warnedIds },
       newReal: { total: g.newReal.total, warned: g.newReal.warned, warnedIds: g.newReal.warnedIds },

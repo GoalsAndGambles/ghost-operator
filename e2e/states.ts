@@ -16,7 +16,7 @@ export async function forEachState(page: Page, check: (where: string) => Promise
   await at('home');
 
   await page.goto(`${BASE}/simulator.html`);
-  await expect(page.locator('.scenario-card')).toHaveCount(10);
+  await expect(page.locator('.scenario-card')).toHaveCount(12);
   await at('simulator-before');
   await page.getByRole('button', { name: 'Make your own caller' }).click();
   await expect(page.locator('#own-caller')).toBeVisible();
@@ -117,6 +117,10 @@ export async function forEachState(page: Page, check: (where: string) => Promise
   await page.goto(`${BASE}/owner.html?demo=1`);
   await expect(page.getByRole('heading', { name: 'Decision log' })).toBeVisible();
   await at('desk-log');
+  await page.getByRole('button', { name: /^Unknown \(/ }).click();
+  await expect(page.getByRole('button', { name: /^Unknown \(/ })).toHaveAttribute('aria-pressed', 'true');
+  await at('desk-log-filtered');
+  await page.getByRole('button', { name: /^All \(/ }).click();
   await page.getByRole('button', { name: /Report ready, tap to file/ }).first().click();
   await expect(page.getByText('Made-up call. Do not file this.')).toBeVisible();
   await page.getByRole('button', { name: 'Open card' }).first().click();
@@ -126,7 +130,7 @@ export async function forEachState(page: Page, check: (where: string) => Promise
   await at('desk-summary');
   for (const [name, ready] of [
     ['Texts', 'Texts'], ['Allow and block', 'Allow and block lists'], ['Callbacks', 'Callback list'],
-    ['Access codes', 'Access codes'], ['Scam network', 'Last 7 days'], ['Your voice', 'Step 1. Consent'],
+    ['Access codes', 'Access codes'], ['Scam network', 'Last 7 days'], ['Your voice', 'Step 1. Consent'], ['This month', 'This month'],
   ] as const) {
     await page.getByRole('button', { name, exact: true }).click();
     await expect(page.getByRole('heading', { name: ready }).first()).toBeVisible();
@@ -166,6 +170,57 @@ export async function forEachState(page: Page, check: (where: string) => Promise
   await page.getByRole('button', { name: 'See an incoming text' }).click();
   await expect(page.locator('#desk-phone [data-stage="text"]')).toBeVisible();
   await at('desk-call-screen-text');
+
+  // The link guard, the email check and the practice page (Requirements 29 to 31), all on the demo desk sandbox.
+  await page.getByRole('button', { name: 'Links', exact: true }).click();
+  await expect(page.locator('#approved-count')).toBeVisible();
+  await at('desk-links');
+  await page.getByLabel('Link', { exact: true }).fill('https://amazon-secure-login.com/verify');
+  await page.getByRole('button', { name: 'Check this link' }).click();
+  await page.locator('#link-result a', { hasText: 'Check first: amazon-secure-login.com' }).click();
+  await expect(page.getByRole('heading', { name: 'The ghost is checking this link first' })).toBeVisible();
+  await at('check-page-likely-scam');
+  await page.getByRole('button', { name: 'I still want to open it' }).click();
+  await expect(page.getByRole('heading', { name: 'Are you sure?' })).toBeVisible();
+  await at('check-page-are-you-sure');
+  await page.goto(`${BASE}/owner.html?demo=1`);
+  await page.getByRole('button', { name: 'Links', exact: true }).click();
+  await page.getByLabel('Link', { exact: true }).fill('https://shop.example.com/offer');
+  await page.getByRole('button', { name: 'Check this link' }).click();
+  await page.locator('#link-result a', { hasText: 'Check first: shop.example.com' }).click();
+  await expect(page.locator('.cs-verdict-word')).toHaveText('Looks safe so far');
+  await at('check-page-looks-safe');
+  await page.getByRole('button', { name: 'Approve this site from now on' }).click();
+  await expect(page.getByText('Done. This site is approved.')).toBeVisible();
+  await at('check-page-approved');
+  await page.goto(`${BASE}/check.html?t=not-a-token`);
+  await expect(page.getByRole('heading', { name: 'The ghost could not check this link' })).toBeVisible();
+  await at('check-page-error');
+
+  await page.goto(`${BASE}/owner.html?demo=1`);
+  await page.getByRole('button', { name: 'Check an email', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Check an email' })).toBeVisible();
+  await at('desk-email-form');
+  await page.getByLabel('Sender (the From line)').fill('Amazon Support <support@amazon-billing-help.com>');
+  await page.getByLabel('Subject').fill('Your account has been suspended');
+  await page.getByLabel('Message').fill('Verify your account at https://amazon-billing-help.com/verify or it will be closed.');
+  await page.getByRole('button', { name: 'Check this email' }).click();
+  await expect(page.getByRole('heading', { name: 'An email arrived' })).toBeVisible();
+  await at('desk-email-result');
+
+  await page.goto(`${BASE}/practice.html`);
+  await expect(page.getByRole('heading', { name: 'Round 1 of 8' })).toBeVisible();
+  await at('practice-question');
+  await page.getByRole('button', { name: 'Real', exact: true }).click();
+  await expect(page.getByText(/What to do:/)).toBeVisible();
+  await at('practice-answered');
+  for (let round = 1; round <= 8; round++) {
+    if (round > 1) await page.getByRole('button', { name: 'Real', exact: true }).click();
+    await page.getByRole('button', { name: round === 8 ? 'See my score' : 'Next round' }).click();
+  }
+  await expect(page.getByRole('heading', { name: /You spotted \d of 8/ })).toBeVisible();
+  await at('practice-score');
+
   await page.goto(`${BASE}/privacy.html`);
   await expect(page.locator('h1').first()).toBeVisible();
   await at('privacy');

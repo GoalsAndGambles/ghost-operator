@@ -11,6 +11,8 @@ import { renderReviewCard } from '../owner/render.js';
 import { SIM_END_MESSAGE, SIM_KNOWN_MESSAGE } from '../owner/render-guard.js';
 import { mountCallScreen, type CallScreenHandle } from './mount.js';
 import type { ScreenLine } from './render.js';
+import { demoSessionId } from '../owner/demo.js';
+import { toTextLinks } from '../shared/link-href.js';
 
 // The simulator returns the whole guard record at once. On a call the owner hears the warning some time
 // after answering, so the screen shows "You are talking" first and reveals the warning after this pause.
@@ -145,7 +147,8 @@ export function bringIntoView(host: HTMLElement): void {
 
 export function startTextScreen(host: HTMLElement, result: SimTextResult): PlayHandle {
   const mount = mountCallScreen(host, {});
-  mount.showText({ suspicious: result.review.suspicious, flags: result.review.flags.map((f) => f.text), simulated: true });
+  // The links in a simulated text are guarded links for the demo sandbox (Requirement 29.12).
+  mount.showText({ suspicious: result.review.suspicious, flags: result.review.flags.map((f) => f.text), simulated: true, links: toTextLinks(result.guardedLinks, demoSessionId()) });
   return { mount, stop: () => mount.destroy() };
 }
 

@@ -1,0 +1,15 @@
+/* This month (Requirement 32). On screen it is an ordinary panel. When printed, only the report is shown, in black on
+   white with no buttons, so it can go on the fridge or in an email to the family. */
+.month-lines { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; font-size: 1.15rem; }
+.month-lines li { border-left: 6px solid #8a6d2b; padding-left: 0.7rem; }
+.month-flags { font-size: 1.15rem; }
+
+@media print {
+  body * { visibility: hidden; }
+  .month, .month * { visibility: visible; }
+  .month { position: absolute; left: 0; top: 0; width: 100%; color: #000; background: #fff; padding: 1cm; }
+  .month .month-actions { display: none; }
+  .month .banner-sim { border: 2px solid #000; color: #000; background: #fff; }
+  .month-lines li { border-left-color: #000; }
+  .month .note { color: #000; }
+}

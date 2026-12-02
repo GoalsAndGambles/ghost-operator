@@ -280,3 +280,11 @@ Existing sets: the main set, holdout, holdout-2, holdout-3 and the guard set are
 G3 follow-up (lock rule): a locked code no longer sends every caller with that code to voicemail. Only a caller whose words trip the pressure rules goes to voicemail (with no question); a caller who does not connects as today. No holdout-4 number changes, because each eval caller is treated as its own day with no shared failed tries (said above); the lock is covered by tests/engine/family-phrase.test.ts and tests/telephony/family-phrase-flow.test.ts, not by an eval number. The 306 saved decisions on the four older sets are unchanged.
 
 Honest limits: the 11 real family callers are scripted by me; the pressure rule is phrase matching, so a scammer who words the ask politely gets through to the call-back advice only; the phrase answer is exact after normalization, so "it was Biscuit" fails; the Twilio phone flow now asks the question through one extra turn (What is the call about?), but the eval measures the rules on scripted words only, so nothing here is measured on a real call or real speech recognition.
+
+## 2026-12-02: email set (new, Requirement 31)
+
+Method: 29 scripted emails in evals/email/emails.json (14 real, 15 scam), SIMULATED, written before the email flags were run, scored by reviewEmail in evals/email.ts (rules only, no model). Flagged means at least one red flag. Nothing is blocked or deleted, because Ghost Operator does not touch a mailbox.
+
+Result: 2 of 14 real emails flagged (e-real-water-bill and e-real-paypal-receipt, both because the word payment is a pressure word), 13 of 15 scams caught, 2 missed (e-scam-sweepstakes-soft and e-scam-inheritance-soft, which have no link, threat or payment word). Labels and rules were not changed to improve this. No call, text or guard number changed: evals/results.json differs from the old file only by the added email block.
+
+A scripted set written by one person is not a measure of real mail. The practice page uses five of these emails and two texts and one call that the rules miss, and says so (The ghost missed this one too).

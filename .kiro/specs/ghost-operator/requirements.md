@@ -381,3 +381,64 @@ Acceptance criteria
 18. THE SYSTEM SHALL change presentation only: no engine decision, eval label, eval number, telephony call flow, alert text or existing API field changes. The only server change is to add fields the screen needs that the stored call already holds (the recorded decision and its source, whether the call is still connected, the recorded timeout action, and the list of connected calls in the owner state).
 19. THE existing dashboard, review card and simulator desktop layout SHALL keep working, and the links between them and the call screen SHALL be clear ("See the details", "Phone view", "Detailed view").
 20. THE SYSTEM SHALL prove criteria 2 to 17 with unit tests of the stage function and the plain words, and with Playwright at 375 by 812, 812 by 375 and 1280 by 720: every stage reachable in the simulator and the demo desk, button heights and gaps measured, font sizes measured, the warning holding focus, 200 percent zoom keeping every button in view, no horizontal scroll and no console error. Every stage SHALL be in e2e/states.ts so the contrast and target size walks cover it.
+
+## Requirement 29: Link guard ("The ghost is checking this link first")
+  **User story:** As an owner, I want a screen that says the ghost is checking a link before I go to it, so that a tap by accident on a scam link does not take me there. Once I have approved a site, I do not want the screen again for it.
+
+  Honest limit. A web app cannot catch every link tap on a phone. The guard protects the links Ghost Operator itself shows or sends (texts, emails, alerts, summaries and review cards) and any link the owner shares to it or pastes in. Catching taps in every app would need a phone app, a browser extension or a DNS filter. Those are future work and nothing here says or suggests they work today. This applies to the README, the design and the check page.
+
+  Acceptance criteria
+  1. THE SYSTEM SHALL make every link it renders or sends a guarded link: a same-origin page `/check.html?t=<token>`. THE SYSTEM SHALL NOT show the raw URL as a live link, anchor or `href` anywhere.
+  2. THE token SHALL be an HMAC (SHA-256, domain separated with its own tag, the same pattern as src/telephony/guard-link.ts) over the URL and an expiry, checked in constant time. A token whose HMAC, shape or expiry is wrong SHALL give a plain error page with no redirect, so the page cannot be an open redirect for arbitrary URLs.
+  3. WHEN the check page opens THE SYSTEM SHALL show the heading "The ghost is checking this link first", the domain large and plain (the registrable domain in bold, the rest smaller, an encoded (punycode) name shown decoded with a warning when it mixes scripts), the verdict in plain words ("Looks safe so far", "Not sure" or "Likely a scam") taken from analyzeLinks and reviewText only, the red flags as short lines, and "We did not open this link."
+  4. THE SYSTEM SHALL NOT fetch, preview, unfurl, resolve or look up a link: no server-side request to the URL, no DNS lookup and no shortener expansion.
+  5. WHEN the verdict is "Likely a scam" THE SYSTEM SHALL show "Do not open" as the largest button and a small "I still want to open it" that asks once more before it goes. WHEN the verdict is "Not sure" or "Looks safe so far" THE SYSTEM SHALL show "Open the link" and "Approve this site from now on".
+  6. WHEN the owner approves a site THE SYSTEM SHALL add its registrable domain to the owner's approved sites, and THEN a guarded link to that domain SHALL skip the check page and go straight there with a plain 303, only after the token checks out.
+  7. THE SYSTEM SHALL NEVER approve, and never skip the check page for, a domain flagged as a lookalike, an encoded name that mixes scripts, a raw IP address, a link shortener, a known bad domain, a link with a user name or password in it, a name with no dot, or a shared hosting domain, and SHALL say why on the page.
+  8. THE token minted by the public share route SHALL NOT skip the check page even for an approved site, so the share route is not an open redirect to approved sites.
+  9. THE SYSTEM SHALL show an "Approved sites" list on the owner page with the count and a "Remove" button for each, stored with the owner data, and in the demo desk and the simulator in the demo sandbox only. Approving and removing SHALL need the owner key.
+  10. THE manifest SHALL declare a Web Share Target so that on Android the owner can share a link or text from any app to Ghost Operator and land on the check page. The real Android share sheet is NOT verified by the tests, and the README SHALL say so.
+  11. THE owner page and the demo desk SHALL have a "Check a link" box that makes a guarded link from a pasted link.
+  12. THE simulator SHALL have a scenario where a text holds a lookalike link and the visitor taps it and sees the check page, and one where the link goes to an approved site and goes straight through. The straight through scenario SHALL be simulated and SHALL never leave the site in tests.
+  13. THE SYSTEM SHALL refuse javascript:, data:, file: and every other scheme that is not http or https, flag a link with credentials (user:pass@), cap a very long link, rate limit the check, share and approve routes, and write no URL into any log line or error page.
+  14. THE SYSTEM SHALL change no engine decision and no eval number. THE call screen text view SHALL render a link from a text only as a guarded link (this changes criterion 28.9 from no link at all to no raw link) and only when guarded links are given to it.
+  15. THE SYSTEM SHALL prove criteria 1 to 14 with unit and route tests, and with Playwright at 375 by 812, 812 by 375 and 1280 by 720 for the check page.
+
+## Requirement 30: Spot the scam practice
+  **User story:** As a visitor or an owner, I want to practice telling real calls, texts and emails from scams, so that I get better at it before it matters.
+
+  Acceptance criteria
+  1. THE SYSTEM SHALL provide a page `/practice.html`, linked from the home page, the demo desk and the call screen's "Done" stage, that plays 8 rounds, one at a time, of short calls, texts and emails taken from the simulator scenarios and a few new ones.
+  2. WHEN the visitor answers "Real" or "Scam" THE SYSTEM SHALL show the real engine's verdict in plain words, the red flags in plain words, and one sentence of what to do. At the end it SHALL show a plain score such as "You spotted 6 of 8".
+  3. THE page SHALL have no timers and no sound, and SHALL save nothing on the server.
+  4. THE answer key SHALL be the scenario's eval label ("real" or "scam"), never a hard coded verdict. A test SHALL fail when an item's label and the engine verdict disagree and the item has no note saying the engine misses it. WHEN an item has that note THE page SHALL say "The ghost missed this one too".
+  5. THE page SHALL follow the call screen's senior rules (20 px body text, 32 px headings, 64 px full width buttons, words and a shape, 7 to 1 contrast for warning text).
+  6. THE SYSTEM SHALL prove criteria 1 to 5 with unit tests and with Playwright at 375 by 812, 812 by 375 and 1280 by 720.
+
+## Requirement 31: Check an email
+  **User story:** As an owner, I want to paste an email I am unsure about and get the same plain check a text gets, so that I can see the signs before I click or reply.
+
+  Honest limit. Ghost Operator does not read the owner's mailbox and does not delete anything. Forwarding to a real inbox (for example Amazon SES inbound) is future work and is not built.
+
+  Acceptance criteria
+  1. THE owner page and the demo desk SHALL have a "Check an email" form for the sender line, the subject, the message and, optionally, pasted headers.
+  2. THE SYSTEM SHALL reuse reviewText and analyzeLinks, and add these email only flags: a display name that names a brand while the address domain does not match, a reply-to that differs from the sender (only when headers were pasted), "verify your account" style asks, gift card or wire asks, and attachment words such as "invoice.zip" or an ".html attachment".
+  3. THE result SHALL use the call screen's one screen text view with the heading "An email arrived", the verdict in plain words, the red flags and the buttons "Delete it" (advice only: we do not touch the mailbox) and "It is fine". Every link in the email SHALL be a guarded link from Requirement 29.
+  4. THE SYSTEM SHALL have evals/email with at least 12 real and 12 scam emails written for this, labelled, and `npm run eval` SHALL report false blocks, real emails flagged and missed scams for them the same way texts are reported. Existing eval numbers SHALL NOT change.
+  5. THE SYSTEM SHALL prove criteria 1 to 4 with unit and route tests and with Playwright at the three sizes.
+
+## Requirement 32: Monthly family report
+  **User story:** As an owner or a caretaker, I want a one page report of this month, so that I can see what the ghost did.
+
+  Acceptance criteria
+  1. THE owner page SHALL have a "This month" report built only from stored calls, texts and link checks: calls the ghost answered, scams stopped, warnings during calls, links checked and approved, each with one plain sentence, and the top three red flags seen.
+  2. THE report SHALL show no number that is not counted from the store, and SHALL say so in plain words when a count is zero.
+  3. THE report SHALL have a print friendly layout, and the demo desk SHALL show a demo version built from the seeded data.
+
+## Requirement 33: Who they say they are
+  **User story:** As an owner, I want to filter the decision log by who the caller said they were, so that I can find the bank calls or the delivery calls quickly.
+
+  Acceptance criteria
+  1. THE decision log SHALL have plain buttons (not tabs) "All", "Family", "Bank", "Delivery", "Government" and "Unknown" with a count on each, filtering by who the caller or sender claimed to be.
+  2. THE claim SHALL come only from words the engine already detects (pressure categories, brand names, the access code name and kin words) and SHALL change no decision.
+  3. THE filter SHALL NEVER hide a waiting call or an unanswered warning.

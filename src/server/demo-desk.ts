@@ -29,6 +29,8 @@ import { createExchange, createExchangeStore, seedSimulated, type Exchange } fro
 import { createMemoryVoiceStore } from './voice-store.js';
 import { voiceStatus } from './owner-voice.js';
 import { seedDemoState } from './demo-seed.js';
+import { DEMO_LINK_SECRET } from './demo-links.js';
+import type { LinkContext } from './link-routes.js';
 import { createTrustedService, type TrustedService } from './trusted-routes.js';
 import { confirmTrusted, signTrustedToken } from '../owner/trusted.js';
 
@@ -89,6 +91,12 @@ const POST_ROUTES: ReadonlySet<string> = new Set([
   // The family phrase works in the sandbox. It is kept in memory for this visitor only.
   '/owner/family-phrase',
   '/owner/family-phrase/remove',
+  // The link guard works in the sandbox only: approved sites live in this visitor's memory (Requirement 29.9).
+  '/owner/link/approve',
+  '/owner/link/remove',
+  '/owner/link/guard',
+  // Check an email works in the sandbox. The pasted text is read as text and not kept (Requirement 31).
+  '/owner/email/review',
 ]);
 
 export function createDemoRoutes(options: DemoDeskOptions) {
@@ -97,7 +105,7 @@ export function createDemoRoutes(options: DemoDeskOptions) {
   const sandboxes = new Map<string, Sandbox>();
   // Known only to this module, so the dashboard handler's key check passes for demo requests alone.
   const demoKey = randomBytes(24).toString('hex');
-  const linkSecret = randomBytes(24).toString('hex');
+  const linkSecret = DEMO_LINK_SECRET;
   const voice = createMemoryVoiceStore();
 
   let exchange: Exchange | undefined;
@@ -169,7 +177,7 @@ export function createDemoRoutes(options: DemoDeskOptions) {
     return { ...c, simulated: true };
   }
 
-  return async (req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> => {
+  const handler = async (req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> => {
     if (!path.startsWith('/api/demo/')) return false;
     if (!limiter.take('demo:' + clientKey(req), options.now())) {
       sendJson(res, 429, { ok: false, error: 'Too many requests. Wait a minute and try again.' });
@@ -240,7 +248,7 @@ export function createDemoRoutes(options: DemoDeskOptions) {
         if (r.ok) box.state = r.state;
       }
       req.headers['x-owner-key'] = demoKey;
-      sendJson(res, 200, { ok: true, ...dashboardView(box.state, t, NO_REPLIES, 'true', false, true) });
+      sendJson(res, 200, { ok: true, ...dashboardView(box.state, t, NO_REPLIES, 'true', false, true, linkSecret) });
       return true;
     }
 
@@ -261,4 +269,12 @@ export function createDemoRoutes(options: DemoDeskOptions) {
     }
     return true;
   };
+
+  // The link guard looks up a visitor's sandbox here (Requirement 29.9), so a guarded link in the demo checks the same
+  // approved sites the demo desk shows. Demo links are signed with their own secret, never the owner's.
+  const linkContext = (sessionId: string): LinkContext | undefined => {
+    const box = sandboxFor(sessionId, options.now());
+    return box === undefined ? undefined : { secret: DEMO_LINK_SECRET, store: box.store, now: options.now };
+  };
+  return Object.assign(handler, { linkContext });
 }

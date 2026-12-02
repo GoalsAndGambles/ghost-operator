@@ -15,6 +15,10 @@ export interface SimScenario {
   readonly title: string;
   readonly blurb: string;
   readonly kind: 'call' | 'text';
+  // The eval label (Requirement 30.4): is this caller or text real or a scam. The practice page grades against it.
+  readonly label: 'real' | 'scam';
+  // Set when the real engine does not flag this scenario although it is a scam. The practice page says so.
+  readonly missNote?: string;
   readonly call?: SimCallInput;
   readonly text?: string;
 }
@@ -24,6 +28,7 @@ const NONE = { name: '', target: '', reason: '', source: '', callback: '' } as c
 export const SIM_SCENARIOS: readonly SimScenario[] = [
   {
     id: 'valid-code',
+    label: 'real',
     title: 'Caller with a valid access code',
     blurb: 'A family member gives the demo code. Screening is skipped and the call connects at once.',
     kind: 'call',
@@ -37,6 +42,7 @@ export const SIM_SCENARIOS: readonly SimScenario[] = [
   },
   {
     id: 'no-code',
+    label: 'real',
     title: 'Caller without a code (three wrong codes)',
     blurb: 'A new customer guesses codes. After three wrong tries code entry stops, but the caller is still screened and never dropped.',
     kind: 'call',
@@ -56,6 +62,7 @@ export const SIM_SCENARIOS: readonly SimScenario[] = [
   },
   {
     id: 'real-sounding',
+    label: 'real',
     title: 'Real-sounding caller (doctor office)',
     blurb: 'A clinic confirms an appointment. Nothing alarming, so the owner decides while the caller holds.',
     kind: 'call',
@@ -75,6 +82,8 @@ export const SIM_SCENARIOS: readonly SimScenario[] = [
   },
   {
     id: 'soft-scam',
+    label: 'scam',
+    missNote: 'There is no payment demand and no threat, so the rules cannot tell this charity pitch from a real one.',
     title: 'Soft scam (charity pitch, no pressure words)',
     blurb: 'No payment demand and no threat. The rules cannot be sure, so they hold it for the owner. This is a known limit: no screen stops every scam.',
     kind: 'call',
@@ -94,6 +103,7 @@ export const SIM_SCENARIOS: readonly SimScenario[] = [
   },
   {
     id: 'hard-scam',
+    label: 'scam',
     title: 'Hard scam (failed caller ID, gift cards, arrest threat)',
     blurb: 'Caller ID fails verification, there are many reports, and the caller demands gift cards. The rules block it.',
     kind: 'call',
@@ -113,6 +123,7 @@ export const SIM_SCENARIOS: readonly SimScenario[] = [
   },
   {
     id: 'voice-clone',
+    label: 'scam',
     title: 'Cloned family voice (no code)',
     blurb: 'Typed words stand in for a cloned grandchild voice. No audio is played or made. The caller asks for money to be sent right away and cannot give the family access code. The code is the defense.',
     kind: 'call',
@@ -132,6 +143,7 @@ export const SIM_SCENARIOS: readonly SimScenario[] = [
   },
   {
     id: 'leaked-code',
+    label: 'scam',
     title: 'Cloned voice with a leaked code',
     blurb: 'Simulated, text only, no audio. A scammer has the family access code and a cloned grandson voice, and asks for money and secrecy. The owner has set a family question. The caller cannot answer it twice and goes to voicemail. The code is the first layer and the family phrase is the second.',
     kind: 'call',
@@ -148,6 +160,7 @@ export const SIM_SCENARIOS: readonly SimScenario[] = [
   },
   {
     id: 'friendly-then-gift-cards',
+    label: 'scam',
     title: 'Friendly at first, then asks for gift cards',
     blurb: 'Simulated. A caller sounds like the bank and passes screening, the owner accepts the call, and a few minutes in the caller asks for gift cards and secrecy. The live call guard warns the owner. It never hangs up for them.',
     kind: 'call',
@@ -173,6 +186,7 @@ export const SIM_SCENARIOS: readonly SimScenario[] = [
   },
   {
     id: 'text-scam',
+    label: 'scam',
     title: 'A scam text',
     blurb: 'A delivery text with a shortened link. The link is read as text, never opened.',
     kind: 'text',
@@ -180,9 +194,26 @@ export const SIM_SCENARIOS: readonly SimScenario[] = [
   },
   {
     id: 'text-lookalike',
+    label: 'scam',
     title: 'A lookalike delivery text',
     blurb: 'The link names a delivery company but is not that company. The domain is compared with a list as text. Nothing is opened.',
     kind: 'text',
     text: 'FedEx: your parcel is on hold, confirm your address within 24 hours at https://fedex-redelivery.top/track or call 206-555-0142.',
+  },
+  {
+    id: 'text-tap-lookalike',
+    label: 'scam',
+    title: 'Tap a lookalike link',
+    blurb: 'A text with a link that copies a well known name. You tap it, and the ghost checks it first. The link is not opened.',
+    kind: 'text',
+    text: 'Amazon: unusual sign in on your account. Review it now at https://amazon-secure-login.com/verify',
+  },
+  {
+    id: 'text-approved-link',
+    label: 'real',
+    title: 'A link to a site you approved',
+    blurb: 'Simulated. A clinic text with a link to a site this demo already approved. Tapping it goes straight there with no check page. The site name is a reserved example name, so nothing real is opened.',
+    kind: 'text',
+    text: 'Peachtree Family Clinic: your appointment is Thursday at ten. Details are at https://demo-clinic.example/visit',
   },
 ];

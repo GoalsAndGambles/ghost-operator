@@ -93,7 +93,7 @@ for (const size of SIZES) {
     test('the ghost answers, then it is your turn, with sizes that hold, a one step Block, and after the call', async ({ page }) => {
       const errors = watchErrors(page);
       await page.goto(`${base}/simulator.html`);
-      await expect(page.locator('.scenario-card')).toHaveCount(10);
+      await expect(page.locator('.scenario-card')).toHaveCount(12);
       await play(page, 'real-sounding');
 
       // Stage 1: only one button, the ghost, the lamp words, the number and the lines.
@@ -220,7 +220,7 @@ for (const size of SIZES) {
       expect(errors).toEqual([]);
     });
 
-    test('a text gets one screen with the verdict, the flags and two buttons, and no link', async ({ page }) => {
+    test('a text gets one screen with the verdict, the flags and two buttons, and only guarded links', async ({ page }) => {
       const errors = watchErrors(page);
       await page.goto(`${base}/simulator.html`);
       await page.locator('.scenario-card[data-scenario="text-scam"]').click();
@@ -231,7 +231,9 @@ for (const size of SIZES) {
       await expect(t).toContainText('We did not open the link');
       await expect(t.locator('.cs-verdict-word')).toHaveText('Likely a scam');
       expect(await t.locator('.cs-flags li').count()).toBeGreaterThan(0);
-      expect(await t.locator('a, [href]').count()).toBe(0);
+      // Requirement 29.14 changed this from no link at all: there is no live link to the raw address. A guarded link goes to this site's check page.
+      expect(await t.locator('[href^="http"]').count()).toBe(0);
+      expect(await t.locator('a[href^="/check.html?t="]').count()).toBeGreaterThan(0);
       const labels = await t.locator('.cs-actions .cs-btn').allTextContents();
       expect(labels).toEqual(['Block this sender', 'It is fine']);
       expectSenior(await measure(page), 'text');
@@ -432,7 +434,8 @@ for (const size of SIZES) {
       await page.getByRole('button', { name: 'See an incoming text' }).click();
       await expect(d(page, 'text')).toBeVisible();
       await expect(d(page, 'text')).toContainText('We did not open the link');
-      expect(await d(page, 'text').locator('a, [href]').count()).toBe(0);
+      expect(await d(page, 'text').locator('[href^="http"]').count()).toBe(0);
+      expect(await d(page, 'text').locator('a[href^="/check.html?t="]').count()).toBeGreaterThan(0);
       expectSenior(await measure(page, '#desk-phone'), 'desk text');
       expect(errors).toEqual([]);
     });

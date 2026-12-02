@@ -10,7 +10,7 @@ import '../shared/call.css';
 import type { ReviewCard } from '../../owner/card.js';
 import { isOwnerAction, type OwnerAction } from '../../owner/calls.js';
 import { PHRASE_WARNING_ID, callStage, pendingWarning, type CallStage } from '../../owner/call-stage.js';
-import { renderCallScreen, renderLine, renderTextScreen, statusOf, type CallScreenView, type ScreenLine, type TextSize } from './render.js';
+import { renderCallScreen, renderLine, renderTextScreen, statusOf, type CallScreenView, type ScreenLine, type TextLink, type TextSize } from './render.js';
 
 export const TEXT_SIZE_KEY = 'ghost-call-text-size';
 // The pattern for the warning buzz: short, long gap, short. Used once per new warning.
@@ -38,6 +38,9 @@ export interface TextInput {
   readonly suspicious: boolean;
   readonly flags: readonly string[];
   readonly simulated: boolean;
+  // 'email' draws the same screen as An email arrived (Requirement 31). Guarded links, if any (Requirement 29).
+  readonly kind?: 'text' | 'email';
+  readonly links?: readonly TextLink[];
 }
 
 export interface CallScreenHandle {
@@ -95,7 +98,7 @@ export function mountCallScreen(host: HTMLElement, opts: MountOptions = {}): Cal
   const answered = new Set<string>();
   let size: TextSize = readSize();
   let text: TextInput | undefined;
-  let textResult: 'blocked' | 'fine' | undefined;
+  let textResult: 'blocked' | 'fine' | 'deleted' | undefined;
   let lastSig = '';
   let lastStage: string = '';
   let renderedLines = 0;
@@ -344,6 +347,10 @@ export function mountCallScreen(host: HTMLElement, opts: MountOptions = {}): Cal
         confirming = true;
         render();
         root.querySelector<HTMLElement>('#cs-confirm-title')?.focus({ preventScroll: true });
+      } else if (d['text'] === 'delete') {
+        // Advice only: Ghost Operator never touches the mailbox.
+        textResult = 'deleted';
+        render();
       } else {
         textResult = 'fine';
         opts.onTextChoice?.('fine');

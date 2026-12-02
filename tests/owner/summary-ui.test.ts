@@ -43,7 +43,7 @@ describe('plain summary rendering (Requirement 21.9)', () => {
 
   it('puts the headline in the decision log entry, escaped', () => {
     const html = renderLog([
-      { callId: 'c', number: '+14045550100', receivedAt: NOW, decidedAt: NOW, action: 'block', decidedBy: 'owner', recommended: 'block', risk: 'high', reasons: ['r'], reportReady: false, filed: {}, headline: 'You chose <i>to block</i>.' },
+      { callId: 'c', number: '+14045550100', receivedAt: NOW, decidedAt: NOW, action: 'block', decidedBy: 'owner', recommended: 'block', risk: 'high', reasons: ['r'], reportReady: false, filed: {}, headline: 'You chose <i>to block</i>.', claim: 'unknown', warning: false },
     ]);
     expect(html).toContain('You chose &lt;i&gt;to block&lt;/i&gt;.');
   });

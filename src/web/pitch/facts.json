@@ -38,17 +38,17 @@
   ],
   "kiro": {
     "requirements": {
-      "count": 28,
+      "count": 33,
       "ears": {
         "id": "23.6",
         "text": "WHEN the owner removes the contact THE SYSTEM SHALL stop alerts at once and invalidate the contact's links."
       }
     },
     "tasks": {
-      "done": 52,
-      "total": 53,
-      "subDone": 118,
-      "subTotal": 118
+      "done": 58,
+      "total": 59,
+      "subDone": 133,
+      "subTotal": 133
     },
     "steering": {
       "count": 6,
@@ -116,8 +116,8 @@
       "publish_watchlist"
     ],
     "tests": {
-      "testFiles": 125,
-      "propertyAsserts": 193
+      "testFiles": 140,
+      "propertyAsserts": 198
     },
     "bugfixSpecs": 2,
     "propertyCaught": {
@@ -136,6 +136,7 @@
       "Trusted contact",
       "Family phrase behind the access code",
       "Call screen",
+      "Link guard (\"The ghost is checking this link first\")",
       "Call alerts",
       "In your own voice, if you choose"
     ],
@@ -148,7 +149,10 @@
   "desk": {
     "tabs": [
       "Decision log",
+      "This month",
       "Texts",
+      "Links",
+      "Check an email",
       "Allow and block",
       "Callbacks",
       "Access codes",
@@ -493,6 +497,22 @@
           "h4-scam-polite"
         ]
       }
+    },
+    "email": {
+      "total": 29,
+      "real": 14,
+      "scam": 15,
+      "realFlagged": 2,
+      "realFlaggedIds": [
+        "e-real-water-bill",
+        "e-real-paypal-receipt"
+      ],
+      "scamsCaught": 13,
+      "scamsMissed": 2,
+      "missedIds": [
+        "e-scam-sweepstakes-soft",
+        "e-scam-inheritance-soft"
+      ]
     },
     "guard": {
       "replayedReal": {

@@ -41,7 +41,17 @@ export interface TextScreenView {
   readonly confirming: boolean;
   readonly size: TextSize;
   // What the owner chose on this page. Nothing is sent anywhere by the simulator.
-  readonly result?: 'blocked' | 'fine';
+  readonly result?: 'blocked' | 'fine' | 'deleted';
+  // A pasted email uses the same screen (Requirement 31): its heading and its two buttons are different.
+  readonly kind?: 'text' | 'email';
+  // Links in the text as guarded links (Requirement 29.14). The label is the domain, the href is /check.html?t=... and
+  // never the raw address. With none given the screen shows no link at all, as before.
+  readonly links?: readonly TextLink[];
+}
+
+export interface TextLink {
+  readonly host: string;
+  readonly href: string;
 }
 
 const BANK = (questionsJson as { questions: { slot: string; text: string }[] }).questions;
@@ -58,7 +68,7 @@ const STAGE_HEADING: Readonly<Record<CallStage, string>> = {
 };
 
 // Shapes, so no state is told by color alone. All are decorative; the words beside them carry the meaning.
-function shape(kind: VerdictShape | 'hand' | 'phone' | 'envelope' | 'ear' | 'done'): string {
+export function shape(kind: VerdictShape | 'hand' | 'phone' | 'envelope' | 'ear' | 'done'): string {
   const open = '<svg class="cs-shape cs-shape-' + kind + '" viewBox="0 0 48 48" aria-hidden="true" focusable="false">';
   const paths: Record<string, string> = {
     check: '<circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="4"/><path d="M13 25l8 8 15-17" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -172,7 +182,7 @@ function afterBody(v: CallScreenView): string {
     numberHtml(v.card) +
     '<p class="cs-verdict cs-verdict-' + esc(v.card.suggestion.risk) + '">' + shape(verdictShape(v.card.suggestion.risk)) + '<span class="cs-verdict-word">' + esc(plainVerdict(v.card.suggestion.risk)) + '</span></p>' +
     renderSummary(v.card.summary, { landmark: false }) +
-    '<div class="cs-actions">' + btn('cs-btn-main', 'data-act="done"', 'Done') + '</div>' + detailsBlock(v)
+    '<div class="cs-actions">' + btn('cs-btn-main', 'data-act="done"', 'Done') + '<a class="cs-btn cs-btn-quiet cs-link" href="/practice.html">Practice spotting scams</a></div>' + detailsBlock(v)
   );
 }
 
@@ -225,27 +235,39 @@ export function renderCallScreen(v: CallScreenView): string {
   );
 }
 
+// Guarded links only (Requirement 29): the label is the domain and the address is a same-origin check page.
+function linksHtml(links: readonly TextLink[] | undefined): string {
+  if (links === undefined || links.length === 0) return '';
+  return (
+    '<div class="cs-links"><p class="cs-why">Links here. The ghost checks a link first.</p><ul class="cs-flags" aria-label="Links">' +
+    links.map((l) => '<li><a class="cs-btn cs-btn-quiet cs-link" href="' + esc(l.href) + '">Check first: ' + esc(l.host) + '</a></li>').join('') +
+    '</ul></div>'
+  );
+}
+
 export function renderTextScreen(v: TextScreenView): string {
   const risk = v.suspicious ? 'high' : 'medium';
   const flags = v.flags.length > 0
     ? '<ul class="cs-flags" aria-label="Warning signs">' + v.flags.map((f) => '<li>' + shape('triangle') + '<span>' + esc(f) + '</span></li>').join('') + '</ul>'
-    : '<p class="cs-why">We found no warning signs. That does not mean the text is safe.</p>';
+    : '<p class="cs-why">We found no warning signs. That does not mean the ' + (v.kind === 'email' ? 'email' : 'text') + ' is safe.</p>';
+  const email = v.kind === 'email';
   let actions: string;
   if (v.result !== undefined) {
-    actions = '<p class="cs-status" role="status">' + (v.result === 'blocked' ? 'Done. This sender is blocked.' : 'Done. We left it as it is.') + (v.simulated ? ' (Simulated: nothing was saved.)' : '') + '</p>';
+    const done = v.result === 'blocked' ? 'Done. This sender is blocked.' : v.result === 'deleted' ? 'Delete it in your email app. Ghost Operator does not touch your mailbox.' : 'Done. We left it as it is.';
+    actions = '<p class="cs-status" role="status">' + done + (v.simulated ? ' (Simulated: nothing was saved.)' : '') + '</p>';
   } else if (v.confirming) {
     actions =
       '<div class="cs-confirm" role="group" aria-labelledby="cs-confirm-title"><h3 id="cs-confirm-title" tabindex="-1">Block this sender?</h3>' +
       '<p>Only block if you are sure.</p><div class="cs-actions">' +
       btn('cs-btn-danger', 'data-text-confirm="yes"', 'Yes, block') + btn('cs-btn-quiet', 'data-text-confirm="no"', 'No, go back') + '</div></div>';
   } else {
-    actions = '<div class="cs-actions">' + btn('cs-btn-block cs-btn-main', 'data-text="block"', 'Block this sender') + btn('cs-btn-quiet', 'data-text="fine"', 'It is fine') + '</div>';
+    actions = '<div class="cs-actions">' + (email ? btn('cs-btn-block cs-btn-main', 'data-text="delete"', 'Delete it') : btn('cs-btn-block cs-btn-main', 'data-text="block"', 'Block this sender')) + btn('cs-btn-quiet', 'data-text="fine"', 'It is fine') + '</div>';
   }
   return (
     '<div class="cs cs-size-' + v.size + '" data-stage="text"><div class="cs-main">' + simBanner(v.simulated) +
-    '<h2 class="cs-heading" id="cs-heading" tabindex="-1">' + shape('envelope') + '<span>A text arrived</span></h2>' +
+    '<h2 class="cs-heading" id="cs-heading" tabindex="-1">' + shape('envelope') + '<span>' + (email ? 'An email arrived' : 'A text arrived') + '</span></h2>' +
     '<p class="cs-verdict cs-verdict-' + risk + '">' + shape(v.suspicious ? 'triangle' : 'question') + '<span class="cs-verdict-word">' + esc(plainTextVerdict(v.suspicious)) + '</span></p>' +
-    '<p class="cs-why">We did not open the link.</p>' + flags + actions + toolsHtml(v.size) +
+    '<p class="cs-why">We did not open the link.</p>' + flags + linksHtml(v.links) + actions + toolsHtml(v.size) +
     '</div></div>'
   );
 }

@@ -4,18 +4,29 @@ import type { ReviewCard } from '../../owner/card.js';
 import { escapeHtml, renderReviewCard } from './render.js';
 import { mountReportPanel } from './render-report.js';
 import type { ReportDraft, ReportKind } from '../../report/draft.js';
-import { renderCallbacks, renderCodes, renderLists, renderLog, renderPasteResult, renderSettings, renderTexts, type DashboardData } from './render-dashboard.js';
+import { renderCallbacks, renderCodes, renderEmailTab, renderLists, renderLog, renderPasteResult, renderSettings, renderTexts, type DashboardData } from './render-dashboard.js';
 import type { PasteReview } from '../../owner/texts.js';
 import { mountVoice } from './voice.js';
 import { wireGuardButtons } from './render-guard.js';
 import { inDemo, ownerFetch, setDemo } from './demo.js';
+import { renderLinksTab, renderGuardedLinks } from './render-links.js';
+import { renderMonth } from './render-month.js';
+import type { ClaimFilter } from '../../owner/claims.js';
+import './month.css';
+import { mountCallScreen, type CallScreenHandle } from '../call/mount.js';
+import { toTextLinks } from '../shared/link-href.js';
+import { demoSessionId } from './demo.js';
+import type { GuardedLinkView } from '../shared/link-href.js';
 import { renderEvidence, renderHotspots, renderRecent, type EvidenceView, type HotspotsView, type RecentView } from './render-network.js';
 
 const KEY_NAME = 'ghost-owner-key';
-type Tab = 'log' | 'texts' | 'lists' | 'callbacks' | 'codes' | 'network' | 'voice' | 'settings';
+type Tab = 'log' | 'month' | 'texts' | 'links' | 'email' | 'lists' | 'callbacks' | 'codes' | 'network' | 'voice' | 'settings';
 const TABS: readonly { id: Tab; label: string }[] = [
   { id: 'log', label: 'Decision log' },
+  { id: 'month', label: 'This month' },
   { id: 'texts', label: 'Texts' },
+  { id: 'links', label: 'Links' },
+  { id: 'email', label: 'Check an email' },
   { id: 'lists', label: 'Allow and block' },
   { id: 'callbacks', label: 'Callbacks' },
   { id: 'codes', label: 'Access codes' },
@@ -47,8 +58,14 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
   let networkError = '';
   // The normalized answer, kept for exactly one draw right after saving (Requirement 27.3).
   let shownOnce: string | undefined;
+  // The decision log filter (Requirement 33).
+  let logFilter: ClaimFilter = 'all';
+  // The email result screen, so a new paste replaces the last one (Requirement 31.3).
+  let emailScreen: CallScreenHandle | undefined;
 
   const key = (): string => sessionStorage.getItem(KEY_NAME) ?? '';
+  // Guarded links in the demo carry the session id, so the check page asks the same sandbox (Requirement 29.9).
+  const demoSession = (): string | undefined => (inDemo() ? demoSessionId() : undefined);
 
   function showKeyForm(message?: string): void {
     host.innerHTML =
@@ -157,8 +174,10 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
   function draw(): void {
     if (data === undefined) return;
     const d = data;
+    emailScreen?.destroy();
+    emailScreen = undefined;
     const body =
-      tab === 'log' ? renderLog(d.log) : tab === 'texts' ? renderTexts(d) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : tab === 'network' ? renderNetwork() : tab === 'voice' ? '<div id="voice-host"></div>' : tab === 'settings' ? renderSettings(d, { shownOnce, demo: inDemo() }) : renderCodes(d);
+      tab === 'log' ? renderLog(d.log, logFilter) : tab === 'texts' ? renderTexts(d, demoSession()) : tab === 'links' ? renderLinksTab(d.approvedSites ?? []) : tab === 'email' ? renderEmailTab() : tab === 'month' ? (d.month === undefined ? '<p class="note">No report yet.</p>' : renderMonth(d.month, { demo: inDemo() })) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : tab === 'network' ? renderNetwork() : tab === 'voice' ? '<div id="voice-host"></div>' : tab === 'settings' ? renderSettings(d, { shownOnce, demo: inDemo() }) : renderCodes(d);
     host.innerHTML =
       '<nav aria-label="Dashboard"><ul class="tabs">' +
       TABS.map((t) => '<li><button type="button" data-tab="' + t.id + '"' + (t.id === tab ? ' aria-current="true"' : '') + '>' + t.label + '</button></li>').join('') +
@@ -216,12 +235,56 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
         const err = host.querySelector('#paste-error');
         if (r.status === 200 && r.json.result !== undefined) {
           if (err) err.textContent = '';
-          if (out) out.innerHTML = renderPasteResult(r.json.result);
+          if (out) out.innerHTML = renderPasteResult(r.json.result, demoSession());
         } else if (err) {
           err.textContent = r.json.error ?? 'That did not work.';
         }
       });
     });
+    host.querySelectorAll<HTMLButtonElement>('[data-claim]').forEach((b) =>
+      b.addEventListener('click', () => {
+        logFilter = (b.dataset['claim'] ?? 'all') as ClaimFilter;
+        draw();
+        host.querySelector<HTMLElement>('[data-claim="' + logFilter + '"]')?.focus();
+      }),
+    );
+    host.querySelector('[data-print]')?.addEventListener('click', () => window.print());
+    host.querySelector('#email-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const field = (id: string): string => (host.querySelector('#' + id) as HTMLInputElement | HTMLTextAreaElement).value;
+      void call('/api/owner/email/review', key(), { from: field('email-from'), subject: field('email-subject'), body: field('email-body'), headers: field('email-headers') }).then((r) => {
+        const out = host.querySelector<HTMLElement>('#email-result');
+        const err = host.querySelector('#email-error');
+        const result = (r.json as { result?: { review: { flags: { text: string }[] }; suspicious: boolean; guardedLinks: GuardedLinkView[] } }).result;
+        if (r.status === 200 && result !== undefined && out !== null) {
+          if (err) err.textContent = '';
+          // The same one screen view a text uses, with the email heading and the two email buttons (Requirement 31.3).
+          emailScreen?.destroy();
+          emailScreen = mountCallScreen(out);
+          emailScreen.showText({ suspicious: result.suspicious, flags: result.review.flags.map((f) => f.text), simulated: inDemo(), kind: 'email', links: toTextLinks(result.guardedLinks, demoSession()) });
+        } else if (err) {
+          err.textContent = r.json.error ?? 'That did not work.';
+        }
+      });
+    });
+    host.querySelector('#link-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = (host.querySelector('#link-text') as HTMLInputElement).value;
+      void call('/api/owner/link/guard', key(), { text }).then((r) => {
+        const out = host.querySelector('#link-result');
+        const err = host.querySelector('#link-error');
+        const links = (r.json as { links?: GuardedLinkView[] }).links;
+        if (r.status === 200 && links !== undefined) {
+          if (err) err.textContent = '';
+          if (out) out.innerHTML = '<p class="note">Open the check page. The ghost checks the link first.</p>' + renderGuardedLinks(links, demoSession());
+        } else if (err) {
+          err.textContent = r.json.error ?? 'That did not work.';
+        }
+      });
+    });
+    host.querySelectorAll<HTMLButtonElement>('[data-site-remove]').forEach((b) =>
+      b.addEventListener('click', () => void send('/api/owner/link/remove', { domain: b.dataset['siteRemove'] }, 'site-error')),
+    );
     host.querySelector('#list-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const number = (host.querySelector('#list-number') as HTMLInputElement).value;

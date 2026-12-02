@@ -142,7 +142,7 @@ if (root && isDemoUrl(window.location.search)) {
   // The judge demo desk: fictional data in a sandbox, no owner key, no call alerts, no live calls.
   root.innerHTML = masthead('Owner desk (demo)') +
     '<section class="panel" aria-label="Demo notice"><p class="banner-sim"><strong>' + DEMO_NOTICE + '</strong></p><p>' + DEMO_DETAIL + '</p>' +
-    '<p><a class="btn-link" href="/owner.html">Leave the demo</a></p></section>' +
+    '<p><a class="btn-link" href="/owner.html">Leave the demo</a> <a class="btn-link" href="/practice.html">Spot the scam practice</a></p></section>' +
     '<section class="panel" id="incoming" aria-label="See an incoming call"><h2>See an incoming call</h2>' +
     '<p class="note">This plays a made-up call on the call screen: the page you open from an alert. It is not your phone\'s own call screen, and nothing is placed or saved.</p>' +
     '<p><button id="see-call" type="button" class="small primary">See an incoming call</button> <button id="see-text" type="button" class="small">See an incoming text</button></p>' +

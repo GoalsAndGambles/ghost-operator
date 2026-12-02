@@ -25,6 +25,8 @@ const CHOICES: Readonly<Record<string, { readonly action: OwnerAction; readonly 
 
 export const DEMO_ALLOW_NUMBER = '+14045550111';
 export const DEMO_BLOCK_NUMBER = '+14045550155';
+// A reserved name (RFC 2606), so it can never be a real site. The demo approves it, and tests point it nowhere.
+export const DEMO_APPROVED_DOMAIN = 'demo-clinic.example';
 
 export function seedDemoState(now: number): OwnerState {
   let state: OwnerState = emptyOwnerState;
@@ -62,5 +64,16 @@ export function seedDemoState(now: number): OwnerState {
     const family = addAccessCode(state, { name: 'Family (demo)', value: 'f' + randomBytes(5).toString('hex'), expiresAt: now + 7 * DAY }, now, leakedCodeId);
     if (family.ok) state = family.state;
   }
+  // The link guard (Requirement 29): one site is already approved in the sandbox, so the straight through scenario has
+  // something to go to, and a few checks give the monthly report real counts. Fictional, and the sandbox only.
+  state = {
+    ...state,
+    approvedSites: [{ domain: DEMO_APPROVED_DOMAIN, at: now - 3 * DAY }],
+    linkChecks: [
+      { domain: DEMO_APPROVED_DOMAIN, verdict: 'safe', kinds: [], at: now - 3 * DAY },
+      { domain: 'fedex-redelivery.top', verdict: 'scam', kinds: ['lookalike', 'tld'], at: now - 2 * DAY },
+      { domain: 'bit.ly', verdict: 'unsure', kinds: ['shortener'], at: now - DAY },
+    ],
+  };
   return state;
 }

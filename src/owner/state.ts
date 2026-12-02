@@ -13,6 +13,7 @@ import type { PushSubscriptionRecord } from './push.js';
 import type { OwnerSettings } from './settings.js';
 import type { TrustedContact } from './trusted.js';
 import type { StoredFamilyPhrase } from './family-phrase.js';
+import type { ApprovedSite, LinkCheckRecord } from './approved-sites.js';
 
 export interface CallbackEntry {
   readonly id: string;
@@ -41,6 +42,10 @@ export interface OwnerState {
   readonly trusted?: TrustedContact;
   // The family phrase (Requirement 27): a question and a salted hash of the answer. Absent means none.
   readonly familyPhrase?: StoredFamilyPhrase;
+  // Sites the owner approved in the link guard (Requirement 29). Absent means none.
+  readonly approvedSites?: readonly ApprovedSite[];
+  // Link checks, for the monthly report. Domain, verdict and kinds only, never the address.
+  readonly linkChecks?: readonly LinkCheckRecord[];
 }
 
 export const emptyOwnerState: OwnerState = {

@@ -13,6 +13,8 @@ export default defineConfig({
         simulator: resolve(__dirname, "simulator.html"),
         pitch: resolve(__dirname, "pitch.html"),
         setup: resolve(__dirname, "setup.html"),
+        check: resolve(__dirname, "check.html"),
+        practice: resolve(__dirname, "practice.html"),
         privacy: resolve(__dirname, "privacy.html"),
         notfound: resolve(__dirname, "404.html"),
       },

@@ -32,6 +32,10 @@ import { NO_REPLIES, SMS_PENDING_NOTICE, repliesPending } from '../owner/sms-rep
 import type { SmsReplyConfig } from '../owner/sms-reply.js';
 import { clientKey, keyMatches, readJsonBody, sendJson } from './http-util.js';
 import { handleVoice } from './owner-voice.js';
+import { assessLink, guardedLinksIn, verifyLinkToken } from '../owner/link-check.js';
+import { reviewEmail } from '../engine/email.js';
+import { buildMonthReport } from '../owner/month-report.js';
+import { approveSite, approvedSites, removeApproved } from '../owner/approved-sites.js';
 
 export const MAX_TEXTS_SHOWN = 50;
 // A call still undecided after this long is left over from a restart, not a caller waiting.
@@ -63,7 +67,7 @@ export function settingsView(state: OwnerState, liveGuardEnv: string | undefined
   return { liveGuard: getSettings(state).liveGuard, available: liveGuardEnv === 'true' };
 }
 
-export function dashboardView(state: OwnerState, now: number, smsConfig: SmsReplyConfig = NO_REPLIES, liveGuardEnv?: string, trustedEmailReady = false, demo = false) {
+export function dashboardView(state: OwnerState, now: number, smsConfig: SmsReplyConfig = NO_REPLIES, liveGuardEnv?: string, trustedEmailReady = false, demo = false, linkSecret?: string) {
   return {
     log: decisionLog(state),
     waiting: waitingCalls(state, now),
@@ -72,7 +76,11 @@ export function dashboardView(state: OwnerState, now: number, smsConfig: SmsRepl
     block: state.block,
     callbacks: state.callbacks,
     codes: state.codes.map((c) => publicCode(c, now)),
-    texts: listTexts(state).slice(0, MAX_TEXTS_SHOWN),
+    // Each text carries its links as guarded links (Requirement 29.1): the domain and a signed token, never a live raw address.
+    texts: listTexts(state).slice(0, MAX_TEXTS_SHOWN).map((t) => ({ ...t, guardedLinks: linkSecret === undefined ? [] : guardedLinksIn(t.body, linkSecret, now) })),
+    approvedSites: approvedSites(state),
+    // The monthly report, counted from the stored calls, texts and link checks (Requirement 32).
+    month: buildMonthReport(state, now),
     settings: settingsView(state, liveGuardEnv),
     trusted: trustedView(state, trustedEmailReady, demo),
     // The question and the date only. The answer and its hash are never sent (Requirement 27.3).
@@ -142,7 +150,7 @@ export async function handleDashboard(
   }
   const now = deps.now();
   const state = deps.store.get();
-  const view = (s: OwnerState) => dashboardView(s, now, deps.smsConfig, deps.liveGuardEnv, deps.trusted?.emailReady === true, deps.demo === true);
+  const view = (s: OwnerState) => dashboardView(s, now, deps.smsConfig, deps.liveGuardEnv, deps.trusted?.emailReady === true, deps.demo === true, deps.linkSecret);
 
   if (deps.voice !== undefined && (await handleVoice({ voice: deps.voice, stallBank: deps.stallBank, mimicOn: deps.mimicOn === true, now: deps.now }, req, res, path))) return true;
 
@@ -341,12 +349,64 @@ export async function handleDashboard(
         const r = await lookupNumber(deps.lookups ?? {}, n, now, { allow: deps.allowLookup });
         numbers.push({ number: n, lookup: { facts: r.facts, missing: r.missing } });
       }
-      sendJson(res, 200, { ok: true, result: reviewPasted(text, numbers, { badDomains: deps.badDomains, brands: deps.brands }) });
+      sendJson(res, 200, { ok: true, result: { ...reviewPasted(text, numbers, { badDomains: deps.badDomains, brands: deps.brands }), guardedLinks: guardedLinksIn(redactCode(text).text, deps.linkSecret, now) } });
       return true;
     }
     case '/api/owner/callbacks/remove':
       finish(removeCallback(state, str(b['id'])));
       return true;
+    // The link guard (Requirement 29). Approving takes the signed token, never a bare domain, so the same rules
+    // that decide what the check page offers decide what can be approved.
+    case '/api/owner/link/approve': {
+      const v = verifyLinkToken(str(b['t']), deps.linkSecret, now);
+      if (!v.ok) {
+        fail('This link check is not valid or has expired.');
+        return true;
+      }
+      const a = assessLink(v.url, { badDomains: deps.badDomains, brands: deps.brands });
+      if (!a.ok) {
+        fail('This link cannot be checked.');
+        return true;
+      }
+      const r = approveSite(state, a, now);
+      if (!r.ok) fail(r.reason === 'full' ? 'The approved list is full. Remove a site first.' : 'This site cannot be approved. ' + (a.whyNot ?? ''));
+      else finish(r.state);
+      return true;
+    }
+    case '/api/owner/link/remove':
+      finish(removeApproved(state, str(b['domain'])));
+      return true;
+    // Check an email (Requirement 31): pasted text only. Nothing is stored and no mailbox is touched.
+    case '/api/owner/email/review': {
+      const from = str(b['from']).slice(0, 300);
+      const subject = str(b['subject']);
+      const emailBody = str(b['body']);
+      if (subject.trim() === '' && emailBody.trim() === '') {
+        fail('Paste the subject or the message of the email.');
+        return true;
+      }
+      const review = reviewEmail({ from, subject, body: emailBody, headers: str(b['headers']) }, { badDomains: deps.badDomains, brands: deps.brands });
+      const links = guardedLinksIn((subject.slice(0, 300) + '\n' + emailBody.slice(0, 5000)), deps.linkSecret, now);
+      sendJson(res, 200, {
+        ok: true,
+        result: {
+          review,
+          suspicious: review.suspicious,
+          guardedLinks: links,
+          advice: ['Nothing was opened, fetched or previewed.', 'Ghost Operator does not touch your mailbox. Delete it there if you decide to.'],
+        },
+      });
+      return true;
+    }
+    case '/api/owner/link/guard': {
+      const links = guardedLinksIn(str(b['text']).slice(0, 4000), deps.linkSecret, now);
+      if (links.length === 0) {
+        fail('Paste a web link that starts with http or https, or a web address such as example.com.');
+        return true;
+      }
+      sendJson(res, 200, { ok: true, links });
+      return true;
+    }
     case '/api/owner/report/filed': {
       const kind = b['kind'];
       if (!isReportKind(kind)) {

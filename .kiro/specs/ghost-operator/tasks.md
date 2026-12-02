@@ -370,3 +370,47 @@ Task 51 fixes three findings from an axe-core and screenshot check at 375 by 812
     - _Requirements: 28.7_
   - [x] 51.4 `npm run pitch-facts`, gate, e2e, the 2026-12-01 call screen row in `docs/KIRO-LOG.md` extended, ticks match
     - _Requirements: 28.20_
+
+Tasks 52 to 56 build the GuardMail features (Requirements 29 to 33), in this order: the link guard (A), spot the scam practice (B), check an email (C), the monthly report (D), who they say they are (E). Engine decisions for calls and texts, and every existing eval number, stay as they are. Tests first, each seen failing. A task and its sub-tasks are ticked only when `npm run gate` exits 0 and the e2e sub-tasks only when `npm run e2e` has passed for them.
+
+- [x] 52. Link guard (A)
+  - [x] 52.1 Tests first, seen failing: `tests/owner/link-check.test.ts` (token round trip, tampered, expired, wrong secret, other domain tags, non http schemes, credentials flagged, very long URL capped, verdict words, punycode mixed script, never approvable list, property: no token for another URL verifies), `tests/owner/approved-sites.test.ts` (approve, remove, count, refuse unapprovable, registrable domain match, cap), `tests/server/link-routes.test.ts` (bad token gives a plain page and never a `Location`, approved gives a 303 only with `a = 1`, share token never skips, approve needs the owner key, rate limits, no URL in any log line, the manifest share target, `/share` route), `tests/web/check-render.test.ts` (words, buttons per verdict, no anchor to the raw URL, escaping). Honest note: the three module and route test files were written before the code and failed on the missing modules, the manifest test failed on the missing entry, and the check page test failed once on a wrong expectation of mine (the page does not show the address at all). `tests/web/links-render.test.ts` and `tests/server/simulator-links.test.ts` were written after the code they test, so they were not seen failing
+    - _Requirements: 29.1 to 29.10, 29.13_
+  - [x] 52.2 `src/owner/link-check.ts`, `src/owner/approved-sites.ts`, state fields, store loading, `src/server/link-routes.ts`, owner and demo routes, `public/manifest.webmanifest`, `check.html`, `src/web/check/*`
+    - _Requirements: 29.1 to 29.10, 29.13_
+  - [x] 52.3 Guarded links in the text view, texts list, paste in and the "Check a link" box on the owner page and the demo desk, the "Approved sites" list, two new simulator scenarios
+    - _Requirements: 29.9, 29.11, 29.12, 29.14_
+  - [x] 52.4 e2e `e2e/link-guard.spec.ts` on its own bare server (port 3210) at 375 by 812, 812 by 375 and 1280 by 720, and the new states in `e2e/states.ts`. Honest note: the e2e specs were written after the code, so they were not seen failing first. Their first run failed once on a test mistake (`page.goto` to a redirect that the test itself answers), fixed in the test. Existing e2e that said a text screen has no link or `#output a` has no anchor were changed to say no live link to a raw address (Requirement 29.14), and the scenario counts went from 10 to 12
+    - _Requirements: 29.15_
+
+- [x] 53. Spot the scam practice (B)
+  - [x] 53.1 Tests first, seen failing: `tests/server/practice.test.ts` (every item has a label, label and engine verdict agree or the item has a miss note, a note only on a scam the engine really misses, nothing stored; it failed first on the soft scam call, which the engine does not flag, and that call now carries a miss note), `tests/web/practice-render.test.ts`
+    - _Requirements: 30.1 to 30.5_
+  - [x] 53.2 `src/server/practice.ts`, a `label` on every simulator scenario, `practice.html`, `src/web/practice/*`, links from the home page, the demo desk and the call screen's "Done"
+    - _Requirements: 30.1 to 30.5_
+  - [x] 53.3 e2e `e2e/practice.spec.ts` (port 3211) at the three sizes and the states in `e2e/states.ts`
+    - _Requirements: 30.6_
+
+- [x] 54. Check an email (C)
+  - [x] 54.1 Tests first, seen failing: `tests/engine/email.test.ts`, `tests/eval/eval-email.test.ts` (at least 12 real and 12 scam), `tests/server/email-routes.test.ts`, `tests/web/email-render.test.ts`
+    - _Requirements: 31.1 to 31.4_
+  - [x] 54.2 `src/engine/email.ts`, `evals/email/*.json`, `evals/email.ts`, `evals/run.ts` and `evals/results.ts` (a new `email` block only; compared with the old file, every other number is identical). Result: 14 real and 15 scam emails; 2 real emails flagged (a water bill and a PayPal receipt, both because they say payment), 13 scams caught, 2 missed (a prize email and an inheritance email with no link, threat or payment word). Labels and rules were not changed to improve this, the route, the form on the owner page and the demo desk, the "An email arrived" view
+    - _Requirements: 31.1 to 31.4_
+  - [x] 54.3 e2e `e2e/email-check.spec.ts` (port 3212) at the three sizes and the states in `e2e/states.ts`
+    - _Requirements: 31.5_
+
+- [x] 55. Monthly family report (D)
+  - [x] 55.1 Tests first, seen failing: `tests/owner/month-report.test.ts` (counts from the store only, zero states, top three flags), `tests/web/month-render.test.ts`
+    - _Requirements: 32.1 to 32.3_
+  - [x] 55.2 `src/owner/month-report.ts`, the owner tab with a print layout, the demo version (`e2e/month-filter.spec.ts` checks the print layout with print media emulation)
+    - _Requirements: 32.1 to 32.3_
+
+- [x] 56. Who they say they are (E)
+  - [x] 56.1 Tests first, seen failing: `tests/owner/claims.test.ts` (each category, Unknown, never hides a waiting call or a warning), `tests/web/log-filter.test.ts`
+    - _Requirements: 33.1 to 33.3_
+  - [x] 56.2 `src/owner/claims.ts`, the filter buttons with counts on the decision log
+    - _Requirements: 33.1 to 33.3_
+
+- [x] 57. Docs and close out
+  - [x] 57.1 README (each feature with the honest limits), `docs/KIRO-LOG.md` line under Sessions dated 2026-12-02, `npm run eval`, `npm run pitch-facts`, gate, e2e, ticks match. Pitch page: the link guard was not added to a scene. The scenes are pinned by the 2:50 cap and the request budget and a new scene would need new layout checks, so it was left as it is. `docs/THREAT-MODEL.md` was not edited: the new entry points are listed at the end of `design.md` for Claude Code
+    - _Requirements: 29 to 33_

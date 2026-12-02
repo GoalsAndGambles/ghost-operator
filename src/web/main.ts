@@ -26,6 +26,7 @@ if (root) {
     '<nav class="small-links" aria-label="More pages">' +
     '<a href="/simulator.html">Pick another caller</a>' +
     '<a href="/simulator.html?play=voice-clone">Cloned family voice</a>' +
+    '<a href="/practice.html">Spot the scam practice</a>' +
     '<a href="/owner.html?demo=1">Owner desk with demo data</a>' +
     '<a href="/owner.html">Owner desk</a>' +
     '<a href="/setup.html">Setup</a>' +

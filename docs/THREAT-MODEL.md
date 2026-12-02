@@ -25,6 +25,11 @@ Written by Claude Code from the code and a standards review (`docs/SECURITY-REVI
 | `/voice/purpose`, `/voice/phrase` (family phrase, only when the owner set one) | Anyone on the internet | Twilio signature; reachable only after a valid access code in the same call; errors end in voicemail |
 | `/api/owner/family-phrase`, `/api/owner/family-phrase/remove` | Anyone | Owner key; rate limit; 16 KB body cap; the answer is returned once and never again |
 | `/pitch.html` | Anyone | Static page; reads only the simulator API and a generated facts file |
+| `/check.html?t=`, `/api/link/check?t=` (link guard) | Anyone with a guarded link | HMAC-signed token (domain tag `ghost-link.v1.`, constant-time compare, expiry); http and https only; 2000 character cap; a 303 only for a valid token on an approved site; bad tokens get an error page, never a redirect; nothing is fetched; rate limit |
+| `/share` (Web Share Target) | Anyone | Signs a token that can never skip the check page, so it is not an open redirect; rate limit; 4000 character input cap |
+| `/api/owner/link/approve`, `/api/owner/link/remove` | Anyone | Owner key; approval takes the signed token, never a bare domain; lookalikes, mixed alphabets, IP addresses, shorteners, known bad domains and links with a name or password can never be approved; 200 site cap |
+| `/api/owner/email/review` | Anyone | Owner key; pasted text only, nothing stored, no mailbox touched |
+| `/practice.html` | Anyone | Static page; plays simulator scenarios; nothing saved |
 | `/api/demo/*` judge demo desk | Anyone | Per-visitor in-memory sandbox, capped and expiring; no owner store, no mail sender, no paid service |
 
 ## Threats and controls
@@ -55,6 +60,10 @@ Written by Claude Code from the code and a standards review (`docs/SECURITY-REVI
 | Elevation of privilege | Guessing the family phrase | 2 tries a call, 5 failed tries per code per day, saved at once; exact match after normalization | A close family member or a public fact can answer it; owners should pick a private question |
 | Denial of service | Burning the 5 tries to lock family out | A locked code only sends callers who use a pressure tactic to voicemail; other code holders connect; owner told once with "Revoke this code" | Family who honestly ask for money in a hurry on a locked code reach voicemail until the next day |
 | Denial of service | Slow hash used to load the server | The check runs only after a valid code and a pressure match, at most 2 times a call | scrypt runs on the main thread (about 0.1 s a check) |
+| Tampering | A scammer uses the check page to pass their own link along (open redirect) | Tokens are signed with the server secret; the share route signs tokens that always show the check page; a 303 happens only for an approved site | A scammer can still send someone to our check page for their link, where it is labelled |
+| Spoofing | A lookalike site gets approved by a slip | Approval rules run on the server from the signed token; lookalikes and the other risky kinds can never be approved | A brand-new scam domain with no warning signs shows "Looks safe so far" and can be approved |
+| Tampering | Strangers fill the owner's monthly link report | Records are capped at 500, de-duplicated per site and verdict each minute, and never store the address | Anyone can mint a share token and add link check records to the owner's report; not fixed yet |
+| Repudiation | The link guard misses taps outside Ghost Operator | Stated in the README and on the page | A web app cannot catch link taps in other apps; phone apps are future work |
 
 ## Out of scope today
 Carrier and Twilio internals, the owner's own phone, physical access, and Render platform security.
