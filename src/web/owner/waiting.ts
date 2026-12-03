@@ -85,6 +85,8 @@ export function mountWaiting(outer: HTMLElement): void {
   }
 
   function draw(card: ReviewCard, waiting: boolean): void {
+    // The panel has something to show now (the simple home keeps an idle panel out of the way, Requirement 38.14).
+    outer.dataset['active'] = 'true';
     lastCard = card;
     showScreen(card);
     const { secondsLeft: _s, ...rest } = card;
@@ -112,6 +114,7 @@ export function mountWaiting(outer: HTMLElement): void {
     const sig = JSON.stringify(warnings.map((w) => w.callId + w.hitId));
     if (sig === guardSig) return;
     guardSig = sig;
+    if (warnings.length > 0) outer.dataset['active'] = 'true';
     guardHost.innerHTML = renderGuardBanner(warnings);
     wireGuardButtons(guardHost, async (id, hitId, kind) => {
       const r = await ownerCall('/api/owner/guard/respond', { id, hitId, kind });

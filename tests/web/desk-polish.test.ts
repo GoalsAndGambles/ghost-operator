@@ -213,7 +213,7 @@ describe('full view (Requirement 38.6)', () => {
     expect((html.match(/class="bar"/g) ?? []).length).toBe(8);
     expect(html).toContain('id="verdicts-h"');
     expect(html).toContain('id="protect-h"');
-    for (const h of ['Recent decisions', 'Links reviewed', 'Where calls came from']) expect(html).toContain(h);
+    for (const h of ['Recent decisions', 'Where calls came from']) expect(html).toContain(h);
   });
 
   it('draws the verdict counts it was given', () => {

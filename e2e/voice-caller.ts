@@ -15,12 +15,12 @@ const ANSWERS: Record<string, string> = {
   callback: 'four oh four five five five zero one four two',
 };
 
-async function signedPost(pathAndQuery: string, fields: Record<string, string>): Promise<string> {
-  const res = await fetch(VOICE_BASE + pathAndQuery, {
+async function signedPost(pathAndQuery: string, fields: Record<string, string>, base: string = VOICE_BASE): Promise<string> {
+  const res = await fetch(base + pathAndQuery, {
     method: 'POST',
     headers: {
       'content-type': 'application/x-www-form-urlencoded',
-      'x-twilio-signature': computeTwilioSignature(E2E_TWILIO_TOKEN, VOICE_BASE + pathAndQuery, fields),
+      'x-twilio-signature': computeTwilioSignature(E2E_TWILIO_TOKEN, base + pathAndQuery, fields),
     },
     body: new URLSearchParams(fields).toString(),
   });
@@ -29,18 +29,18 @@ async function signedPost(pathAndQuery: string, fields: Record<string, string>):
 }
 
 // Ring, give a name, answer the screening questions, and end on hold. Returns the call id.
-export async function callAndHold(callSid: string, caller: string): Promise<string> {
-  let xml = await signedPost('/voice/incoming', { CallSid: callSid, From: caller, To: E2E_GHOST_NUMBER });
+export async function callAndHold(callSid: string, caller: string, base: string = VOICE_BASE): Promise<string> {
+  let xml = await signedPost('/voice/incoming', { CallSid: callSid, From: caller, To: E2E_GHOST_NUMBER }, base);
   const callId = /callId=(c[0-9a-f]{16})/.exec(xml)?.[1] ?? '';
   expect(callId).not.toBe('');
-  xml = await signedPost(`/voice/code?callId=${callId}`, { CallSid: callSid, From: caller, SpeechResult: 'Dana from the dentist office' });
+  xml = await signedPost(`/voice/code?callId=${callId}`, { CallSid: callSid, From: caller, SpeechResult: 'Dana from the dentist office' }, base);
   for (let i = 0; i < 30 && xml.includes('/voice/answer'); i += 1) {
     const question = /<Say>([^<]*)<\/Say>/.exec(xml)?.[1]?.replace(/&amp;/g, '&').replace(/&apos;/g, "'") ?? '';
     const slot = BANK.find((q) => question.endsWith(q.text))?.slot;
     const said = slot === undefined ? undefined : ANSWERS[slot];
     xml = said === undefined
-      ? await signedPost(`/voice/answer?callId=${callId}&silent=1`, { CallSid: callSid, From: caller })
-      : await signedPost(`/voice/answer?callId=${callId}`, { CallSid: callSid, From: caller, SpeechResult: said });
+      ? await signedPost(`/voice/answer?callId=${callId}&silent=1`, { CallSid: callSid, From: caller }, base)
+      : await signedPost(`/voice/answer?callId=${callId}`, { CallSid: callSid, From: caller, SpeechResult: said }, base);
   }
   expect(xml).toContain('<Enqueue');
   return callId;

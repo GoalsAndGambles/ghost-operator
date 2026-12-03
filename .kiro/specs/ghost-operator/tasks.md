@@ -599,3 +599,40 @@ Tasks 81 to 89 cover Requirement 38 (owner desk polish). Tests first, each seen 
 - [x] 89. Close out
   - [x] 89.1 e2e rewrite, axe from outside the repository, eval unchanged, pitch-facts, gate, e2e, KIRO-LOG line
     - _Requirements: 38.11_
+
+Tasks 90 to 95 cover the Requirement 38 follow-up (a compact desk, 2026-12-03). Tests first, each seen failing.
+
+- [x] 90. Spec (this section)
+  - [x] 90.1 Requirement 38.12 to 38.20, design paragraph, tasks 90 to 95
+    - _Requirements: 38.12 to 38.20_
+
+- [x] 91. Tests first
+  - [x] 91.1 Render tests: top bar, banner, tile help as description, Overview without the full checklist, switches, links, notes and reports; moved panels in their tabs with the same data; See all and See what to raise markup
+    - _Requirements: 38.13, 38.15, 38.16, 38.17, 38.18_
+  - [x] 91.2 e2e layout checks: simple home at 390 by 844 (demo and real desk), Overview at 1440 by 900 at most 1350 px, the links open the right tab
+    - _Requirements: 38.12, 38.17, 38.18, 38.20_
+
+- [x] 92. Simple home on a phone
+  - [x] 92.1 
+ender-simple.ts, main.ts, dashboard.ts, waiting.ts, desk.css, demo.ts
+    - _Requirements: 38.12 to 38.16_
+
+- [x] 93. Full view Overview
+  - [x] 93.1 
+ender-full.ts, 
+ender-dashboard.ts, dashboard.ts, desk.css
+    - _Requirements: 38.17 to 38.19_
+
+- [x] 94. Existing e2e steps that relied on the old positions
+  - [x] 94.1 desk-views.spec.ts, demo-desk.spec.ts and any other spec that read a moved panel
+    - _Requirements: 38.18_
+
+- [x] 96. Follow-up: panel order with a call active, and an e2e that does not depend on other specs
+  - [x] 96.1 e2e/desk-compact.spec.ts: own server (port 3214, own owner data file removed at start); no-call fit test; call-active test (call card above the desk, the three panels below, in position and in page order), seen failing first
+    - _Requirements: 38.12, 38.14_
+  - [x] 96.2 src/web/owner/desk-order.ts moves the three panels after the desk in the page itself on the simple home; dashboard.ts calls it; 38.14 wording and the fit exception
+    - _Requirements: 38.14_
+
+- [x] 95. Close out
+  - [x] 95.1 axe-core from outside the repository, gate, e2e, eval unchanged, KIRO-LOG line
+    - _Requirements: 38.20_

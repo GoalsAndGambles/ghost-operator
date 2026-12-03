@@ -100,7 +100,7 @@ for (const size of SIZES) {
       for (const w of ['Home', 'Calls', 'Family', 'Profile']) await expect(bar(page).getByRole('button', { name: w })).toBeVisible();
       await expect(bar(page).getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
       const line = page.locator('.demo-line');
-      await expect(line).toContainText('Demo data: made up, nothing is saved');
+      await expect(line).toContainText('Demo: made up, nothing saved');
       await expect(line.getByRole('link', { name: 'Leave the demo' })).toBeVisible();
       await expect(page.getByText('Show the full view')).toHaveCount(0);
       await expect(page.getByText(/full view/i)).toHaveCount(0);
@@ -326,17 +326,19 @@ for (const size of SIZES) {
       const card = page.locator('.protect');
       await expect(card.getByRole('heading', { name: 'Protection level' })).toBeVisible();
       await expect(card.locator('.grade-letter')).toHaveText(/^Grade [A-F]$/);
-      await expect(card).toContainText('only reads your own settings');
-      await expect(card).toContainText('To raise it:');
+      await expect(card).toContainText(/\d+ of \d+ checks are in place\./);
+      await expect(card.getByRole('link', { name: 'See what to raise' })).toBeVisible();
+      // The full checklist is in Safety settings now (Requirement 38.18), not on the Overview.
+      await expect(page.locator('.checks')).toHaveCount(0);
       const where = page.locator('.where');
       await expect(where.getByRole('heading', { name: 'Where calls came from' })).toBeVisible();
       await expect(where).toContainText('City and state Twilio reports for each number');
-      await expect(where).toContainText('unknown');
-      await expect(where).toContainText('Atlanta, GA');
-      for (const h of ['Recent decisions', 'Notes from calls', 'Reports', 'Links reviewed', 'Settings']) await expect(page.getByRole('heading', { name: h, exact: true })).toBeVisible();
-      await expect(page.getByRole('switch')).toHaveCount(8);
-      await expect(page.locator('#links-h').locator('..')).toContainText('demo-clinic.example');
-      expect((await page.locator('body').innerText()).toLowerCase()).not.toContain('calling from');
+      expect(await where.locator('ul li').count()).toBeLessThanOrEqual(3);
+      await expect(where.getByRole('link', { name: 'See all' })).toBeVisible();
+      for (const h of ['Recent decisions']) await expect(page.getByRole('heading', { name: h, exact: true })).toBeVisible();
+      expect(await page.locator('#recent-h').locator('..').locator('li').count()).toBeLessThanOrEqual(3);
+      for (const h of ['Notes from calls', 'Reports', 'Links reviewed', 'Settings']) await expect(page.getByRole('heading', { name: h, exact: true })).toHaveCount(0);
+      await expect(page.getByRole('switch')).toHaveCount(0);
       expect(await noSideways(page)).toBe(true);
       expect(await headingsInOrder(page)).toEqual([]);
       expect(await everyControlHasName(page)).toEqual([]);
@@ -403,26 +405,62 @@ for (const size of SIZES) {
       await page.getByRole('switch', { name: 'Push alerts' }).click();
       await expect(page.locator('#sw-pushAlerts-status')).toHaveText('Saved');
       await page.getByRole('navigation', { name: 'Dashboard' }).getByRole('button', { name: 'Overview' }).click();
-      await expect(page.locator('.protect')).toContainText('Every link goes to the check page first');
+      await page.getByRole('navigation', { name: 'Dashboard' }).getByRole('button', { name: 'Safety settings' }).click();
+      await expect(page.locator('.checklist')).toContainText('Every link goes to the check page first');
       expect(await noSideways(page)).toBe(true);
       expect(await headingsInOrder(page)).toEqual([]);
       expect(await everyControlHasName(page)).toEqual([]);
     });
 
-    test('a switch on the Overview Settings panel saves too', async ({ page }) => {
+    test('Safety settings has the full checklist above the switches, and a switch there saves', async ({ page }) => {
       await openFull(page);
+      await page.getByRole('button', { name: 'Safety settings' }).click();
+      const list = page.locator('.checklist');
+      await expect(list.getByRole('heading', { name: 'Protection checklist' })).toBeVisible();
+      await expect(list).toContainText('only reads your own settings');
+      await expect(list).toContainText('To raise it:');
+      const listY = (await list.boundingBox())?.y ?? 0;
+      const firstSwitchY = (await page.getByRole('switch').first().boundingBox())?.y ?? 0;
+      expect(listY).toBeLessThan(firstSwitchY);
       await page.getByRole('switch', { name: 'Email alerts' }).click();
       await expect(page.locator('#sw-emailAlerts-status')).toHaveText('Saved');
       expect((await demoSettings(page))['emailAlerts']).toBe(false);
     });
 
-    test('with access codes switched off, the Overview says codes are not in place', async ({ page }) => {
+    test('with access codes switched off, the checklist in Safety settings says codes are not in place', async ({ page }) => {
       await openFull(page);
       await page.getByRole('button', { name: 'Safety settings' }).click();
       await page.getByRole('switch', { name: 'Access codes' }).click();
       await expect(page.locator('#sw-codesOn-status')).toHaveText('Saved');
-      await page.getByRole('navigation', { name: 'Dashboard' }).getByRole('button', { name: 'Overview' }).click();
       await expect(page.locator('.check-todo', { hasText: 'Access codes are on and have 6 digits' })).toBeVisible();
+    });
+
+    test('See what to raise and See all open the tab that holds the full panel, and the moved panels are there', async ({ page }) => {
+      await openFull(page);
+      const nav = page.getByRole('navigation', { name: 'Dashboard' });
+      await page.getByRole('link', { name: 'See what to raise' }).click();
+      await expect(page.getByRole('heading', { name: 'Safety settings', exact: true })).toBeFocused();
+      await expect(page.locator('.checklist')).toBeVisible();
+      await expect(nav.getByRole('button', { name: 'Safety settings' })).toHaveAttribute('aria-current', 'true');
+      await nav.getByRole('button', { name: 'Overview' }).click();
+      await page.locator('.where').getByRole('link', { name: 'See all' }).click();
+      await expect(page.getByRole('heading', { name: 'This month', exact: true })).toBeFocused();
+      const where = page.locator('.where');
+      await expect(where).toContainText('unknown');
+      await expect(where).toContainText('Atlanta, GA');
+      for (const h of ['Notes from calls', 'Reports']) await expect(page.getByRole('heading', { name: h, exact: true })).toBeVisible();
+      await nav.getByRole('button', { name: 'Overview' }).click();
+      await page.locator('#recent-h').locator('..').getByRole('link', { name: 'See all' }).click();
+      await expect(page.getByRole('heading', { name: 'Decision log', exact: true })).toBeVisible();
+      await expect(nav.getByRole('button', { name: 'Decision log' })).toHaveAttribute('aria-current', 'true');
+      // Focus moves to the first heading of the new tab (in the demo that is the made-up call box above the log).
+      await expect(page.locator('#tab-body h2').first()).toBeFocused();
+      await nav.getByRole('button', { name: 'Links' }).click();
+      await page.getByRole('button', { name: '30 days', exact: true }).click();
+      await expect(page.locator('#links-h').locator('..')).toContainText('demo-clinic.example');
+      await expect(page.getByRole('group', { name: 'Period' })).toBeVisible();
+      expect(await noSideways(page)).toBe(true);
+      expect(await headingsInOrder(page)).toEqual([]);
     });
   });
 }
@@ -432,12 +470,16 @@ for (const timezoneId of ['America/Los_Angeles', 'Pacific/Auckland', 'UTC']) {
   test.describe(`links tile and panel agree in ${timezoneId}`, () => {
     test.use({ viewport: { width: 1280, height: 800 }, storageState: NEW_DEVICE, timezoneId });
 
-    test('for Today, 7 days and 30 days the tile equals the number of rows in the Links reviewed panel', async ({ page }) => {
+    test('for Today, 7 days and 30 days the Links checked tile equals the number of rows in the Links reviewed panel', async ({ page }) => {
       await openFull(page);
+      const nav = page.getByRole('navigation', { name: 'Dashboard' });
       for (const [label, words] of [['Today', 'today'], ['7 days', 'last 7 days'], ['30 days', 'last 30 days']] as const) {
+        await nav.getByRole('button', { name: 'Overview' }).click();
         await page.getByRole('button', { name: label, exact: true }).click();
         await expect(page.locator('.period [aria-pressed="true"]')).toHaveText(label);
         const tile = (await page.locator('[data-stat="linksChecked"] .stat-num').count()) === 0 ? 0 : Number(await page.locator('[data-stat="linksChecked"] .stat-num').innerText());
+        await nav.getByRole('button', { name: 'Links', exact: true }).click();
+        await expect(page.locator('.period [aria-pressed="true"]')).toHaveText(label);
         const rows = await page.locator('#links-h').locator('..').locator('.link-row').count();
         expect(rows, `${label} in ${timezoneId}`).toBe(tile);
         if (tile === 0) await expect(page.locator('#links-h').locator('..')).toContainText('No links were checked ' + (label === 'Today' ? 'today' : 'in the ' + words));

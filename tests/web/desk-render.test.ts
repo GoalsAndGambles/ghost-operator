@@ -7,7 +7,7 @@ import { seedDemoState } from '../../src/server/demo-seed.js';
 import { emptyOwnerState } from '../../src/owner/state.js';
 import { applySetting } from '../../src/owner/settings.js';
 import type { DashboardData } from '../../src/web/owner/render-dashboard.js';
-import { renderOverview, renderTiles, renderChart } from '../../src/web/owner/render-full.js';
+import { renderOverview, renderTiles, renderChart, renderLinksTabFull, renderMonthTab } from '../../src/web/owner/render-full.js';
 import { greeting, renderHelp, renderSimpleFrame, renderSimpleHome, simpleTiles } from '../../src/web/owner/render-simple.js';
 import { renderSwitches, SWITCHES } from '../../src/web/owner/render-switches.js';
 import { chooseView } from '../../src/web/owner/view-pref.js';
@@ -68,8 +68,8 @@ describe('plain empty states (Requirement 37.17)', () => {
     expect(text(renderSimpleHome(empty, { size: 'large', demo: false }))).toContain('No calls today.');
   });
 
-  it('every panel says in a sentence that there is nothing yet', () => {
-    const t = text(renderOverview(empty, 'd30', { demo: false }));
+  it('every panel says in a sentence that there is nothing yet, each in the tab that holds it (Requirement 38.18)', () => {
+    const t = text(renderOverview(empty, 'd30', { demo: false }) + renderLinksTabFull(empty, 'd30') + renderMonthTab(empty, 'd30', { demo: false }));
     for (const s of ['No decided calls yet.', 'No notes from calls yet.', 'No links were checked in the last 30 days.', 'No callback requests.']) expect(t).toContain(s);
   });
 });

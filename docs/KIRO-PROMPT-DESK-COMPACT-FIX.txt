@@ -1,0 +1,10 @@
+Follow-up to the compact desk change (Requirement 38.12 to 38.20), not yet committed. Verification found a real bug.
+
+In a full npm run e2e run, e2e/desk-compact.spec.ts:44 "real desk: greeting, status, 7 tiles and the bottom bar are in the first screen" failed: last tile bottom 1710, expected at most 844. The page snapshot at failure (test-results/desk-compact-simple-home-o-9a322-the-other-panels-come-after/error-context.md) shows, in order ABOVE the simple desk: the "Just looking?" demo entry region, a "Caller waiting" region showing "You are talking" for a call left by an earlier spec on the shared configured server, the "No call to review" panel, and the "Call alerts" panel. In your own run no call was active, so the test passed. So the reorder that puts the other panels after the desk does not hold when a call is active (or depends on load order), and the test depends on what other specs left on the shared server.
+
+Fix:
+G1. On the real desk, "Just looking?", "No call to review" and "Call alerts" always come after the simple desk, whatever the call state. Only a live call or a waiting caller card (and an opened review link, and a guard warning) may sit above the desk, as you designed. When such a card is above, the fit goal does not apply; say so in the spec criterion.
+G2. Make the e2e independent of other specs: the fit test must run with no active call (its own state, or end or clear any call before measuring, using the existing test hooks or a fresh server port as desk-views.spec.ts does), and add a second test that with a call active the call card is above the desk and the three panels in G1 are still below it.
+Write the failing test first: reproduce the failure by having a call active, see it fail, then fix.
+
+Then run npm run gate (exit code, count) and the FULL npm run e2e (count; it must be the full suite, since this bug only showed with other specs), and npm run eval (evals/results.json identical). Rules: no em dashes, no new dependencies, edit with file tools, update tasks.md and add a clause to today's 2026-12-03 compact line in docs/KIRO-LOG.md. Stop and summarize with what is not done and not verified.

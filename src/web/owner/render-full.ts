@@ -3,7 +3,8 @@
 // data, so it is the same number the simple view shows. The charts are inline SVG, each with a text table.
 
 import { escapeHtml } from './render.js';
-import { renderSwitches, type SwitchNote } from './render-switches.js';
+import { renderLinksTab } from './render-links.js';
+import { renderMonth } from './render-month.js';
 import { whenLocal } from './when.js';
 import { ghost, icon, type IconName } from '../shared/icons.js';
 import type { ChartDay, DeskTiles, PeriodKey, PeriodView, Protection } from '../../owner/desk-stats.js';
@@ -65,15 +66,26 @@ export function renderTiles(p: PeriodView): string {
   );
 }
 
+// The compact card on the Overview: the ring, the grade, how many checks are in place, and one link to the full checklist
+// in Safety settings (Requirement 38.17).
 export function renderProtection(p: Protection): string {
   const arc = Math.round((p.score / p.outOf) * 100);
   return (
     '<section class="card protect" aria-labelledby="protect-h"><h3 id="protect-h">' + icon('check') + 'Protection level</h3>' +
-    '<div class="grade-row"><svg class="gauge" viewBox="0 0 36 36" width="132" height="132" aria-hidden="true" focusable="false">' +
+    '<div class="grade-row"><svg class="gauge" viewBox="0 0 36 36" width="96" height="96" aria-hidden="true" focusable="false">' +
     '<circle cx="18" cy="18" r="15.9" fill="none" stroke="#2b3a2f" stroke-width="3"/>' +
     '<circle cx="18" cy="18" r="15.9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="' + arc + ' 100" transform="rotate(-90 18 18)"/>' +
     '<text x="18" y="23.5" text-anchor="middle" font-size="16" font-weight="bold" fill="#d1a94e">' + p.letter + '</text></svg>' +
     '<p class="grade-text"><strong class="grade-letter">Grade ' + p.letter + '</strong><br><span>' + p.score + ' of ' + p.outOf + ' checks are in place.</span></p></div>' +
+    '<p class="card-link"><a href="#settings" data-goto-tab="settings">See what to raise</a></p></section>'
+  );
+}
+
+// The full checklist, what it measures and what raises the level. It lives in Safety settings, above the switches.
+export function renderChecklist(p: Protection): string {
+  return (
+    '<section class="card checklist" aria-labelledby="checklist-h"><h3 id="checklist-h">' + icon('check') + 'Protection checklist</h3>' +
+    '<p class="grade-line"><strong>Grade ' + p.letter + '</strong>. ' + p.score + ' of ' + p.outOf + ' checks are in place.</p>' +
     '<p class="note">' + escapeHtml(p.measures) + '</p>' +
     '<ul class="checks">' +
     p.items
@@ -95,10 +107,10 @@ export function renderChart(p: PeriodView): string {
   if (p.empty) return '<section class="card chart" aria-labelledby="chart-h"><h3 id="chart-h">' + icon('decisions') + 'Activity</h3><p class="note">' + escapeHtml(p.emptyText) + '</p></section>';
   const days: readonly ChartDay[] = p.chart;
   const W = 640;
-  const H = 200;
+  const H = 150;
   const padL = 30;
-  const padB = 26;
-  const padT = 10;
+  const padB = 24;
+  const padT = 8;
   const max = Math.max(1, ...days.map((d) => Math.max(d.rangThrough, d.voicemail, d.blocked, d.other)));
   const step = days.length > 1 ? (W - padL - 12) / (days.length - 1) : 0;
   const xAt = (i: number): number => (days.length > 1 ? padL + i * step : padL + (W - padL) / 2);
@@ -156,7 +168,7 @@ export function renderVerdicts(p: PeriodView): string {
   ).join('');
   return (
     '<section class="card verdicts" aria-labelledby="verdicts-h"><h3 id="verdicts-h">' + icon('verdict') + 'Verdicts</h3>' +
-    '<div class="verdict-row"><svg class="ring" viewBox="0 0 36 36" width="150" height="150" role="img" aria-label="Safe, unsure and scam calls, as a ring. The numbers are in the table beside it.">' + arcs +
+    '<div class="verdict-row"><svg class="ring" viewBox="0 0 36 36" width="112" height="112" role="img" aria-label="Safe, unsure and scam calls, as a ring. The numbers are in the table beside it.">' + arcs +
     '<text x="18" y="19.5" text-anchor="middle" font-size="7" font-weight="bold" fill="currentColor">' + total + '</text>' +
     '<text x="18" y="25" text-anchor="middle" font-size="3.4" fill="currentColor">calls</text></svg>' +
     '<table class="verdict-table"><caption>Calls by verdict, ' + escapeHtml(p.label.toLowerCase()) + '</caption><thead><tr><th scope="col">Verdict</th><th scope="col">Calls</th><th scope="col">Share</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
@@ -164,13 +176,17 @@ export function renderVerdicts(p: PeriodView): string {
   );
 }
 
-export function renderWhere(p: PeriodView): string {
+// Where calls came from. With a limit it is the short list for the Overview (the top rows and a See all link to This month);
+// without one it is the full list (Requirement 38.17, 38.18).
+export function renderWhere(p: PeriodView, opts: { readonly limit?: number } = {}): string {
+  const rows = opts.limit === undefined ? p.where : p.where.slice(0, opts.limit);
   return (
     '<section class="card where" aria-labelledby="where-h"><h3 id="where-h">' + icon('where') + 'Where calls came from</h3>' +
     '<p class="note">City and state Twilio reports for each number</p>' +
     (p.where.length === 0
       ? '<p class="note">' + escapeHtml(p.emptyText) + '</p>'
-      : '<ul class="plain">' + p.where.map((w) => '<li><span>' + escapeHtml(w.place) + '</span><strong>' + w.count + '</strong></li>').join('') + '</ul>') +
+      : '<ul class="plain">' + rows.map((w) => '<li><span>' + escapeHtml(w.place) + '</span><strong>' + w.count + '</strong></li>').join('') + '</ul>') +
+    (opts.limit !== undefined && p.where.length > 0 ? '<p class="card-link"><a href="#month" data-goto-tab="month">See all</a></p>' : '') +
     '</section>'
   );
 }
@@ -179,53 +195,92 @@ function panel(id: string, title: string, body: string): string {
   return '<section class="card" aria-labelledby="' + id + '-h"><h3 id="' + id + '-h">' + title + '</h3>' + body + '</section>';
 }
 
-// The panels under the charts. Links reviewed lists the same checks the Links checked tile counts, for the chosen period and
-// the owner's day (Requirement 38.10).
-export function renderPanels(data: DashboardData, p: PeriodView): string {
+function whenIn(data: DashboardData): (ms: number) => string {
   const off = data.desk?.tzOffsetMinutes ?? 0;
-  const at = (ms: number): string => whenLocal(ms, off);
-  const decisions = data.log.slice(0, 5);
-  const recent =
+  return (ms) => whenLocal(ms, off);
+}
+
+// The last 3 decisions, one line each, and a See all link to the Decision log. The reasons stay in the text of the row; the
+// style cuts the line, the markup does not.
+export function renderRecentDecisions(data: DashboardData): string {
+  const at = whenIn(data);
+  const decisions = data.log.slice(0, 3);
+  const body =
     decisions.length === 0
       ? '<p class="note">No decided calls yet.</p>'
-      : '<ul class="plain">' +
+      : '<ul class="plain recent-list">' +
         decisions
           .map(
             (e) =>
-              '<li><div><strong>' + escapeHtml(ACTION_WORDS[e.action] ?? e.action) + '</strong> for ' + escapeHtml(e.number) + '<br><span class="note">' +
-              escapeHtml(at(e.decidedAt)) + '. ' + e.reasons.map(escapeHtml).join(' ') + '</span></div></li>',
+              '<li class="recent-row"><strong>' + escapeHtml(ACTION_WORDS[e.action] ?? e.action) + '</strong> for ' + escapeHtml(e.number) + ' <span class="note">' +
+              escapeHtml(at(e.decidedAt)) + '. ' + e.reasons.map(escapeHtml).join(' ') + '</span></li>',
           )
           .join('') +
-        '</ul>';
+        '</ul><p class="card-link"><a href="#log" data-goto-tab="log">See all</a></p>';
+  return panel('recent', icon('decisions') + 'Recent decisions', body);
+}
+
+// Notes from calls (This month tab).
+export function renderNotes(data: DashboardData): string {
+  const at = whenIn(data);
   const noted = data.log.filter((e) => e.note !== undefined && e.note !== '').slice(0, 5);
   const notes =
     noted.length === 0
       ? '<p class="note">No notes from calls yet.</p>'
       : '<ul class="plain">' + noted.map((e) => '<li><div>' + escapeHtml(e.note ?? '') + '<br><span class="note">' + escapeHtml(e.number) + ', ' + escapeHtml(at(e.decidedAt)) + '</span></div></li>').join('') + '</ul>';
+  return panel('notes', 'Notes from calls', notes);
+}
+
+// Reports: the monthly report lines, the callbacks and the calls with a report ready (This month tab).
+export function renderReports(data: DashboardData): string {
   const ready = data.log.filter((e) => e.reportReady).length;
   const reports =
     '<ul class="plain">' +
     (data.month === undefined ? '<li class="note">No monthly report yet.</li>' : data.month.lines.map((l) => '<li>' + escapeHtml(l.text) + '</li>').join('')) +
     '<li>' + (data.callbacks.length === 0 ? 'No callback requests.' : data.callbacks.length + (data.callbacks.length === 1 ? ' callback is waiting.' : ' callbacks are waiting.')) + '</li>' +
     '<li>' + (ready === 0 ? 'No calls have a report ready.' : ready + (ready === 1 ? ' call has a report ready, tap to file it from the Decision log.' : ' calls have a report ready, tap to file them from the Decision log.')) + '</li></ul>';
+  return panel('reports', 'Reports', reports);
+}
+
+// Links reviewed (Links tab). It lists the same checks the Links checked tile counts, for the chosen period and the owner's
+// day (Requirement 38.10).
+export function renderLinksReviewed(data: DashboardData, p: PeriodView): string {
+  const at = whenIn(data);
+  const when = p.key === 'today' ? 'today' : 'in the last ' + (p.key === 'd7' ? '7' : '30') + ' days';
   const reviewed =
     p.links.length === 0
-      ? '<p class="note">No links were checked ' + (p.key === 'today' ? 'today' : 'in the last ' + (p.key === 'd7' ? '7' : '30') + ' days') + '.</p>'
-      : '<p class="note">' + p.linksTotal + (p.linksTotal === 1 ? ' link was' : ' links were') + ' checked ' + (p.key === 'today' ? 'today' : 'in the last ' + (p.key === 'd7' ? '7' : '30') + ' days') +
+      ? '<p class="note">No links were checked ' + when + '.</p>'
+      : '<p class="note">' + p.linksTotal + (p.linksTotal === 1 ? ' link was' : ' links were') + ' checked ' + when +
         (p.linksTotal > p.links.length ? '. Showing the newest ' + p.links.length + '.' : '.') + '</p><ul class="plain">' +
         p.links
           .map((l) => '<li class="link-row"><div><strong>' + escapeHtml(l.domain) + '</strong> <span class="tag">' + (VERDICT_WORDS[l.verdict] ?? l.verdict) + '</span> <span class="tag">' + (l.approved ? 'Approved' : 'Not approved') + '</span><br><span class="note">' + escapeHtml(at(l.at)) + '</span></div></li>')
           .join('') +
         '</ul>';
+  return panel('links', icon('links') + 'Links reviewed', reviewed);
+}
+
+// The full view's Links tab: the link check and approved sites, then Links reviewed under the period switch.
+export function renderLinksTabFull(data: DashboardData, period: PeriodKey): string {
+  const base = renderLinksTab(data.approvedSites ?? []);
+  const p = data.desk?.periods[period];
+  if (p === undefined) return base;
+  return base + '<div class="tab-more">' + renderPeriodButtons(period) + renderLinksReviewed(data, p) + '</div>';
+}
+
+// The full view's This month tab: the report, then (outside the printed part) the full Where calls came from list under the
+// period switch, Notes from calls and Reports.
+export function renderMonthTab(data: DashboardData, period: PeriodKey, opts: { readonly demo: boolean }): string {
+  const report = data.month === undefined ? '<p class="note">No report yet.</p>' : renderMonth(data.month, opts);
+  const p = data.desk?.periods[period];
   return (
-    '<div class="panels">' + panel('recent', icon('decisions') + 'Recent decisions', recent) + panel('links', icon('links') + 'Links reviewed', reviewed) +
-    panel('notes', 'Notes from calls', notes) + panel('reports', 'Reports', reports) + '</div>'
+    report + '<div class="tab-more">' +
+    (p === undefined ? '' : renderPeriodButtons(period) + renderWhere(p)) +
+    '<div class="panels">' + renderNotes(data) + renderReports(data) + '</div></div>'
   );
 }
 
 export interface OverviewOptions {
   readonly demo: boolean;
-  readonly switchNote?: SwitchNote;
 }
 
 export function renderOverview(data: DashboardData, period: PeriodKey, opts: OverviewOptions): string {
@@ -235,8 +290,8 @@ export function renderOverview(data: DashboardData, period: PeriodKey, opts: Ove
   return (
     '<div class="overview-head"><h2>Overview</h2>' + renderPeriodButtons(period) + '</div>' + (opts.demo ? '<p class="demo-tag">Demo data</p>' : '') +
     '<div class="top-grid">' + renderProtection(desk.protection) + '<div class="tiles-col">' + renderTiles(p) + '</div></div>' +
-    '<div class="overview-grid">' + renderChart(p) + renderVerdicts(p) + renderWhere(p) + '</div>' + renderPanels(data, p) +
-    renderSwitches(data, opts.switchNote, 'Settings')
+    '<div class="overview-grid">' + renderChart(p) + renderVerdicts(p) + '</div>' +
+    '<div class="overview-lower">' + renderWhere(p, { limit: 3 }) + renderRecentDecisions(data) + '</div>'
   );
 }
 

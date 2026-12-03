@@ -39,11 +39,14 @@ export function simpleTiles(data: DashboardData): readonly Tile[] {
 }
 
 function tileHtml(t: Tile): string {
-  const inner = badge(t.icon) + '<span class="tile-text"><span class="tile-title">' + escapeHtml(t.title) + '</span><span class="tile-help">' + escapeHtml(t.help) + '</span></span>';
+  // The help line is the tile's description, not part of its name (aria-hidden keeps it out of the name). On a phone it is
+  // visually hidden; on a wider screen it shows again (desk.css).
+  const helpId = 'tile-help-' + t.id;
+  const inner = badge(t.icon) + '<span class="tile-text"><span class="tile-title">' + escapeHtml(t.title) + '</span><span class="tile-help" id="' + helpId + '" aria-hidden="true">' + escapeHtml(t.help) + '</span></span>';
   const li = '<li class="tile-item' + (t.wide === true ? ' tile-wide' : '') + '">';
   return t.href !== undefined
-    ? li + '<a class="tile" href="' + escapeHtml(t.href) + '" data-tile="' + t.id + '">' + inner + '</a></li>'
-    : li + '<button type="button" class="tile" data-go="' + t.page + '" data-tile="' + t.id + '">' + inner + '</button></li>';
+    ? li + '<a class="tile" href="' + escapeHtml(t.href) + '" data-tile="' + t.id + '" aria-describedby="' + helpId + '">' + inner + '</a></li>'
+    : li + '<button type="button" class="tile" data-go="' + t.page + '" data-tile="' + t.id + '" aria-describedby="' + helpId + '">' + inner + '</button></li>';
 }
 
 export function greeting(name: string | undefined): string {
@@ -116,24 +119,23 @@ const SETUP_HELP = 'Add a family number or a code so the ghost knows who to ring
 function statusHtml(data: DashboardData): string {
   const status = data.desk?.status ?? 'No calls today.';
   const rest = status.replace(/^You are protected\.\s*/, '');
+  // Two lines, and two sentences for a screen reader: the first is the big line, the second is the counts or what to do.
   if (setupGap(data)) {
-    return '<span class="status-big">Not fully set up</span> ' + escapeHtml(SETUP_HELP) + ' ' + escapeHtml(rest);
+    return '<span class="status-big">Not fully set up</span> <span class="status-rest">' + escapeHtml(SETUP_HELP) + ' ' + escapeHtml(rest) + '</span>';
   }
   return status.startsWith('You are protected.')
-    ? '<span class="status-big">You are protected.</span> ' + escapeHtml(rest)
-    : escapeHtml(status);
+    ? '<span class="status-big">You are protected.</span> <span class="status-rest">' + escapeHtml(rest) + '</span>'
+    : '<span class="status-rest">' + escapeHtml(status) + '</span>';
 }
 
+// The home starts with one compact top bar (a small ghost, the page heading and the greeting), then one banner, then the
+// tiles (Requirements 38.12 to 38.16). The tile list keeps its name for screen readers without a visible heading.
 export function renderSimpleHome(data: DashboardData, _opts: SimpleOptions): string {
-  const gap = setupGap(data);
-  const pill = gap
-    ? '<p class="pill-status pill-todo">Set up needed</p>'
-    : '<p class="pill-status pill-ok"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M12 2l9 3v6c0 6-4 10-9 12-5-2-9-6-9-12V5z" fill="#15803d"/><path d="M7.5 12l3 3 6-6.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Protected</p>';
   return (
-    '<div class="simple-top"><div class="hello-row"><h2 class="hello">' + escapeHtml(greeting(data.ownerName)) + '</h2>' + pill + '</div>' +
-    '<div class="banner">' + '<p class="status-line" id="status-line">' + statusHtml(data) + '</p>' + ghost('mascot') + '</div></div>' +
-    '<h3 class="quick">Quick access</h3>' +
-    '<ul class="tiles">' + simpleTiles(data).map(tileHtml).join('') + '</ul>'
+    '<div class="topbar">' + ghost('topbar-ghost') +
+    '<div class="topbar-text"><h1 class="topbar-name">Ghost Operator</h1><h2 class="hello">' + escapeHtml(greeting(data.ownerName)) + '</h2></div></div>' +
+    '<div class="banner"><p class="status-line" id="status-line">' + statusHtml(data) + '</p>' + ghost('mascot') + '</div>' +
+    '<ul class="tiles" aria-label="Quick access">' + simpleTiles(data).map(tileHtml).join('') + '</ul>'
   );
 }
 

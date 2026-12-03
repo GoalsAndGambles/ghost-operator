@@ -35,6 +35,10 @@ export const PRACTICE_PORT = 3211;
 export const EMAIL_PORT = 3212;
 // The owner desk views spec (Requirement 37) has its own bare server, so the demo desk's request limit is never shared.
 export const DESK_PORT = 3213;
+// The compact real desk spec (Requirement 38.14) has its own voice-enabled server, so no other spec's call is ever on its desk.
+export const COMPACT_PORT = 3214;
+// Its own owner data file, removed when the server starts, so the calls other specs stored in data/owner.json are not on this desk.
+const COMPACT_OWNER_FILE = join(tmpdir(), 'ghost-operator-e2e-compact-owner.json');
 export const E2E_TWILIO_TOKEN = 'e2e-twilio-token-fixture';
 export const E2E_OWNER_KEY = 'e2e-owner-key-fixture';
 export const E2E_LINK_SECRET = 'e2e-link-secret-fixture-not-real-0001';
@@ -94,6 +98,22 @@ export default defineConfig({
         GHOST_OPERATOR_NUMBER: E2E_GHOST_NUMBER,
         TWILIO_AUTH_TOKEN: E2E_TWILIO_TOKEN,
         PUBLIC_BASE_URL: `http://localhost:${VOICE_PORT}`,
+      },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: `node -e "require('node:fs').rmSync(process.env.OWNER_DATA_FILE,{force:true})" && ${serverCommand}`,
+      url: `http://localhost:${COMPACT_PORT}/health`,
+      env: {
+        ...BLANK,
+        PORT: String(COMPACT_PORT),
+        OWNER_DATA_FILE: COMPACT_OWNER_FILE,
+        OWNER_KEY: E2E_OWNER_KEY,
+        OWNER_LINK_SECRET: E2E_LINK_SECRET,
+        GHOST_OPERATOR_NUMBER: E2E_GHOST_NUMBER,
+        TWILIO_AUTH_TOKEN: E2E_TWILIO_TOKEN,
+        PUBLIC_BASE_URL: `http://localhost:${COMPACT_PORT}`,
       },
       reuseExistingServer: false,
       timeout: 60_000,

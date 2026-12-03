@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { buildDesk, PERIOD_KEYS, type DeskEnv } from '../../src/owner/desk-stats.js';
 import { emptyOwnerState, type OwnerState } from '../../src/owner/state.js';
 import type { CallRecord } from '../../src/owner/calls.js';
-import { renderOverview, renderPanels, renderVerdicts, whenLocal } from '../../src/web/owner/render-full.js';
+import { renderLinksReviewed, renderOverview, renderVerdicts, whenLocal } from '../../src/web/owner/render-full.js';
 import type { DashboardData } from '../../src/web/owner/render-dashboard.js';
 
 const MIN = 60_000;
@@ -108,7 +108,7 @@ describe('links checked equals links reviewed (Requirement 38.10)', () => {
     for (const k of PERIOD_KEYS) {
       const html = renderOverview(data, k, { demo: false });
       const tileMatch = /data-stat="linksChecked">[\s\S]*?<span class="stat-num">(\d+)<\/span>/.exec(html);
-      const panel = renderPanels(data, desk.periods[k]);
+      const panel = renderLinksReviewed(data, desk.periods[k]);
       const rows = (panel.match(/class="link-row"/g) ?? []).length;
       // With nothing in any period the tiles are replaced by a sentence; then the panel must have no rows either.
       if (tileMatch === null) expect(rows).toBe(0);

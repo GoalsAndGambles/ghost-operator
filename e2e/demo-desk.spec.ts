@@ -36,7 +36,7 @@ for (const size of SIZES) {
       await expect(page.locator('#owner-key')).toBeVisible();
       await page.getByRole('link', { name: 'Try the owner desk with demo data' }).click();
       await expect(page).toHaveURL(/owner\.html\?demo=1$/);
-      await expect(page.getByText('Demo data: made up, nothing is saved')).toBeVisible();
+      await expect(page.getByText('Demo: made up, nothing saved')).toBeVisible();
       await expect(page.locator('#owner-key')).toHaveCount(0);
       await expect(page.getByRole('heading', { name: 'Decision log' })).toBeVisible();
       await expect(page.locator('#tab-body li').first()).toBeVisible();
@@ -151,13 +151,13 @@ for (const size of SIZES) {
     test('the home page and the simulator result link to the demo desk', async ({ page }) => {
       await page.goto(`${BASE}/`);
       await page.getByRole('link', { name: 'Owner desk with demo data' }).click();
-      await expect(page.getByText('Demo data: made up, nothing is saved')).toBeVisible();
+      await expect(page.getByText('Demo: made up, nothing saved')).toBeVisible();
       await page.goto(`${SIM_BASE}/simulator.html`);
       await page.getByRole('button', { name: 'Caller with a valid access code', exact: true }).click();
       await showDetailed(page);
       await expect(page.getByRole('heading', { name: /Engine decision: Connect/ })).toBeVisible();
       await page.getByRole('link', { name: 'Try the owner desk with demo data' }).click();
-      await expect(page.getByText('Demo data: made up, nothing is saved')).toBeVisible();
+      await expect(page.getByText('Demo: made up, nothing saved')).toBeVisible();
     });
   });
 }

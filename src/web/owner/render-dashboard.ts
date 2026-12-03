@@ -299,10 +299,11 @@ export function renderEmailTab(): string {
 }
 
 // Safety settings: the live call guard (Requirement 22.1). Off unless the owner turns it on.
-export function renderSettings(data: DashboardData, phraseOpts: FamilyPhraseOptions = {}, note?: SwitchNote): string {
+export function renderSettings(data: DashboardData, phraseOpts: FamilyPhraseOptions = {}, note?: SwitchNote, checklist = ''): string {
   const s = data.settings ?? { liveGuard: false, available: false };
   return (
     '<h2>Safety settings</h2>' +
+    checklist +
     renderSwitches(data, note) +
     '<section class="setting" aria-label="Live call guard"><h3>Live call guard</h3>' +
     '<p>When you accept a call, Ghost Operator can keep reading the caller\'s side of it as text and warn you at once if the caller starts using scam tactics, such as asking for gift cards, a wire, or secrecy. ' +

@@ -161,6 +161,8 @@ if (root && isDemoUrl(window.location.search)) {
     '<footer class="small-links"><a href="/privacy.html">Privacy</a></footer>';
   const host = document.getElementById('review');
   const token = reviewToken();
+  // An opened review link stays above the simple home; with no link, "No call to review" comes after it (Requirement 38.14).
+  if (token !== undefined) root.classList.add('has-review');
   if (host) {
     if (token === undefined) {
       host.innerHTML = '<h2>No call to review</h2><p class="note">Open the review link from your alert. It works for 15 minutes.</p>';

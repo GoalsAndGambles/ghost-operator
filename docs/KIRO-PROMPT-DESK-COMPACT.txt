@@ -1,0 +1,20 @@
+Owner desk: make both views compact (Requirement 38 follow-up, spec first: add acceptance criteria to Requirement 38 and tasks). The owner says both pages are far too long. Read .kiro/steering (all), .kiro/specs/ghost-operator (Requirements 37 and 38), src/web/owner (all, especially render-simple.ts, render-full.ts, render-switches.ts, desk.css), src/web/shared/icons.ts, owner.html, public/desk-size.js, e2e/desk-views.spec.ts, tests/web. This is layout only: keep every number, rule, switch, page and link; nothing is deleted, some things move to the tab that already exists for them.
+
+K1. Simple view on a phone. Today at 390 by 844 only 2 of the 7 tiles show before scrolling. Goal: on a 390 by 844 phone, in the demo (owner.html?demo=1, demo line included) and in the real desk, the greeting, the status line and all 7 tiles are visible above the bottom bar with no scrolling, at the default text size (Large). At Extra large, scrolling is allowed.
+- One compact top bar: small mascot, "Ghost Operator", and the greeting, instead of a separate header card plus a greeting card.
+- The demo notice is one short line (small chip "Demo: made up, nothing saved" with the Leave the demo link), not a paragraph plus a big button.
+- The status is one short banner: "You are protected." on the first line and the counts on the second, with a small mascot. Keep it two sentences for screen readers.
+- Tiles stay 2 across with Get help full width last, same order, same colored icon badges. On the tile face show the icon and the title only; move each help line off the face on phones (keep it as the tile's accessible description, for example aria-describedby with visually hidden text, so screen readers still hear it). Wider than 600 px, the help line may show again.
+- Keep the senior rules: title text at least 20 px, every control at least 56 px tall, high contrast, focus visible.
+- The bottom bar stays (Home, Calls, Family, Profile).
+
+K2. Full view Overview fits about one desktop screen. Today it is about 6 screens at 1440 by 900. Goal: the Overview tab at 1440 by 900 is at most 1.5 screens tall (scrollHeight at most 1350 px); every panel removed from Overview is still one click away in the tab that already exists for it.
+- Protection level card: the ring, the grade, "2 of 6 checks are in place" and one link "See what to raise" that opens Safety settings, where the full checklist now lives (above the switches).
+- The 8 number tiles in a 4 by 2 grid beside the protection card.
+- Activity chart and Verdicts side by side, shorter.
+- Where calls came from: top 3 rows plus "See all" (in This month or Decision log, whichever already lists places; add the full list there if neither does).
+- Recent decisions: the last 3 as one-line rows plus "See all" to Decision log.
+- Links reviewed moves to Links, Notes from calls and Reports move to This month, and the Settings switches panel moves to Safety settings. Overview shows none of these in full.
+- On a phone the full view keeps the same order in one column; no height goal there, but no sideways scroll.
+
+Checks: tests first for behavior (each moved panel renders in its tab with the same data; Overview no longer contains the full checklist, switches, links, notes or reports; See all and See what to raise links open the right tab). Add e2e layout checks: simple view at 390 by 844 has all 7 tiles in the viewport without scrolling (demo and real desk); full view Overview at 1440 by 900 has document scrollHeight at most 1350. Update existing e2e steps that relied on the old positions. axe-core must stay clean on both views at 375 and 1280 (the copy outside the repository, as before). npm run gate (exit code, test count), npm run e2e (count), npm run eval (evals/results.json identical). Rules: no em dashes, no new dependencies, edit with file tools, mark tasks in tasks.md, one 2026-12-03 line in docs/KIRO-LOG.md. Stop and summarize with what is not done and not verified.

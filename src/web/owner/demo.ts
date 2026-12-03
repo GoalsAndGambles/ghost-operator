@@ -5,7 +5,7 @@
 const SESSION_KEY = 'ghost-demo-session';
 export const DEMO_HREF = '/owner.html?demo=1';
 export const DEMO_LABEL = 'Try the owner desk with demo data';
-export const DEMO_NOTICE = 'Demo data: made up, nothing is saved';
+export const DEMO_NOTICE = 'Demo: made up, nothing saved';
 export const DEMO_DETAIL =
   'Every number here is made up. Your changes stay in a temporary sandbox for this browser tab, are never mixed with a real owner desk, and are thrown away after 30 minutes without use. Nothing is texted, called or looked up.';
 

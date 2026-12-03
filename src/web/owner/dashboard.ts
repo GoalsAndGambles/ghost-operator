@@ -1,11 +1,11 @@
-﻿// Owner dashboard client: decision log, lists, callbacks and access codes. The
+// Owner dashboard client: decision log, lists, callbacks and access codes. The
 // owner key is typed in and kept only in sessionStorage for this tab.
 import type { ReviewCard } from '../../owner/card.js';
 import { escapeHtml, renderReviewCard } from './render.js';
 import { mountReportPanel } from './render-report.js';
 import type { ReportDraft, ReportKind } from '../../report/draft.js';
 import { renderCallbacks, renderCodeList, renderCodes, renderOneTime, type OneTimeShown, renderEmailTab, renderLists, renderLog, renderPasteResult, renderSettings, renderTexts, type DashboardData } from './render-dashboard.js';
-import { renderFullFrame, renderOverview } from './render-full.js';
+import { renderChecklist, renderFullFrame, renderLinksTabFull, renderMonthTab, renderOverview } from './render-full.js';
 import { renderBlocked, renderFamily, renderHelp, renderIncoming, renderProfile, renderSimpleFrame, renderSimpleHome, type SimplePage } from './render-simple.js';
 import type { SwitchNote } from './render-switches.js';
 import type { PeriodKey } from '../../owner/desk-stats.js';
@@ -17,12 +17,12 @@ import { mountVoice } from './voice.js';
 import { wireGuardButtons } from './render-guard.js';
 import { inDemo, ownerFetch, setDemo } from './demo.js';
 import { renderLinksTab, renderGuardedLinks } from './render-links.js';
-import { renderMonth } from './render-month.js';
 import type { ClaimFilter } from '../../owner/claims.js';
 import './month.css';
 import { mountCallScreen, type CallScreenHandle } from '../call/mount.js';
 import { toTextLinks } from '../shared/link-href.js';
 import { demoSessionId } from './demo.js';
+import { placeDesk } from './desk-order.js';
 import type { GuardedLinkView } from '../shared/link-href.js';
 import { renderEvidence, renderHotspots, renderRecent, type EvidenceView, type HotspotsView, type RecentView } from './render-network.js';
 
@@ -238,9 +238,10 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
 
   // The page body for the full view's tabs.
   function fullBody(d: DashboardData): string {
+    const checklist = d.desk === undefined ? '' : renderChecklist(d.desk.protection);
     return tab === 'overview'
-      ? renderOverview(d, period, { demo: inDemo(), ...(switchNote === undefined ? {} : { switchNote }) })
-      : tab === 'log' ? (inDemo() ? renderIncoming(2) : '') + renderLog(d.log, logFilter, d.desk?.tzOffsetMinutes) : tab === 'texts' ? renderTexts(d, demoSession()) : tab === 'links' ? renderLinksTab(d.approvedSites ?? []) : tab === 'email' ? renderEmailTab() : tab === 'month' ? (d.month === undefined ? '<p class="note">No report yet.</p>' : renderMonth(d.month, { demo: inDemo() })) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : tab === 'network' ? renderNetwork() : tab === 'voice' ? '<div id="voice-host"></div>' : tab === 'settings' ? renderSettings(d, { shownOnce, demo: inDemo() }, switchNote) : renderCodes(d, { oneTime: oneTimeShown });
+      ? renderOverview(d, period, { demo: inDemo() })
+      : tab === 'log' ? (inDemo() ? renderIncoming(2) : '') + renderLog(d.log, logFilter, d.desk?.tzOffsetMinutes) : tab === 'texts' ? renderTexts(d, demoSession()) : tab === 'links' ? renderLinksTabFull(d, period) : tab === 'email' ? renderEmailTab() : tab === 'month' ? renderMonthTab(d, period, { demo: inDemo() }) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : tab === 'network' ? renderNetwork() : tab === 'voice' ? '<div id="voice-host"></div>' : tab === 'settings' ? renderSettings(d, { shownOnce, demo: inDemo() }, switchNote, checklist) : renderCodes(d, { oneTime: oneTimeShown });
   }
 
   // The page body for the simple view. Every page is an existing feature (Requirement 37.6).
@@ -265,6 +266,20 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
     }
   }
 
+  // Open one tab of the full view, from the menu or from a See all link. A link also moves focus to the new heading.
+  function openTab(next: Tab, focus: boolean): void {
+    oneTimeShown = undefined;
+    tab = next;
+    saveDeviceTab(tab);
+    if (tab === 'network' && hotspots === undefined) void loadNetwork();
+    // The Overview reads fresh numbers each time it is opened.
+    if (tab === 'overview') void refresh().then(() => { if (focus) focusHeading(); });
+    else {
+      draw();
+      if (focus) focusHeading();
+    }
+  }
+
   function draw(): void {
     if (data === undefined) return;
     const d = data;
@@ -273,6 +288,9 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
     const simple = view === 'simple';
     host.classList.toggle('is-simple', simple);
     document.getElementById('owner-app')?.classList.toggle('wide', !simple);
+    // Only the simple home has the compact top bar, so only it hides the page header and puts the desk first.
+    document.getElementById('owner-app')?.classList.toggle('is-simple-home', simple && simplePage === 'home');
+    placeDesk(document.getElementById('owner-app'), host, simple && simplePage === 'home');
     // The simple view sets the page text size (20 px or 24 px). The full view keeps the usual 16 px.
     if (simple) document.documentElement.dataset['deskSize'] = textSize;
     else delete document.documentElement.dataset['deskSize'];
@@ -287,14 +305,14 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
     }
     shownOnce = undefined;
     host.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) =>
-      b.addEventListener('click', () => {
-        oneTimeShown = undefined;
-      tab = b.dataset['tab'] as Tab;
-        saveDeviceTab(tab);
-        if (tab === 'network' && hotspots === undefined) void loadNetwork();
-        // The Overview reads fresh numbers each time it is opened.
-        if (tab === 'overview') void refresh();
-        else draw();
+      b.addEventListener('click', () => openTab(b.dataset['tab'] as Tab, false)),
+    );
+    // "See all" and "See what to raise" on the Overview open the tab that holds the full list (Requirement 38.18).
+    host.querySelectorAll<HTMLAnchorElement>('a[data-goto-tab]').forEach((a) =>
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        const next = a.dataset['gotoTab'] as Tab;
+        if (TABS.some((t) => t.id === next)) openTab(next, true);
       }),
     );
     const voiceHost = host.querySelector<HTMLElement>('#voice-host');
