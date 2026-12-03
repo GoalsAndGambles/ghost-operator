@@ -1,4 +1,4 @@
-// The numbers on the owner desk (Requirement 37). Both views show what this module returns, so one number never differs
+﻿// The numbers on the owner desk (Requirement 37). Both views show what this module returns, so one number never differs
 // between them. Every figure is counted from stored calls, texts, link checks, code events and settings. Nothing here is
 // estimated, and a period with nothing in it says so in a sentence. Pure: state in, plain data out.
 
@@ -6,6 +6,7 @@ import { cityState } from './caller-summary.js';
 import { isScamStopped, MONTH_DAYS } from './month-report.js';
 import { codeLengthNote, publicCode } from './lists.js';
 import { getSettings, type BooleanSettingKey } from './settings.js';
+import { isApproved } from './approved-sites.js';
 import type { OwnerState } from './state.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -49,6 +50,22 @@ export interface WherePlace {
   readonly count: number;
 }
 
+export interface Verdicts {
+  readonly safe: number;
+  readonly unsure: number;
+  readonly scam: number;
+}
+
+// One link check in the period, as the Links reviewed panel lists it. Never the address.
+export interface ReviewedLink {
+  readonly domain: string;
+  readonly verdict: 'safe' | 'unsure' | 'scam';
+  readonly at: number;
+  readonly approved: boolean;
+}
+
+export const MAX_LINKS_LISTED = 20;
+
 export interface PeriodView {
   readonly key: PeriodKey;
   readonly label: string;
@@ -57,6 +74,11 @@ export interface PeriodView {
   readonly tiles: DeskTiles;
   readonly chart: readonly ChartDay[];
   readonly where: readonly WherePlace[];
+  // Safe, unsure and scam, counted from the same calls as callsScreened (Requirement 38.7).
+  readonly verdicts: Verdicts;
+  // The link checks in this period, newest first, at most MAX_LINKS_LISTED, and how many there are in all (equals the tile).
+  readonly links: readonly ReviewedLink[];
+  readonly linksTotal: number;
   // True when no call was stored in the period. The page then says emptyText instead of drawing zeros.
   readonly empty: boolean;
   readonly emptyText: string;
@@ -89,6 +111,8 @@ export interface DeskView {
   readonly status: string;
   readonly periods: Readonly<Record<PeriodKey, PeriodView>>;
   readonly protection: Protection;
+  // The clamped offset used to find the owner's day, so the page shows times the same way (Requirement 38.10).
+  readonly tzOffsetMinutes: number;
 }
 
 export function clampOffset(minutes: number): number {
@@ -147,6 +171,9 @@ function periodView(state: OwnerState, key: PeriodKey, now: number, offsetMin: n
   let rangThrough = 0;
   let voicemail = 0;
   let scamsStopped = 0;
+  let safe = 0;
+  let unsure = 0;
+  let scam = 0;
   for (const call of Object.values(state.calls)) {
     if (call.simulated || !win.inside(call.receivedAt)) continue;
     callsScreened += 1;
@@ -156,13 +183,22 @@ function periodView(state: OwnerState, key: PeriodKey, now: number, offsetMin: n
     const bucket = action === 'connect' ? 'rangThrough' : action === 'voicemail' ? 'voicemail' : action === 'block' ? 'blocked' : 'other';
     if (action === 'connect') rangThrough += 1;
     if (action === 'voicemail') voicemail += 1;
-    if (isScamStopped(call)) scamsStopped += 1;
+    if (isScamStopped(call)) {
+      scamsStopped += 1;
+      scam += 1;
+    } else if (call.recommendation.risk === 'low') safe += 1;
+    else unsure += 1;
     if (slot !== undefined && row !== undefined) days[slot] = { ...row, [bucket]: row[bucket] + 1 };
     const place = cityState(call.telephony?.fromCity, call.telephony?.fromState);
     where.set(place, (where.get(place) ?? 0) + 1);
   }
   const textsFlagged = Object.values(state.texts).filter((t) => win.inside(t.receivedAt) && t.suspicious).length;
-  const linksChecked = (state.linkChecks ?? []).filter((c) => win.inside(c.at)).length;
+  const inPeriodLinks = (state.linkChecks ?? []).filter((c) => win.inside(c.at));
+  const linksChecked = inPeriodLinks.length;
+  const links: ReviewedLink[] = [...inPeriodLinks]
+    .sort((a, b) => b.at - a.at)
+    .slice(0, MAX_LINKS_LISTED)
+    .map((l) => ({ domain: l.domain, verdict: l.verdict, at: l.at, approved: isApproved(state, l.domain) }));
   const events = state.codeEvents;
   const wrongCodeEntries = (events?.wrong ?? []).filter((t) => win.inside(t)).length;
   const codePauses = (events?.pauses ?? []).filter((p) => win.inside(p.at)).length;
@@ -177,6 +213,9 @@ function periodView(state: OwnerState, key: PeriodKey, now: number, offsetMin: n
     tiles: { callsScreened, rangThrough, voicemail, scamsStopped, textsFlagged, linksChecked, wrongCodeEntries, codePauses },
     chart: days,
     where: places,
+    verdicts: { safe, unsure, scam },
+    links,
+    linksTotal: linksChecked,
     empty: callsScreened === 0,
     emptyText: EMPTY_TEXT[key],
   };
@@ -249,7 +288,7 @@ export function statusLine(today: PeriodView): string {
 export function buildDesk(state: OwnerState, now: number, tzOffsetMinutes: number, env: DeskEnv): DeskView {
   const off = clampOffset(tzOffsetMinutes);
   const periods = { today: periodView(state, 'today', now, off), d7: periodView(state, 'd7', now, off), d30: periodView(state, 'd30', now, off) };
-  return { status: statusLine(periods.today), periods, protection: protectionLevel(state, now, env) };
+  return { status: statusLine(periods.today), periods, protection: protectionLevel(state, now, env), tzOffsetMinutes: off };
 }
 
 // Each switch as the desk draws it: on or off, and whether the server lets it do anything.

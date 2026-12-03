@@ -1,4 +1,4 @@
-// Requirement 37: the two desk views are drawn from the same server data, so the same number never differs between them.
+﻿// Requirement 37: the two desk views are drawn from the same server data, so the same number never differs between them.
 // Pure render functions and the real dashboard view; no browser.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -28,7 +28,7 @@ describe('the two views read the same data', () => {
     const full = text(renderOverview(data, 'today', { demo: true }));
     const calls = today?.tiles.callsScreened ?? 0;
     const scams = today?.tiles.scamsStopped ?? 0;
-    expect(simple).toContain(data.desk?.status ?? 'x');
+    expect(simple).toContain((data.desk?.status ?? 'x').replace('You are protected. ', 'You are protected '));
     if (calls === 0) {
       expect(data.desk?.status).toBe('No calls today.');
       expect(full).toContain('No calls today.');
@@ -70,21 +70,21 @@ describe('plain empty states (Requirement 37.17)', () => {
 
   it('every panel says in a sentence that there is nothing yet', () => {
     const t = text(renderOverview(empty, 'd30', { demo: false }));
-    for (const s of ['No decided calls yet.', 'No notes from calls yet.', 'No links were checked yet.', 'No callback requests.']) expect(t).toContain(s);
+    for (const s of ['No decided calls yet.', 'No notes from calls yet.', 'No links were checked in the last 30 days.', 'No callback requests.']) expect(t).toContain(s);
   });
 });
 
 describe('simple view', () => {
   const data = view();
 
-  it('greets by name, or just says Hello, and has six tiles that each name a feature that exists', () => {
+  it('greets by name, or just says Hello, and has seven tiles that each name a feature that exists', () => {
     expect(greeting('Alex')).toBe('Hello, Alex');
     expect(greeting(undefined)).toBe('Hello');
     expect(greeting('  ')).toBe('Hello');
     const tiles = simpleTiles(data);
-    expect(tiles.map((t) => t.title)).toEqual(['Recent calls', 'People who ring through', 'Make a one-time code', 'Check a link or email', 'Practice spotting scams', 'Get help']);
+    expect(tiles.map((t) => t.title)).toEqual(['Recent calls', 'Verified family', 'Blocked calls', 'Make a one-time code', 'Check a link', 'Practice spotting a scam', 'Get help']);
     const html = renderSimpleHome(data, { size: 'large', demo: false });
-    expect((html.match(/<svg class="icon"/g) ?? []).length).toBe(6);
+    expect((html.match(/class="badge badge-/g) ?? []).length).toBe(7);
     expect(html).not.toMatch(/<img|url\(|https?:\/\//);
   });
 
@@ -93,10 +93,10 @@ describe('simple view', () => {
     expect(renderSimpleHome(evil, { size: 'large', demo: false })).not.toContain('<script>');
   });
 
-  it('the frame has a bottom bar of four items, a plain link to the full view, and a way back from a page', () => {
+  it('the frame has a bottom bar of four items, no link to the full view, and a way back from a page', () => {
     const home = renderSimpleFrame('home', 'x', { size: 'large', demo: false });
     expect((home.match(/class="bar-item"/g) ?? []).length).toBe(4);
-    expect(home).toContain('>Show the full view</a>');
+    expect(home).not.toContain('Show the full view');
     expect(home).not.toContain('Back to home');
     expect(renderSimpleFrame('calls', 'x', { size: 'xl', demo: false })).toContain('Back to home');
     expect(renderSimpleFrame('calls', 'x', { size: 'xl', demo: false })).toContain('data-size="xl"');

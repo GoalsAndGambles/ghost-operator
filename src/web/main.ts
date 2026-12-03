@@ -1,12 +1,19 @@
-// Landing page: one screen that says what the product does and starts a hard
+﻿// Landing page: one screen that says what the product does and starts a hard
 // scam call in the simulator with one tap. Presentation only.
 import './shared/switchboard.css';
-import { operatorSvg, lampLabel } from './shared/art.js';
+import { operatorSvg } from './shared/art.js';
+import { badge, type IconName } from './shared/icons.js';
 
 const PLAY_HREF = '/simulator.html?play=hard-scam';
 
+// One title for a card: a colored rounded badge and the word. The badge is decorative.
+function cardTitle(name: IconName, word: string): string {
+  return badge(name) + '<span class="lamp-text">' + word + '</span>';
+}
+
 const root = document.getElementById('app');
 if (root) {
+  document.body.classList.add('theme-light');
   root.className = 'page home';
   root.innerHTML =
     '<header class="hero">' +
@@ -16,9 +23,9 @@ if (root) {
     '<p class="promise">An AI gatekeeper for your real phone number. Every contact rings normally. Every unknown caller is screened before the phone rings.</p>' +
     '</header>' +
     '<ul class="lamps" aria-label="What it does">' +
-    '<li class="lamp-card"><p class="lamp-title">' + lampLabel('lamp-steady', 'Protect') + '</p><p>Unknown callers are screened and held while you decide.</p></li>' +
-    '<li class="lamp-card"><p class="lamp-title">' + lampLabel('lamp-steady', 'Confuse') + '</p><p>On high-confidence scam calls only, a decoy keeps the scammer talking.</p></li>' +
-    '<li class="lamp-card"><p class="lamp-title">' + lampLabel('lamp-steady', 'Report') + '</p><p>A report is ready, tap to file.</p></li>' +
+    '<li class="lamp-card"><p class="lamp-title">' + cardTitle('protect', 'Protect') + '</p><p>Unknown callers are screened and held while you decide.</p></li>' +
+    '<li class="lamp-card"><p class="lamp-title">' + cardTitle('confuse', 'Confuse') + '</p><p>On high-confidence scam calls only, a decoy keeps the scammer talking.</p></li>' +
+    '<li class="lamp-card"><p class="lamp-title">' + cardTitle('report', 'Report') + '</p><p>A report is ready, tap to file.</p></li>' +
     '</ul>' +
     '<p class="play-wrap"><a class="big-play" href="' + PLAY_HREF + '">Play a scam call</a></p>' +
     '<p class="play-wrap second-action"><a class="big-play second" href="/pitch.html">Watch the 2 minute pitch</a></p>' +

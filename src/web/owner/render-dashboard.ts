@@ -1,6 +1,7 @@
-// Pure HTML for the owner dashboard tabs. Every dynamic value is escaped.
+﻿// Pure HTML for the owner dashboard tabs. Every dynamic value is escaped.
 
 import { escapeHtml } from './render.js';
+import { whenOwner } from './when.js';
 import { plainAction } from '../shared/labels.js';
 import { renderFamilyPhrase, type FamilyPhraseOptions, type FamilyPhrasePageView } from './render-phrase.js';
 import type { LogEntry, PublicCode } from '../../owner/lists.js';
@@ -78,7 +79,7 @@ function claimButtons(log: readonly LogEntry[], filter: ClaimFilter): string {
   );
 }
 
-export function renderLog(all: readonly LogEntry[], filter: ClaimFilter = 'all'): string {
+export function renderLog(all: readonly LogEntry[], filter: ClaimFilter = 'all', offsetMinutes?: number): string {
   if (all.length === 0) return '<h2>Decision log</h2><p class="note">No decided calls yet.</p>';
   const log = filterLog(all, filter);
   const hidden = all.length - log.length;
@@ -90,7 +91,7 @@ export function renderLog(all: readonly LogEntry[], filter: ClaimFilter = 'all')
       .map(
         (e) =>
           '<li><div><strong>' + escapeHtml(ACTION_LABEL[e.action] ?? e.action) + '</strong> for ' + escapeHtml(e.number) +
-          '<br><span class="headline">' + escapeHtml(e.headline) + '</span><br><span class="note">' + escapeHtml(when(e.decidedAt)) + ', ' +
+          '<br><span class="headline">' + escapeHtml(e.headline) + '</span><br><span class="note">' + escapeHtml(whenOwner(e.decidedAt, offsetMinutes)) + ', ' +
           (e.decidedBy === 'owner' ? 'you decided' : e.decidedBy === 'rules' ? 'decided right away by the rules' : e.decidedBy === 'caller' ? 'chosen by the caller' : 'decided by the 45 second rule') +
           '. Suggested: ' + escapeHtml(plainAction(e.recommended)) + ' (risk ' + escapeHtml(e.risk) + ').' +
           (e.codeName ? ' Access code used: ' + escapeHtml(e.codeName) + '.' : '') +

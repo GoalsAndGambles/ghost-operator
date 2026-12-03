@@ -1,4 +1,4 @@
-// Owner dashboard client: decision log, lists, callbacks and access codes. The
+﻿// Owner dashboard client: decision log, lists, callbacks and access codes. The
 // owner key is typed in and kept only in sessionStorage for this tab.
 import type { ReviewCard } from '../../owner/card.js';
 import { escapeHtml, renderReviewCard } from './render.js';
@@ -6,7 +6,7 @@ import { mountReportPanel } from './render-report.js';
 import type { ReportDraft, ReportKind } from '../../report/draft.js';
 import { renderCallbacks, renderCodeList, renderCodes, renderOneTime, type OneTimeShown, renderEmailTab, renderLists, renderLog, renderPasteResult, renderSettings, renderTexts, type DashboardData } from './render-dashboard.js';
 import { renderFullFrame, renderOverview } from './render-full.js';
-import { renderHelp, renderSimpleFrame, renderSimpleHome, type SimplePage } from './render-simple.js';
+import { renderBlocked, renderFamily, renderHelp, renderIncoming, renderProfile, renderSimpleFrame, renderSimpleHome, type SimplePage } from './render-simple.js';
 import type { SwitchNote } from './render-switches.js';
 import type { PeriodKey } from '../../owner/desk-stats.js';
 import type { BooleanSettingKey, DeskView } from '../../owner/settings.js';
@@ -64,6 +64,8 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
   let view: DeskView = 'simple';
   let viewChosen = false;
   let simplePage: SimplePage = 'home';
+  // The Profile page has asked "Switch now?" and waits for Switch or Stay here (Requirement 38.5).
+  let confirmSwitch = false;
   let period: PeriodKey = 'today';
   let textSize: TextSize = deviceTextSize();
   // What the last switch said: Saved, or the error (Requirement 37.14).
@@ -227,6 +229,7 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
     viewChosen = true;
     saveDeviceView(next);
     simplePage = 'home';
+    confirmSwitch = false;
     const r = await call('/api/owner/settings', key(), { deskView: next });
     if (r.status === 200) data = r.json as DashboardData;
     draw();
@@ -236,17 +239,21 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
   // The page body for the full view's tabs.
   function fullBody(d: DashboardData): string {
     return tab === 'overview'
-      ? renderOverview(d, period, { demo: inDemo() })
-      : tab === 'log' ? renderLog(d.log, logFilter) : tab === 'texts' ? renderTexts(d, demoSession()) : tab === 'links' ? renderLinksTab(d.approvedSites ?? []) : tab === 'email' ? renderEmailTab() : tab === 'month' ? (d.month === undefined ? '<p class="note">No report yet.</p>' : renderMonth(d.month, { demo: inDemo() })) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : tab === 'network' ? renderNetwork() : tab === 'voice' ? '<div id="voice-host"></div>' : tab === 'settings' ? renderSettings(d, { shownOnce, demo: inDemo() }, switchNote) : renderCodes(d, { oneTime: oneTimeShown });
+      ? renderOverview(d, period, { demo: inDemo(), ...(switchNote === undefined ? {} : { switchNote }) })
+      : tab === 'log' ? (inDemo() ? renderIncoming(2) : '') + renderLog(d.log, logFilter, d.desk?.tzOffsetMinutes) : tab === 'texts' ? renderTexts(d, demoSession()) : tab === 'links' ? renderLinksTab(d.approvedSites ?? []) : tab === 'email' ? renderEmailTab() : tab === 'month' ? (d.month === undefined ? '<p class="note">No report yet.</p>' : renderMonth(d.month, { demo: inDemo() })) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : tab === 'network' ? renderNetwork() : tab === 'voice' ? '<div id="voice-host"></div>' : tab === 'settings' ? renderSettings(d, { shownOnce, demo: inDemo() }, switchNote) : renderCodes(d, { oneTime: oneTimeShown });
   }
 
   // The page body for the simple view. Every page is an existing feature (Requirement 37.6).
   function simpleBody(d: DashboardData): string {
     switch (simplePage) {
       case 'calls':
-        return renderLog(d.log, logFilter);
-      case 'ring':
-        return renderLists(d) + renderCodes(d, { oneTime: oneTimeShown });
+        return (inDemo() ? renderIncoming(2) : '') + renderLog(d.log, logFilter, d.desk?.tzOffsetMinutes);
+      case 'family':
+        return renderFamily(d);
+      case 'blocked':
+        return renderBlocked(d);
+      case 'profile':
+        return renderProfile(d, { size: textSize, demo: inDemo(), confirmSwitch });
       case 'otc':
         return '<h2>One-time codes</h2>' + renderOneTime(oneTimeShown) + '<h3>Your codes</h3>' + renderCodeList(d);
       case 'check':
@@ -270,7 +277,7 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
     if (simple) document.documentElement.dataset['deskSize'] = textSize;
     else delete document.documentElement.dataset['deskSize'];
     if (simple) {
-      host.innerHTML = renderSimpleFrame(simplePage, simpleBody(d), { size: textSize, demo: inDemo() });
+      host.innerHTML = renderSimpleFrame(simplePage, simpleBody(d), { size: textSize, demo: inDemo(), confirmSwitch });
     } else {
       const menu =
         '<ul class="tabs">' +
@@ -412,6 +419,7 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
     host.querySelectorAll<HTMLButtonElement>('[data-go]').forEach((b) =>
       b.addEventListener('click', () => {
         oneTimeShown = undefined;
+        confirmSwitch = false;
         simplePage = (b.dataset['go'] ?? 'home') as SimplePage;
         if (simplePage === 'home') void refresh().then(focusHeading);
         else {
@@ -434,10 +442,18 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
         void switchView(a.dataset['switchView'] === 'full' ? 'full' : 'simple');
       }),
     );
-    host.querySelector('[data-go-settings]')?.addEventListener('click', () => {
-      tab = 'settings';
-      void switchView('full');
+    // Profile: ask once before the detailed view opens. Stay here changes nothing (Requirement 38.5).
+    host.querySelector('[data-ask-full]')?.addEventListener('click', () => {
+      confirmSwitch = true;
+      draw();
+      host.querySelector<HTMLElement>('#confirm-box')?.focus();
     });
+    host.querySelector('[data-stay]')?.addEventListener('click', () => {
+      confirmSwitch = false;
+      draw();
+      host.querySelector<HTMLElement>('[data-ask-full]')?.focus();
+    });
+    host.querySelector('[data-confirm-switch]')?.addEventListener('click', () => void switchView('full'));
     host.querySelector('#trusted-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const name = (host.querySelector('#trusted-name') as HTMLInputElement).value;

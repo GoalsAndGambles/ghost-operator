@@ -1,0 +1,31 @@
+Owner desk polish to match the owner's Canva mockups. Spec first (extend Requirement 37 or add 38, design section, tasks). Read .kiro/steering (all), .kiro/specs/ghost-operator (requirements.md, design.md, tasks.md, Requirement 37), src/web/owner (all, especially render-simple.ts, render-full.ts, render-switches.ts, view-pref.ts, dashboard.ts, desk.css), src/web/shared/icons.ts, src/owner/desk-stats.ts, public/desk-size.js, owner.html, e2e/desk-views.spec.ts. Look at the two mockups: docs/design/mockup-simple-home.png (simple view) and docs/design/mockup-full-view.png (full view). The numbers, names and faces in the mockups are made up: never copy them into the app; every number still comes from stored data.
+
+P1. Simple view tiles. The owner chose these seven, in this order:
+1. Recent calls: who called and what the ghost did.
+2. Verified family: the people and numbers that always ring through (allow list and standing codes), and add or remove one.
+3. Blocked calls: numbers the ghost or the owner blocked, with Unblock.
+4. Make a one-time code: the existing one-time code page.
+5. Check a link: paste a link or an email (the existing check page).
+6. Practice spotting a scam: /practice.html.
+7. Get help: reach the family helper.
+Layout: 2 across on a phone and wider; Get help spans the full width as the last tile. Every tile opens an existing feature (Blocked calls may be a new simple page over the existing block list). Titles and help lines short and plain, no em dashes.
+
+P2. Icons to match the mockup. Each tile has a white symbol on a colored rounded square, all the same shape and size, one tint per tile (blue phone, teal people with a check, red or slate circle-slash for blocked, gold key, green shield with a magnifier, purple graduation cap, coral lifebuoy). Draw them as inline SVG in src/web/shared/icons.ts (no image files, no library), aria-hidden, with the tile text as the name. White on each tint must reach 4.5:1 for the symbol's meaning not to rely on color alone; the tile title carries the meaning.
+
+P3. The ghost mascot. A friendly white ghost wearing a navy and brass telephone headset, as inline SVG, on the status banner beside "You are protected" (or the honest status line when not protected, for example when no codes or lists are set, say what to do). Decorative: aria-hidden. Keep it small enough that the banner never pushes the tiles below the fold on a 375 by 812 phone more than the mockup does.
+
+P4. The view switch moves to Profile so an older owner cannot tap it by accident.
+- The bottom bar becomes Home, Calls, Family, Profile (icons and words, as in the mockup; Home shown as a soft pill when current).
+- Remove the "Show the full view" link from the simple home page.
+- Profile page: owner name, text size (Large, Extra large), and at the bottom a section "For your family helper" with "Switch to the full view". Tapping it asks once in plain words ("This shows the detailed view for your family helper. Switch now?" with Switch and Stay here buttons). The full view keeps a plain "Simple view" control in its own menu.
+- The choice stays saved per device and in the owner settings as now.
+
+P5. Full view polish to match docs/design/mockup-full-view.png: left menu with the Ghost Operator name and the mascot, period switch top right, Protection level card with the ring gauge and checklist, eight number tiles with an icon and a thin bar, the activity chart, a verdict ring chart (safe, unsure, scam counts from stored calls, with a text table), Where calls came from, Recent decisions, Links reviewed, and the Settings switches panel. Keep the existing data and rules; this is layout and look only. A verdict ring is new: counts only, from stored calls.
+
+Checks: tests first for behavior changes (seven tiles in order and each opens its page; no view switch on the simple home page; Profile switch asks once and Stay here changes nothing; the blocked calls page lists the block list and Unblock works through the owner key; verdict counts equal stored calls). axe-core clean on both views at 375 and 1280 (home, every simple page including Profile and Blocked calls, every full tab), no sideways scroll, focus visible, every control at least 56px in the simple view. Update e2e/desk-views.spec.ts. npm run eval (evals/results.json identical), npm run pitch-facts, npm run gate (exit code, test count), npm run e2e (count). Rules: no em dashes, never "calling from"; edit with file tools; no new dependencies; mark tasks in tasks.md; one line in docs/KIRO-LOG.md under ## Sessions dated 2026-12-02. Stop and summarize per item with what is not done and not verified.
+
+P6. The home page (index.html, the first page judges see) and the owner page header get the same new look, so the whole app feels like one product: the light simple-view theme with the mascot and the rounded colored icon badges for the three cards (Protect, Confuse, Report) and the big "Play a scam call" button; keep the words, links and every existing test that reads them. The simulator, practice, check and call screen pages pick up the same colors and badge icons where they show icons; do not change their behavior.
+
+P7. In the demo desk at 375 wide the two demo panels ("Demo data" and "See an incoming call") push the simple home below the fold. Make them one short line ("Demo data: made up, nothing is saved" with a Leave the demo link) above the greeting, and move "See an incoming call" and "See an incoming text" into the Recent calls page and the Profile page. Keep every e2e that uses those buttons working (update their steps if they move).
+
+P8. Today the full view showed "Links checked 0" for Today while the Links reviewed panel listed checks from the same day in UTC. Use the owner's day (the x-tz-offset rule) for both, and add a test that the tile and the panel agree for the chosen period.

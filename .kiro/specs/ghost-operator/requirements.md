@@ -1,4 +1,4 @@
-# Requirements: Ghost Operator (first draft)
+﻿# Requirements: Ghost Operator (first draft)
 
 Draft written outside Kiro on Nov 22, 2026. In Kiro: open this spec, run "Analyze Requirements", fix what it finds, approve, then let Kiro regenerate design.md and tasks.md (Sync Files).
 
@@ -555,4 +555,37 @@ Acceptance criteria
   Acceptance criteria: accessibility and checks
   18. BOTH views SHALL pass axe-core at 375 and 1280 px wide, with no sideways scroll, a visible focus outline, headings in order, and every switch a real checkbox with role switch and its label. The chart SHALL have its text table.
 
+  Changed by Requirement 38 (2026-12-02): 37.1 (no view link on the simple home; the switch is on Profile), 37.5 (seven tiles, bottom bar Home, Calls, Family, Profile) and 37.6 (tile pages).
+
   Honest limits: "Today" is the owner's calendar day read from the browser time zone. Nothing here was tried on a real phone or with a screen reader. The grade is a checklist of settings, not a measure of how many scams would get through.
+
+
+## Requirement 38: Owner desk polish to match the owner's mockups
+  **User story:** As an older owner I want a home that looks the way I chose it, with seven big tiles and a view switch I cannot tap by accident, and as a judge I want the whole app to look like one product.
+
+  Background (2026-12-02): the owner supplied two mockups (docs/design/mockup-simple-home.png and docs/design/mockup-full-view.png). Their numbers, names and faces are made up and are never copied; every number still comes from stored data. This requirement changes Requirement 37.1 (the "Show the full view" link), 37.5 (six tiles, bottom bar) and 37.6 (page for each tile). Everything else in 37 stands.
+
+  Acceptance criteria: simple home
+  1. THE simple home SHALL show 7 tiles in this order: Recent calls, Verified family, Blocked calls, Make a one-time code, Check a link, Practice spotting a scam, Get help. Two across on a phone and wider; Get help spans the full width as the last tile. Each tile has a short plain title and one plain help line, and opens an existing feature: the decision log, the allow list with the standing access codes (add or remove one), a new Blocked calls page over the existing block list, the one-time code page, the link and email check, /practice.html, and Get help. Blocked calls lists the block list with an Unblock button for each number, saved through the owner key, and lists the calls the ghost stopped. It never says a number belongs to a person.
+  2. EACH tile SHALL have a white inline SVG symbol on a colored rounded square of one size and shape (blue phone, teal people with a check, slate circle with a slash, gold key, green shield with a magnifier, purple graduation cap, coral life ring). White on each tint SHALL reach 4.5:1. The symbol is hidden from screen readers and the tile title is its name.
+  3. THE status banner SHALL show a friendly white ghost wearing a navy and brass headset, drawn as inline SVG and hidden from screen readers, beside "You are protected" (or the plain status line, and when no codes or lists are set, what to do). The banner SHALL not push the tiles further down a 375 by 812 phone than the mockup does.
+
+  Acceptance criteria: the view switch
+  4. THE simple home SHALL NOT show a link to the full view. THE bottom bar SHALL be Home, Calls, Family, Profile, each with an icon and a word, Home shown as a soft pill when current.
+  5. THE Profile page SHALL show the owner name (when known), the text size control (Large, Extra large), and at the bottom a section "For your family helper" with a "Switch to the full view" button. Pressing it SHALL ask once, in plain words: "This shows the detailed view for your family helper. Switch now?" with Switch and Stay here. Stay here SHALL change nothing. The full view SHALL keep a plain "Simple view" control in its own menu. The choice stays saved on the device and in the owner settings as in 37.1.
+
+  Acceptance criteria: full view
+  6. THE full view SHALL follow the mockup layout: a left menu with the Ghost Operator name and the ghost, the period switch at the top right, a Protection level card with a ring gauge and checklist, eight number tiles each with an icon and a thin bar, the activity chart, a Verdicts ring chart, Where calls came from, Recent decisions, Links reviewed, and the Settings switches panel. Existing data and rules do not change.
+  7. THE Verdicts ring SHALL show safe, unsure and scam counts for the chosen period, counted from the same stored calls as Calls screened (the three always add up to Calls screened), with a text table. A call is scam when it counts as a scam stopped (the monthly report rule), safe when its suggested risk is low and it is not a scam, and unsure otherwise. Counts only, never a person.
+
+  Acceptance criteria: one product
+  8. THE home page (index.html) and the owner page header SHALL use the same light theme, the ghost, and rounded colored icon badges for the three cards (Protect, Confuse, Report) and the "Play a scam call" button, keeping their words and links. THE simulator, practice, check and call screen pages SHALL use the same colors and badge icons where they show icons, with no change in behavior.
+  9. IN the demo desk the notice SHALL be one short line, "Demo data: made up, nothing is saved", with a Leave the demo link, above the greeting. "See an incoming call" and "See an incoming text" SHALL be on the Recent calls page and the Profile page (and the Decision log in the full view).
+
+  Acceptance criteria: one day
+  10. THE Links checked tile and the Links reviewed panel SHALL use the owner's day (the x-tz-offset rule) and the chosen period, so the number on the tile equals the number of rows in the panel (the panel lists at most the newest 20 and then says how many there are). Times on the desk SHALL be shown in the owner's time, not UTC.
+
+  Acceptance criteria: checks
+  11. BOTH views SHALL pass axe-core at 375 and 1280 px wide on the home, every simple page (including Profile and Blocked calls) and every full tab, with no sideways scroll, a visible focus outline, and every control in the simple view at least 56 px tall.
+
+  Honest limits: the mascot and icons are our own drawings, not the mockup art. Nothing here was tried on a real phone or with a screen reader.

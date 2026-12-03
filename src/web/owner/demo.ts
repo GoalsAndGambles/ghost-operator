@@ -1,11 +1,11 @@
-// Judge demo desk, browser side. In demo mode every dashboard request goes to /api/demo/...,
+﻿// Judge demo desk, browser side. In demo mode every dashboard request goes to /api/demo/...,
 // carries a random per-tab session id, and never carries the owner key. The session id lives in
 // sessionStorage, so it is private to this tab and gone when the tab closes.
 
 const SESSION_KEY = 'ghost-demo-session';
 export const DEMO_HREF = '/owner.html?demo=1';
 export const DEMO_LABEL = 'Try the owner desk with demo data';
-export const DEMO_NOTICE = 'Demo data: fictional numbers, nothing is saved.';
+export const DEMO_NOTICE = 'Demo data: made up, nothing is saved';
 export const DEMO_DETAIL =
   'Every number here is made up. Your changes stay in a temporary sandbox for this browser tab, are never mixed with a real owner desk, and are thrown away after 30 minutes without use. Nothing is texted, called or looked up.';
 

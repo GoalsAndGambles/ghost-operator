@@ -1,16 +1,9 @@
-// Art made in code: a ghostly operator with a headset, and a patch cord. No
+﻿// Art made in code: a friendly ghost operator with a headset, and a patch cord. No
 // third-party images, logos or characters.
+import { ghost } from './icons.js';
 
-export const operatorSvg =
-  '<svg class="operator" viewBox="0 0 64 64" role="img" aria-label="Ghostly switchboard operator wearing a headset">' +
-  '<path d="M12 60V30C12 16 21 6 32 6s20 10 20 24v30l-6-5-7 5-7-5-7 5-7-5z" fill="#cfe9d8" opacity="0.85"/>' +
-  '<circle cx="25" cy="30" r="3" fill="#080c09"/><circle cx="39" cy="30" r="3" fill="#080c09"/>' +
-  '<ellipse cx="32" cy="41" rx="4" ry="3" fill="#080c09"/>' +
-  '<path d="M10 32C10 12 22 4 32 4s22 8 22 28" fill="none" stroke="#d1a94e" stroke-width="3"/>' +
-  '<rect x="6" y="28" width="8" height="12" rx="3" fill="#d1a94e"/><rect x="50" y="28" width="8" height="12" rx="3" fill="#d1a94e"/>' +
-  '<path d="M54 38c0 10-6 12-14 12" fill="none" stroke="#d1a94e" stroke-width="2.5"/>' +
-  '</svg>';
-
+// The same friendly ghost as the owner desk mascot (Requirement 38.3), so every page shows one character.
+export const operatorSvg = ghost('operator').replace(' aria-hidden="true" focusable="false"', ' role="img" aria-label="Friendly ghost operator wearing a headset"');
 // A cloth patch cord from the caller's jack (left) to the owner's jack (right).
 // Shown when Connect is pressed. It carries a text caption for screen readers.
 export const cordSvg =
@@ -27,9 +20,9 @@ export const pulledCordSvg =
   '<circle cx="286" cy="20" r="9" fill="#111a14" stroke="#8a6d2b" stroke-width="3"/>' +
   '</svg>';
 
-export function masthead(subtitle: string): string {
+export function masthead(subtitle: string, light = false): string {
   return (
-    '<header class="masthead">' + operatorSvg +
+    '<header class="masthead' + (light ? ' masthead-light' : '') + '">' + operatorSvg +
     '<div><h1>Ghost Operator</h1><p>' + subtitle + '</p></div></header>'
   );
 }

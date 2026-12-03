@@ -1,4 +1,4 @@
-# Implementation plan: Ghost Operator (first draft)
+﻿# Implementation plan: Ghost Operator (first draft)
 
 Draft written outside Kiro on Nov 22, 2026. After approving requirements and design in Kiro, use Sync Files so Kiro rewrites this list. Kiro executes every task.
 
@@ -552,3 +552,50 @@ Tasks 73 to 80 cover Requirement 37 (Part U). Tests first, each seen failing.
 - [x] 80. Part U close out
   - [x] 80.1 README, KIRO-LOG line, eval compared with the file from before, pitch-facts, gate, e2e, ticks match, threat model list for Claude Code
     - _Requirements: 37_
+
+
+Tasks 81 to 89 cover Requirement 38 (owner desk polish). Tests first, each seen failing.
+
+- [x] 81. Spec (this section)
+  - [x] 81.1 Requirement 38, design section, tasks
+    - _Requirements: 38_
+
+- [x] 82. One day for links, and verdict counts (P8, P5)
+  - [x] 82.1 Tests first, seen failing: tile equals panel rows for each period and offset; verdicts add up to calls screened
+    - _Requirements: 38.7, 38.10_
+  - [x] 82.2 `desk-stats.ts` (verdicts, links, linksTotal, tzOffsetMinutes), `render-full.ts` owner time
+    - _Requirements: 38.7, 38.10_
+
+- [x] 83. Icons and mascot (P2, P3)
+  - [x] 83.1 Tests first: badge table contrast 4.5:1, aria-hidden, no image files
+    - _Requirements: 38.2, 38.3_
+  - [x] 83.2 `icons.ts` badges and ghost
+    - _Requirements: 38.2, 38.3_
+
+- [x] 84. Seven tiles, Blocked calls, Family (P1)
+  - [x] 84.1 Tests first: order, targets, Unblock markup and route
+    - _Requirements: 38.1_
+  - [x] 84.2 `render-simple.ts`, `dashboard.ts`
+    - _Requirements: 38.1_
+
+- [x] 85. Profile and the view switch (P4)
+  - [x] 85.1 Tests first: no view link on home, bar items, confirm asks once, Stay here changes nothing
+    - _Requirements: 38.4, 38.5_
+  - [x] 85.2 Profile page, bottom bar, full view Simple view control
+    - _Requirements: 38.4, 38.5_
+
+- [x] 86. Full view layout (P5)
+  - [x] 86.1 `render-full.ts`, `desk.css`: left menu, tiles with icons, line chart, Verdicts ring
+    - _Requirements: 38.6, 38.7_
+
+- [x] 87. Demo line (P7)
+  - [x] 87.1 `main.ts`, incoming call buttons moved, e2e steps updated
+    - _Requirements: 38.9_
+
+- [x] 88. One product (P6)
+  - [x] 88.1 `theme.css`, index.html, owner header, badges on other pages
+    - _Requirements: 38.8_
+
+- [x] 89. Close out
+  - [x] 89.1 e2e rewrite, axe from outside the repository, eval unchanged, pitch-facts, gate, e2e, KIRO-LOG line
+    - _Requirements: 38.11_

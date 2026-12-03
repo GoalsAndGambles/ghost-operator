@@ -1,4 +1,4 @@
-// The switches on the owner desk (Requirement 37.14). Each is a real checkbox with role switch and its own label, with a
+﻿// The switches on the owner desk (Requirement 37.14). Each is a real checkbox with role switch and its own label, with a
 // plain line under it. A switch the server cannot honour is shown disabled with the reason. Pure HTML; every dynamic value
 // is escaped.
 
@@ -62,7 +62,7 @@ export interface SwitchNote {
   readonly error?: boolean;
 }
 
-export function renderSwitches(data: DashboardData, note?: SwitchNote): string {
+export function renderSwitches(data: DashboardData, note?: SwitchNote, title = 'Switches'): string {
   const panel = data.settingsPanel;
   const rows = SWITCHES.map((s) => {
     const st = panel?.[s.key] ?? { on: false, available: false, reason: 'The server did not say.' };
@@ -78,7 +78,7 @@ export function renderSwitches(data: DashboardData, note?: SwitchNote): string {
     );
   });
   return (
-    '<section class="setting switches" aria-label="Switches"><h3>Switches</h3>' +
+    '<section class="setting switches" aria-label="' + title + '"><h3>' + title + '</h3>' +
     '<p class="note">Each switch saves as soon as you change it.</p><ul class="switch-list">' + rows.join('') + '</ul></section>'
   );
 }

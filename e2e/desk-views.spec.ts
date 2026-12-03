@@ -1,4 +1,4 @@
-// The two owner desk views (Requirement 37) at 375 and 1280 px wide, on the demo desk (fictional data, a bare server). A new
+﻿// The two owner desk views (Requirements 37 and 38) at 375 and 1280 px wide, on the demo desk (fictional data, a bare server). A new
 // owner sees the simple view. Both views read the same numbers. No sideways scroll, visible focus, headings in order, real
 // labelled switches, the chart has its text table, and the simple view meets its size and contrast rules.
 import { expect, test, type Page } from '@playwright/test';
@@ -60,24 +60,54 @@ async function demoSettings(page: Page): Promise<Record<string, unknown>> {
   });
 }
 
+
+async function demoState(page: Page): Promise<{ block: string[]; allow: string[] }> {
+  return page.evaluate(async () => {
+    const id = sessionStorage.getItem('ghost-demo-session') ?? '';
+    const r = await fetch('/api/demo/owner/state', { headers: { 'x-demo-session': id } });
+    return (await r.json()) as { block: string[]; allow: string[] };
+  });
+}
+
+const norm = (s: string): string => s.replace(/\s+/g, ' ').trim();
+const bar = (page: Page) => page.getByRole('navigation', { name: 'Main menu' });
+
+// The way to the full view is on Profile, and it asks first (Requirement 38.5).
+async function openFull(page: Page): Promise<void> {
+  await page.goto(`${BASE}/owner.html?demo=1`);
+  await bar(page).getByRole('button', { name: 'Profile' }).click();
+  await page.getByRole('button', { name: 'Switch to the full view' }).click();
+  await page.getByRole('button', { name: 'Switch', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+}
+
+const SEVEN = ['Recent calls', 'Verified family', 'Blocked calls', 'Make a one-time code', 'Check a link', 'Practice spotting a scam', 'Get help'];
+
 for (const size of SIZES) {
   test.describe(`simple view at ${size.name}px wide, as a new owner sees it`, () => {
     test.use({ viewport: { width: size.width, height: size.height }, storageState: NEW_DEVICE });
 
-    test('is the default: a greeting, one status line, six tiles, four bottom bar items, labelled demo data', async ({ page }) => {
+    test('is the default: a greeting, the ghost banner, seven tiles in order, a bottom bar, one short demo line, no view switch', async ({ page }) => {
       await page.goto(`${BASE}/owner.html?demo=1`);
       await expect(page.locator('.desk-simple')).toBeVisible();
       await expect(page.getByRole('heading', { name: /^Hello/ })).toBeVisible();
-      const status = (await page.locator('#status-line').innerText()).trim();
-      expect(status).toMatch(/^(No calls today\.|You are protected\. Today: \d+ calls? screened, (no scams|\d+ scams?) stopped\.)$/);
-      for (const t of ['Recent calls', 'People who ring through', 'Make a one-time code', 'Check a link or email', 'Practice spotting scams', 'Get help']) {
-        await expect(page.locator('.tiles').getByText(t, { exact: true })).toBeVisible();
-      }
-      await expect(page.locator('.tiles li')).toHaveCount(6);
-      const bar = page.getByRole('navigation', { name: 'Main menu' });
-      for (const w of ['Home', 'Calls', 'Codes', 'Help']) await expect(bar.getByRole('button', { name: w })).toBeVisible();
-      await expect(page.getByText('Demo data', { exact: true }).first()).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Show the full view' })).toBeVisible();
+      const status = norm(await page.locator('#status-line').innerText());
+      expect(status).toMatch(/^(No calls today\.|You are protected Today: \d+ calls? screened, (no scams|\d+ scams?) stopped\.)$/);
+      await expect(page.locator('.banner svg.mascot')).toHaveAttribute('aria-hidden', 'true');
+      expect(await page.locator('.tile-title').allInnerTexts()).toEqual(SEVEN);
+      await expect(page.locator('.tiles li')).toHaveCount(7);
+      expect((await page.locator('.badge').count())).toBe(7);
+      for (const w of ['Home', 'Calls', 'Family', 'Profile']) await expect(bar(page).getByRole('button', { name: w })).toBeVisible();
+      await expect(bar(page).getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+      const line = page.locator('.demo-line');
+      await expect(line).toContainText('Demo data: made up, nothing is saved');
+      await expect(line.getByRole('link', { name: 'Leave the demo' })).toBeVisible();
+      await expect(page.getByText('Show the full view')).toHaveCount(0);
+      await expect(page.getByText(/full view/i)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'See an incoming call' })).toHaveCount(0);
+      // The notice does not push the tiles off the first screen (Requirement 38.9).
+      const first = await page.locator('.tiles li').first().boundingBox();
+      if (size.width <= 480) expect(first?.y ?? 9999).toBeLessThan(size.height - 56);
       expect(await noSideways(page)).toBe(true);
       expect(await headingsInOrder(page)).toEqual([]);
       expect(await everyControlHasName(page)).toEqual([]);
@@ -85,91 +115,161 @@ for (const size of SIZES) {
       expect((await page.locator('body').innerText()).toLowerCase()).not.toContain('calling from');
     });
 
-    test('text is 20 px or more, every control is 56 px tall, body text has 7:1 contrast, and phones show 2 tiles across', async ({ page }) => {
+    test('text is 20 px or more, every control is 56 px tall, body text has 7:1 contrast, phones show 2 tiles across and Get help spans the width', async ({ page }) => {
       await page.goto(`${BASE}/owner.html?demo=1`);
       await expect(page.locator('.desk-simple')).toBeVisible();
       expect(await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.desk-simple') as Element).fontSize))).toBeGreaterThanOrEqual(20);
       const small = await page.evaluate(() =>
-        Array.from(document.querySelectorAll<HTMLElement>('.desk-simple button, .desk-simple a.tile, .desk-simple .switch-view a, .desk-simple input:not([type="checkbox"]), .desk-simple select'))
+        Array.from(document.querySelectorAll<HTMLElement>('.desk-simple button, .desk-simple a.tile, .desk-simple input:not([type="checkbox"]), .desk-simple select'))
           .filter((el) => el.offsetParent !== null)
           .map((el) => ({ n: (el.textContent ?? el.id).trim().slice(0, 30), h: el.getBoundingClientRect().height }))
           .filter((x) => x.h < 56),
       );
       expect(small).toEqual([]);
       const colors = await page.evaluate(() => {
-        const el = document.querySelector('.tile-help') as HTMLElement;
-        const desk = document.querySelector('.desk-simple') as HTMLElement;
-        const tile = document.querySelector('.tile') as HTMLElement;
-        return { body: getComputedStyle(desk).color, bodyBg: getComputedStyle(desk).backgroundColor, help: getComputedStyle(el).color, tileBg: getComputedStyle(tile).backgroundColor, status: getComputedStyle(document.querySelector('.status-line') as Element).color, statusBg: getComputedStyle(document.querySelector('.status-line') as Element).backgroundColor };
+        const g = (sel: string, prop: 'color' | 'backgroundColor'): string => getComputedStyle(document.querySelector(sel) as Element)[prop];
+        return { body: g('.desk-simple', 'color'), bodyBg: g('.desk-simple', 'backgroundColor'), help: g('.tile-help', 'color'), tileBg: g('.tile', 'backgroundColor'), title: g('.tile-title', 'color'), status: g('.status-line', 'color'), banner: g('.banner', 'backgroundColor') };
       });
       expect(ratio(colors.body, colors.bodyBg)).toBeGreaterThanOrEqual(7);
       expect(ratio(colors.help, colors.tileBg)).toBeGreaterThanOrEqual(7);
-      expect(ratio(colors.status, colors.statusBg)).toBeGreaterThanOrEqual(7);
-      const tops = await page.locator('.tiles li').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-      const across = tops.filter((t) => t === tops[0]).length;
-      if (size.width <= 480) expect(across).toBe(2);
-      else expect(across).toBeGreaterThanOrEqual(2);
+      expect(ratio(colors.title, colors.tileBg)).toBeGreaterThanOrEqual(7);
+      expect(ratio(colors.status, colors.banner)).toBeGreaterThanOrEqual(7);
+      // White on every badge tint is 4.5:1 or better.
+      const badges = await page.locator('.badge').evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
+      for (const bg of badges) expect(ratio('rgb(255, 255, 255)', bg)).toBeGreaterThanOrEqual(4.5);
+      const boxes = await page.locator('.tiles li').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x), top: Math.round(r.top), w: Math.round(r.width) }; }));
+      expect(boxes.filter((b) => b.top === boxes[0]?.top).length).toBe(2);
+      const last = boxes[6];
+      const firstBox = boxes[0];
+      expect(last?.top).toBeGreaterThan(boxes[5]?.top ?? 0);
+      expect(last?.w ?? 0).toBeGreaterThan((firstBox?.w ?? 0) * 1.9);
     });
 
     test('every tile opens the feature that already exists, with a way back and a bottom bar', async ({ page }) => {
       await page.goto(`${BASE}/owner.html?demo=1`);
-      await page.getByRole('button', { name: /Recent calls/ }).first().click();
+      const tile = (name: string) => page.locator('.tile', { hasText: name }).first();
+      await tile('Recent calls').click();
       await expect(page.getByRole('heading', { name: 'Decision log' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'See an incoming call' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'See an incoming text' })).toBeVisible();
       await expect(page.locator('#tab-body li').first()).toBeVisible();
       expect(await noSideways(page)).toBe(true);
       expect(await headingsInOrder(page)).toEqual([]);
       await page.getByRole('button', { name: 'Back to home' }).click();
       await expect(page.locator('.tiles')).toBeVisible();
 
-      await page.getByRole('button', { name: /People who ring through/ }).click();
-      await expect(page.getByRole('heading', { name: 'Allow and block lists' })).toBeVisible();
-      await expect(page.getByRole('heading', { name: 'Access codes' })).toBeVisible();
+      await tile('Verified family').click();
+      await expect(page.getByRole('heading', { name: 'Verified family' })).toBeVisible();
       await expect(page.getByText('Neighbors (demo)')).toBeVisible();
-      await page.getByRole('navigation', { name: 'Main menu' }).getByRole('button', { name: 'Home' }).click();
+      await expect(page.locator('#tab-body').getByText('+14045550111')).toBeVisible();
+      await page.locator('#list-number').fill('+14045550177');
+      await page.getByRole('button', { name: 'Add a number' }).click();
+      await expect(page.locator('#tab-body').getByText('+14045550177')).toBeVisible();
+      await page.getByRole('button', { name: 'Remove +14045550177' }).click();
+      await expect(page.locator('#tab-body').getByText('+14045550177')).toHaveCount(0);
+      expect((await demoState(page)).allow).not.toContain('+14045550177');
+      await bar(page).getByRole('button', { name: 'Home' }).click();
 
-      await page.getByRole('button', { name: /Make a one-time code/ }).first().click();
+      await tile('Blocked calls').click();
+      await expect(page.getByRole('heading', { name: 'Blocked calls' })).toBeVisible();
+      expect((await demoState(page)).block).toEqual(['+14045550155']);
+      await expect(page.locator('#tab-body').getByText('+14045550155').first()).toBeVisible();
+      expect(await noSideways(page)).toBe(true);
+      expect(await headingsInOrder(page)).toEqual([]);
+      await page.getByRole('button', { name: 'Unblock +14045550155' }).click();
+      await expect(page.getByText('No numbers are blocked.')).toBeVisible();
+      expect((await demoState(page)).block).toEqual([]);
+      await bar(page).getByRole('button', { name: 'Home' }).click();
+
+      await tile('Make a one-time code').click();
       await page.locator('#otc-name').fill('Roofer');
       await page.getByRole('button', { name: 'Make a one-time code' }).last().click();
       await expect(page.locator('#otc-line')).toContainText('and type');
       await expect(page.locator('#tab-body li', { hasText: 'Roofer' })).toContainText('Not used yet');
-      await page.getByRole('navigation', { name: 'Main menu' }).getByRole('button', { name: 'Home' }).click();
+      await bar(page).getByRole('button', { name: 'Home' }).click();
 
-      await page.getByRole('button', { name: /Check a link or email/ }).click();
+      await tile('Check a link').click();
       await expect(page.locator('#link-form')).toBeVisible();
       await expect(page.locator('#email-form')).toBeVisible();
-      await page.getByRole('navigation', { name: 'Main menu' }).getByRole('button', { name: 'Home' }).click();
+      await bar(page).getByRole('button', { name: 'Home' }).click();
 
-      await expect(page.getByRole('link', { name: /Practice spotting scams/ })).toHaveAttribute('href', '/practice.html');
+      await expect(page.locator('a.tile', { hasText: 'Practice spotting a scam' })).toHaveAttribute('href', '/practice.html');
 
-      await page.getByRole('button', { name: /Get help/ }).click();
+      await tile('Get help').click();
       await expect(page.getByText('No family helper is saved yet.')).toBeVisible();
       await expect(page.getByText(/open the full view, choose Safety settings/)).toBeVisible();
       expect(await noSideways(page)).toBe(true);
       expect(await headingsInOrder(page)).toEqual([]);
+
+      await bar(page).getByRole('button', { name: 'Calls' }).click();
+      await expect(page.getByRole('heading', { name: 'Decision log' })).toBeVisible();
+      await bar(page).getByRole('button', { name: 'Family' }).click();
+      await expect(page.getByRole('heading', { name: 'Verified family' })).toBeVisible();
+    });
+
+    test('the incoming call buttons on Recent calls and Profile play a made-up call', async ({ page }) => {
+      await page.goto(`${BASE}/owner.html?demo=1`);
+      await bar(page).getByRole('button', { name: 'Profile' }).click();
+      await page.getByRole('button', { name: 'See an incoming call' }).click();
+      await expect(page.locator('#desk-phone')).toBeVisible();
+      await expect(page.locator('#desk-phone')).not.toBeEmpty();
+    });
+
+    test('Profile: name, text size, and the switch to the full view asks once; Stay here changes nothing', async ({ page }) => {
+      await page.goto(`${BASE}/owner.html?demo=1`);
+      await bar(page).getByRole('button', { name: 'Profile' }).click();
+      await expect(page.getByRole('heading', { name: 'Profile', exact: true })).toBeVisible();
+      await expect(page.locator('#tab-body')).toContainText('Alex (demo)');
+      await expect(page.getByRole('button', { name: 'Large', exact: true })).toBeVisible();
+      const helper = page.getByRole('heading', { name: 'For your family helper' });
+      await expect(helper).toBeVisible();
+      const ask = page.getByRole('button', { name: 'Switch to the full view' });
+      // It is the last section on the page, below the text size.
+      const sizeY = (await page.getByRole('button', { name: 'Extra large' }).boundingBox())?.y ?? 0;
+      expect((await ask.boundingBox())?.y ?? 0).toBeGreaterThan(sizeY);
+      expect(await noSideways(page)).toBe(true);
+      expect(await headingsInOrder(page)).toEqual([]);
+      expect(await everyControlHasName(page)).toEqual([]);
+      await expect(page.getByText('This shows the detailed view for your family helper. Switch now?')).toHaveCount(0);
+
+      await ask.click();
+      await expect(page.getByText('This shows the detailed view for your family helper. Switch now?')).toBeVisible();
+      await page.getByRole('button', { name: 'Stay here' }).click();
+      await expect(page.getByText('This shows the detailed view for your family helper. Switch now?')).toHaveCount(0);
+      await expect(page.locator('.desk-simple')).toBeVisible();
+      expect(await page.evaluate(() => localStorage.getItem('ghost-desk-view'))).toBeNull();
+      expect((await demoSettings(page))['deskView']).toBe('simple');
+
+      await ask.click();
+      await page.getByRole('button', { name: 'Switch', exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+      expect(await page.evaluate(() => localStorage.getItem('ghost-desk-view'))).toBe('full');
+      expect((await demoSettings(page))['deskView']).toBe('full');
     });
 
     test('Get help names the trusted contact the owner saved', async ({ page }) => {
-      await page.goto(`${BASE}/owner.html?demo=1`);
-      await page.getByRole('link', { name: 'Show the full view' }).click();
+      await openFull(page);
       await page.getByRole('button', { name: 'Safety settings' }).click();
       await page.locator('#trusted-name').fill('Sam Rivera');
       await page.locator('#trusted-email').fill('sam@example.com');
       await page.getByRole('button', { name: 'Add trusted contact' }).click();
       await expect(page.locator('#trusted-state')).toBeVisible();
-      await page.getByRole('link', { name: 'Show the simple view' }).click();
-      await page.getByRole('button', { name: /Get help/ }).click();
+      await page.getByRole('button', { name: 'Simple view' }).click();
+      await page.locator('.tile', { hasText: 'Get help' }).click();
       await expect(page.getByText('Your family helper is Sam Rivera.')).toBeVisible();
       await expect(page.getByRole('link', { name: 'Email Sam Rivera' })).toHaveAttribute('href', 'mailto:sam@example.com');
     });
 
     test('the text size control is saved on the device', async ({ page }) => {
       await page.goto(`${BASE}/owner.html?demo=1`);
+      await bar(page).getByRole('button', { name: 'Profile' }).click();
       await page.getByRole('button', { name: 'Extra large' }).click();
       expect(await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize))).toBe(24);
       await expect(page.getByRole('button', { name: 'Extra large' })).toHaveAttribute('aria-pressed', 'true');
       expect(await noSideways(page)).toBe(true);
       await page.reload();
       expect(await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize))).toBe(24);
+      await bar(page).getByRole('button', { name: 'Profile' }).click();
       await page.getByRole('button', { name: 'Large', exact: true }).click();
       expect(await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize))).toBe(20);
     });
@@ -178,41 +278,51 @@ for (const size of SIZES) {
   test.describe(`full view at ${size.name}px wide`, () => {
     test.use({ viewport: { width: size.width, height: size.height }, storageState: NEW_DEVICE });
 
-    async function openFull(page: Page): Promise<void> {
-      await page.goto(`${BASE}/owner.html?demo=1`);
-      await page.getByRole('link', { name: 'Show the full view' }).click();
-      await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
-    }
-
-    test('the switch is saved on the device and in the owner settings, and survives a reload', async ({ page }) => {
+    test('the switch is saved on the device and in the owner settings, survives a reload, and the full view has a plain Simple view control', async ({ page }) => {
       await openFull(page);
       expect(await page.evaluate(() => localStorage.getItem('ghost-desk-view'))).toBe('full');
       expect((await demoSettings(page))['deskView']).toBe('full');
       await page.reload();
       await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
-      await page.getByRole('link', { name: 'Show the simple view' }).click();
+      const simple = page.getByRole('button', { name: 'Simple view' });
+      await expect(simple).toBeVisible();
+      // It is in the left menu column, not inside the Dashboard tab list.
+      await expect(page.getByRole('navigation', { name: 'Dashboard' }).getByRole('button', { name: 'Simple view' })).toHaveCount(0);
+      await simple.click();
       await expect(page.locator('.desk-simple')).toBeVisible();
       expect((await demoSettings(page))['deskView']).toBe('simple');
       expect(await page.evaluate(() => localStorage.getItem('ghost-desk-view'))).toBe('simple');
     });
 
-    test('shows 8 number tiles, a protection level, the chart with its text table, where calls came from, and the panels', async ({ page }) => {
+    test('shows the ghost menu, 8 number tiles with icons and bars, protection ring, the chart with its table, the Verdicts ring with its table, where calls came from, and the panels', async ({ page }) => {
       await openFull(page);
+      await expect(page.locator('.brand-name')).toContainText('GHOST');
+      await expect(page.locator('.brand svg')).toHaveAttribute('aria-hidden', 'true');
       await expect(page.getByText('Demo data', { exact: true }).first()).toBeVisible();
+      await expect(page.getByRole('group', { name: 'Period' })).toBeVisible();
+      await page.getByRole('button', { name: '30 days' }).click();
       await expect(page.locator('.stats li')).toHaveCount(8);
+      await expect(page.locator('.stat-icon')).toHaveCount(8);
+      await expect(page.locator('.stats .bar')).toHaveCount(8);
       for (const t of ['Calls screened', 'Rang through', 'Sent to voicemail', 'Scams stopped', 'Texts flagged', 'Links checked', 'Wrong code entries', 'Code pauses']) {
         await expect(page.locator('.stats').getByText(t, { exact: true })).toBeVisible();
       }
-      await page.getByRole('button', { name: '30 days' }).click();
       const calls = Number(await page.locator('[data-stat="callsScreened"] .stat-num').innerText());
       expect(calls).toBeGreaterThan(0);
-      // The chart: an image with a name, and a hidden table that adds up to the same number.
       await expect(page.locator('svg.chart-svg')).toHaveAttribute('role', 'img');
       const total = await page.locator('.chart table tbody tr').evaluateAll((rows) =>
         rows.reduce((sum, r) => sum + Array.from(r.querySelectorAll('td')).reduce((s, td) => s + Number(td.textContent), 0), 0),
       );
       expect(total).toBe(calls);
       await expect(page.locator('.chart table caption')).toBeAttached();
+      // The Verdicts ring: safe, unsure and scam from the same stored calls.
+      const verdicts = page.locator('.verdicts');
+      await expect(verdicts.getByRole('heading', { name: 'Verdicts' })).toBeVisible();
+      await expect(verdicts.locator('svg.ring')).toHaveAttribute('role', 'img');
+      const counts = await verdicts.locator('tbody tr').evaluateAll((rows) => rows.map((r) => Number(r.querySelectorAll('td')[0]?.textContent)));
+      expect(counts).toHaveLength(3);
+      expect(counts.reduce((a, b) => a + b, 0)).toBe(calls);
+      expect(counts[2]).toBe(Number(await page.locator('[data-stat="scamsStopped"] .stat-num').innerText()));
       const card = page.locator('.protect');
       await expect(card.getByRole('heading', { name: 'Protection level' })).toBeVisible();
       await expect(card.locator('.grade-letter')).toHaveText(/^Grade [A-F]$/);
@@ -223,7 +333,8 @@ for (const size of SIZES) {
       await expect(where).toContainText('City and state Twilio reports for each number');
       await expect(where).toContainText('unknown');
       await expect(where).toContainText('Atlanta, GA');
-      for (const h of ['Recent decisions', 'Notes from calls', 'Reports', 'Links reviewed']) await expect(page.getByRole('heading', { name: h })).toBeVisible();
+      for (const h of ['Recent decisions', 'Notes from calls', 'Reports', 'Links reviewed', 'Settings']) await expect(page.getByRole('heading', { name: h, exact: true })).toBeVisible();
+      await expect(page.getByRole('switch')).toHaveCount(8);
       await expect(page.locator('#links-h').locator('..')).toContainText('demo-clinic.example');
       expect((await page.locator('body').innerText()).toLowerCase()).not.toContain('calling from');
       expect(await noSideways(page)).toBe(true);
@@ -245,12 +356,14 @@ for (const size of SIZES) {
         await expect(page.getByRole('heading', { name: heading, exact: true }).first()).toBeVisible();
         expect(await noSideways(page)).toBe(true);
       }
+      await nav.getByRole('button', { name: 'Decision log', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'See an incoming call' })).toBeVisible();
     });
 
     test('both views show the same numbers for today', async ({ page }) => {
       await page.goto(`${BASE}/owner.html?demo=1`);
-      const status = (await page.locator('#status-line').innerText()).trim();
-      await page.getByRole('link', { name: 'Show the full view' }).click();
+      const status = norm(await page.locator('#status-line').innerText());
+      await openFull(page);
       const calls = Number(await page.locator('[data-stat="callsScreened"] .stat-num').innerText().catch(() => '0'));
       const scams = Number(await page.locator('[data-stat="scamsStopped"] .stat-num').innerText().catch(() => '0'));
       const empty = await page.locator('#tiles-empty').count();
@@ -284,12 +397,18 @@ for (const size of SIZES) {
       expect((await demoSettings(page))['confirmedRingThrough']).toBe(true);
       await page.getByRole('switch', { name: 'Push alerts' }).click();
       await expect(page.locator('#sw-pushAlerts-status')).toHaveText('Saved');
-      // The protection grade moves when a setting moves, and the Overview says what changed.
       await page.getByRole('navigation', { name: 'Dashboard' }).getByRole('button', { name: 'Overview' }).click();
       await expect(page.locator('.protect')).toContainText('Every link goes to the check page first');
       expect(await noSideways(page)).toBe(true);
       expect(await headingsInOrder(page)).toEqual([]);
       expect(await everyControlHasName(page)).toEqual([]);
+    });
+
+    test('a switch on the Overview Settings panel saves too', async ({ page }) => {
+      await openFull(page);
+      await page.getByRole('switch', { name: 'Email alerts' }).click();
+      await expect(page.locator('#sw-emailAlerts-status')).toHaveText('Saved');
+      expect((await demoSettings(page))['emailAlerts']).toBe(false);
     });
 
     test('with access codes switched off, the Overview says codes are not in place', async ({ page }) => {
@@ -299,6 +418,25 @@ for (const size of SIZES) {
       await expect(page.locator('#sw-codesOn-status')).toHaveText('Saved');
       await page.getByRole('navigation', { name: 'Dashboard' }).getByRole('button', { name: 'Overview' }).click();
       await expect(page.locator('.check-todo', { hasText: 'Access codes are on and have 6 digits' })).toBeVisible();
+    });
+  });
+}
+
+// Requirement 38.10: the Links checked tile and the Links reviewed panel use the owner's day and the chosen period, in any time zone.
+for (const timezoneId of ['America/Los_Angeles', 'Pacific/Auckland', 'UTC']) {
+  test.describe(`links tile and panel agree in ${timezoneId}`, () => {
+    test.use({ viewport: { width: 1280, height: 800 }, storageState: NEW_DEVICE, timezoneId });
+
+    test('for Today, 7 days and 30 days the tile equals the number of rows in the Links reviewed panel', async ({ page }) => {
+      await openFull(page);
+      for (const [label, words] of [['Today', 'today'], ['7 days', 'last 7 days'], ['30 days', 'last 30 days']] as const) {
+        await page.getByRole('button', { name: label, exact: true }).click();
+        await expect(page.locator('.period [aria-pressed="true"]')).toHaveText(label);
+        const tile = (await page.locator('[data-stat="linksChecked"] .stat-num').count()) === 0 ? 0 : Number(await page.locator('[data-stat="linksChecked"] .stat-num').innerText());
+        const rows = await page.locator('#links-h').locator('..').locator('.link-row').count();
+        expect(rows, `${label} in ${timezoneId}`).toBe(tile);
+        if (tile === 0) await expect(page.locator('#links-h').locator('..')).toContainText('No links were checked ' + (label === 'Today' ? 'today' : 'in the ' + words));
+      }
     });
   });
 }
