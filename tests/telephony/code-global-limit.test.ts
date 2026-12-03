@@ -235,7 +235,7 @@ describe('the per call and per number limits work as before (Requirement 35.5)',
 });
 
 describe('worst case guesses a day for a bot with unlimited numbers (Requirement 35.9)', () => {
-  it('is 240 checked guesses in 24 hours, 10 an hour, however many numbers it has', async () => {
+  it('is 30 checked guesses in the first 24 hours however many numbers it has (the pauses grow, Requirement 36.5)', async () => {
     const h = await boot();
     let checked = 0;
     for (let hour = 0; hour < 24; hour += 1) {
@@ -244,6 +244,6 @@ describe('worst case guesses a day for a bot with unlimited numbers (Requirement
         if (said(await wrongFromNewNumber(h), DID_NOT_WORK)) checked += 1;
       }
     }
-    expect(checked).toBe(240);
+    expect(checked).toBe(30);
   }, 120000);
 });

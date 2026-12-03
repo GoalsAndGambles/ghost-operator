@@ -4,7 +4,14 @@ import type { ReviewCard } from '../../owner/card.js';
 import { escapeHtml, renderReviewCard } from './render.js';
 import { mountReportPanel } from './render-report.js';
 import type { ReportDraft, ReportKind } from '../../report/draft.js';
-import { renderCallbacks, renderCodes, type OneTimeShown, renderEmailTab, renderLists, renderLog, renderPasteResult, renderSettings, renderTexts, type DashboardData } from './render-dashboard.js';
+import { renderCallbacks, renderCodeList, renderCodes, renderOneTime, type OneTimeShown, renderEmailTab, renderLists, renderLog, renderPasteResult, renderSettings, renderTexts, type DashboardData } from './render-dashboard.js';
+import { renderFullFrame, renderOverview } from './render-full.js';
+import { renderHelp, renderSimpleFrame, renderSimpleHome, type SimplePage } from './render-simple.js';
+import type { SwitchNote } from './render-switches.js';
+import type { PeriodKey } from '../../owner/desk-stats.js';
+import type { BooleanSettingKey, DeskView } from '../../owner/settings.js';
+import { chooseView, deviceTab, deviceTextSize, deviceView, saveDeviceTab, saveDeviceView, saveTextSize, type TextSize } from './view-pref.js';
+import './desk.css';
 import type { PasteReview } from '../../owner/texts.js';
 import { mountVoice } from './voice.js';
 import { wireGuardButtons } from './render-guard.js';
@@ -20,8 +27,9 @@ import type { GuardedLinkView } from '../shared/link-href.js';
 import { renderEvidence, renderHotspots, renderRecent, type EvidenceView, type HotspotsView, type RecentView } from './render-network.js';
 
 const KEY_NAME = 'ghost-owner-key';
-type Tab = 'log' | 'month' | 'texts' | 'links' | 'email' | 'lists' | 'callbacks' | 'codes' | 'network' | 'voice' | 'settings';
+type Tab = 'overview' | 'log' | 'month' | 'texts' | 'links' | 'email' | 'lists' | 'callbacks' | 'codes' | 'network' | 'voice' | 'settings';
 const TABS: readonly { id: Tab; label: string }[] = [
+  { id: 'overview', label: 'Overview' },
   { id: 'log', label: 'Decision log' },
   { id: 'month', label: 'This month' },
   { id: 'texts', label: 'Texts' },
@@ -51,7 +59,15 @@ async function call(path: string, key: string, body?: unknown): Promise<{ status
 
 export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = {}): void {
   setDemo(options.demo === true);
-  let tab: Tab = 'log';
+  let tab: Tab = 'overview';
+  // The two views of the desk (Requirement 37.1). The page picks one when the data arrives.
+  let view: DeskView = 'simple';
+  let viewChosen = false;
+  let simplePage: SimplePage = 'home';
+  let period: PeriodKey = 'today';
+  let textSize: TextSize = deviceTextSize();
+  // What the last switch said: Saved, or the error (Requirement 37.14).
+  let switchNote: SwitchNote | undefined;
   let data: DashboardData | undefined;
   let hotspots: HotspotsView | undefined;
   let recent: readonly RecentView[] = [];
@@ -89,6 +105,7 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
         host.innerHTML = '<p class="error" role="alert">' + escapeHtml(r.json.error ?? 'The demo could not start. Reload the page.') + '</p>';
       } else {
         data = r.json as DashboardData;
+        pickView();
         draw();
       }
       return;
@@ -99,7 +116,17 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
       return showKeyForm(r.json.error ?? 'Could not open the dashboard.');
     }
     data = r.json as DashboardData;
+    pickView();
     draw();
+  }
+
+  // The first time data arrives: the device choice wins, then the owner's saved choice, then simple (Requirement 37.1).
+  function pickView(): void {
+    if (viewChosen || data === undefined) return;
+    viewChosen = true;
+    view = chooseView(deviceView(), data.allSettings?.deskView);
+    const saved = deviceTab();
+    if (saved !== undefined && TABS.some((t) => t.id === saved)) tab = saved as Tab;
   }
 
   async function send(path: string, body: unknown, errorId: string): Promise<void> {
@@ -174,24 +201,93 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
     });
   }
 
+  function focusHeading(): void {
+    const h = host.querySelector<HTMLElement>('#tab-body h2, #tab-body h1, .hello');
+    if (h === null) return;
+    h.setAttribute('tabindex', '-1');
+    h.focus();
+  }
+
+  // Save one switch through the owner key and say Saved, or the error (Requirement 37.14).
+  async function saveSwitch(settingKey: BooleanSettingKey, checked: boolean): Promise<void> {
+    const r = await call('/api/owner/settings', key(), { [settingKey]: checked });
+    if (r.status === 200) {
+      data = r.json as DashboardData;
+      switchNote = { key: settingKey, text: 'Saved' };
+    } else {
+      switchNote = { key: settingKey, text: r.json.error ?? 'That did not work.', error: true };
+    }
+    draw();
+    host.querySelector<HTMLElement>('#sw-' + settingKey + ', #guard-toggle')?.focus();
+  }
+
+  // Change the view on this device and in the owner settings (Requirement 37.1).
+  async function switchView(next: DeskView): Promise<void> {
+    view = next;
+    viewChosen = true;
+    saveDeviceView(next);
+    simplePage = 'home';
+    const r = await call('/api/owner/settings', key(), { deskView: next });
+    if (r.status === 200) data = r.json as DashboardData;
+    draw();
+    focusHeading();
+  }
+
+  // The page body for the full view's tabs.
+  function fullBody(d: DashboardData): string {
+    return tab === 'overview'
+      ? renderOverview(d, period, { demo: inDemo() })
+      : tab === 'log' ? renderLog(d.log, logFilter) : tab === 'texts' ? renderTexts(d, demoSession()) : tab === 'links' ? renderLinksTab(d.approvedSites ?? []) : tab === 'email' ? renderEmailTab() : tab === 'month' ? (d.month === undefined ? '<p class="note">No report yet.</p>' : renderMonth(d.month, { demo: inDemo() })) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : tab === 'network' ? renderNetwork() : tab === 'voice' ? '<div id="voice-host"></div>' : tab === 'settings' ? renderSettings(d, { shownOnce, demo: inDemo() }, switchNote) : renderCodes(d, { oneTime: oneTimeShown });
+  }
+
+  // The page body for the simple view. Every page is an existing feature (Requirement 37.6).
+  function simpleBody(d: DashboardData): string {
+    switch (simplePage) {
+      case 'calls':
+        return renderLog(d.log, logFilter);
+      case 'ring':
+        return renderLists(d) + renderCodes(d, { oneTime: oneTimeShown });
+      case 'otc':
+        return '<h2>One-time codes</h2>' + renderOneTime(oneTimeShown) + '<h3>Your codes</h3>' + renderCodeList(d);
+      case 'check':
+        return renderLinksTab(d.approvedSites ?? []) + renderEmailTab();
+      case 'help':
+        return renderHelp(d.trusted);
+      default:
+        return renderSimpleHome(d, { size: textSize, demo: inDemo() });
+    }
+  }
+
   function draw(): void {
     if (data === undefined) return;
     const d = data;
     emailScreen?.destroy();
     emailScreen = undefined;
-    const body =
-      tab === 'log' ? renderLog(d.log, logFilter) : tab === 'texts' ? renderTexts(d, demoSession()) : tab === 'links' ? renderLinksTab(d.approvedSites ?? []) : tab === 'email' ? renderEmailTab() : tab === 'month' ? (d.month === undefined ? '<p class="note">No report yet.</p>' : renderMonth(d.month, { demo: inDemo() })) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : tab === 'network' ? renderNetwork() : tab === 'voice' ? '<div id="voice-host"></div>' : tab === 'settings' ? renderSettings(d, { shownOnce, demo: inDemo() }) : renderCodes(d, { oneTime: oneTimeShown });
-    host.innerHTML =
-      '<nav aria-label="Dashboard"><ul class="tabs">' +
-      TABS.map((t) => '<li><button type="button" data-tab="' + t.id + '"' + (t.id === tab ? ' aria-current="true"' : '') + '>' + t.label + '</button></li>').join('') +
-      '</ul></nav><div id="tab-body">' + body + '</div><div id="card-view" aria-live="polite"></div>';
+    const simple = view === 'simple';
+    host.classList.toggle('is-simple', simple);
+    document.getElementById('owner-app')?.classList.toggle('wide', !simple);
+    // The simple view sets the page text size (20 px or 24 px). The full view keeps the usual 16 px.
+    if (simple) document.documentElement.dataset['deskSize'] = textSize;
+    else delete document.documentElement.dataset['deskSize'];
+    if (simple) {
+      host.innerHTML = renderSimpleFrame(simplePage, simpleBody(d), { size: textSize, demo: inDemo() });
+    } else {
+      const menu =
+        '<ul class="tabs">' +
+        TABS.map((t) => '<li><button type="button" data-tab="' + t.id + '"' + (t.id === tab ? ' aria-current="true"' : '') + '>' + t.label + '</button></li>').join('') +
+        '</ul>';
+      host.innerHTML = renderFullFrame(menu, fullBody(d));
+    }
     shownOnce = undefined;
     host.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) =>
       b.addEventListener('click', () => {
         oneTimeShown = undefined;
       tab = b.dataset['tab'] as Tab;
+        saveDeviceTab(tab);
         if (tab === 'network' && hotspots === undefined) void loadNetwork();
-        draw();
+        // The Overview reads fresh numbers each time it is opened.
+        if (tab === 'overview') void refresh();
+        else draw();
       }),
     );
     const voiceHost = host.querySelector<HTMLElement>('#voice-host');
@@ -301,8 +397,46 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
     host.querySelectorAll<HTMLButtonElement>('[data-callback-done]').forEach((b) =>
       b.addEventListener('click', () => void send('/api/owner/callbacks/remove', { id: b.dataset['callbackDone'] }, 'list-error')),
     );
-    host.querySelector<HTMLInputElement>('#guard-toggle')?.addEventListener('change', (e) => {
-      void send('/api/owner/settings', { liveGuard: (e.target as HTMLInputElement).checked }, 'guard-error');
+    host.querySelector<HTMLInputElement>('#guard-toggle')?.addEventListener('change', (e) => void saveSwitch('liveGuard', (e.target as HTMLInputElement).checked));
+    host.querySelectorAll<HTMLInputElement>('input[data-setting]').forEach((el) =>
+      el.addEventListener('change', () => void saveSwitch(el.dataset['setting'] as BooleanSettingKey, el.checked)),
+    );
+    host.querySelectorAll<HTMLButtonElement>('[data-period]').forEach((b) =>
+      b.addEventListener('click', () => {
+        period = b.dataset['period'] as PeriodKey;
+        draw();
+        host.querySelector<HTMLElement>('[data-period="' + period + '"]')?.focus();
+      }),
+    );
+    // The simple view: tiles and the bottom bar open a page; Back to home returns and reads fresh numbers.
+    host.querySelectorAll<HTMLButtonElement>('[data-go]').forEach((b) =>
+      b.addEventListener('click', () => {
+        oneTimeShown = undefined;
+        simplePage = (b.dataset['go'] ?? 'home') as SimplePage;
+        if (simplePage === 'home') void refresh().then(focusHeading);
+        else {
+          draw();
+          focusHeading();
+        }
+      }),
+    );
+    host.querySelectorAll<HTMLButtonElement>('button[data-size]').forEach((b) =>
+      b.addEventListener('click', () => {
+        textSize = b.dataset['size'] === 'xl' ? 'xl' : 'large';
+        saveTextSize(textSize);
+        draw();
+        host.querySelector<HTMLElement>('[data-size="' + textSize + '"]')?.focus();
+      }),
+    );
+    host.querySelectorAll<HTMLElement>('[data-switch-view]').forEach((a) =>
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        void switchView(a.dataset['switchView'] === 'full' ? 'full' : 'simple');
+      }),
+    );
+    host.querySelector('[data-go-settings]')?.addEventListener('click', () => {
+      tab = 'settings';
+      void switchView('full');
     });
     host.querySelector('#trusted-form')?.addEventListener('submit', (e) => {
       e.preventDefault();

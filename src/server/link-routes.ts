@@ -13,6 +13,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Brand } from '../engine/sms-flags.js';
 import { LINK_TTL_MS, assessLink, extractUrls, signLinkToken, verifyLinkToken, type LinkAssessmentOk } from '../owner/link-check.js';
 import { isApproved, recordLinkCheck } from '../owner/approved-sites.js';
+import { getSettings } from '../owner/settings.js';
 import { clientKey, keyMatches, sendJson } from './http-util.js';
 import type { RateLimiter } from './rate-limit.js';
 import { securityHeaders } from './security-headers.js';
@@ -147,7 +148,7 @@ export function createLinkRoutes(opts: LinkRouteOptions) {
       return true;
     }
 
-    if (r.auto && r.approved) {
+    if (r.auto && r.approved && getSettings(r.ctx.store.get()).linkAutoOpen) {
       res.writeHead(303, { ...securityHeaders(), location: r.a.url, 'cache-control': 'no-store' });
       res.end();
       return true;

@@ -45,6 +45,8 @@ export interface CallInfo {
   readonly codeResult?: CodeResult;
   // The name the caller said at the first prompt, with any spoken code removed.
   readonly saidName?: string;
+  // True when the holder of this number typed a code that was texted to it (Requirement 36.11).
+  readonly numberConfirmed?: boolean;
 }
 
 export type CodeResult = 'none' | 'valid' | 'wrong' | 'paused';

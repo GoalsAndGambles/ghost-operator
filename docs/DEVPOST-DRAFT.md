@@ -27,7 +27,8 @@ Status as of Nov 29: built and tested in simulation; no real call made yet. Mark
 - **Live call guard, opt-in:** after you take a call, the same rules keep reading the caller's side as text. If a friendly caller turns to gift cards or secrecy, you get a warning with the exact words, the reason, and two buttons: "End the call" and "I know this caller". It never hangs up by itself. In our scripted tests it caught 9 of 10 mid-call scam asks and warned 0 of 53 ordinary real callers, and, after tightening, 0 of 10 honest callers who talk about money (it warned 3 before). On a new test set written before the change and then frozen, it warned 0 of 13 honest money calls and caught 10 of 13 scam asks. **[built: tasks 21 and 58; tested in simulation; not yet tested on a real phone]**
 - **Trusted contact, opt-in:** one person you choose gets a short email when the guard warns or a high-risk caller is blocked: the time, a masked number and one line of reason. They must confirm first and can stop at any time. **[built: task 22; tested in simulation; no real email sent yet]**
 - **Secrecy and fake emergencies:** "keep this between us" or "right now" together with a money ask is now a scam sign (6 of 7 on a new test set, up from 1 of 7, with 0 real callers affected). **[built: task 19]**
-- **Code guessing stopped across phone numbers:** 3 wrong codes on a call ends the tries, a number gets 7 checked guesses a day, and 10 wrong codes in an hour from any mix of numbers pauses code entry for everyone and alerts the owner. New codes are 6 digits. A bot with unlimited numbers gets at most 240 guesses a day, about 0.024% a day against one 6-digit code. **[built: Requirement 35; tested in simulation]**
+- **Three chances, and bots cannot grind codes:** a number gets 3 wrong codes a day across all its calls, then that number is screened like anyone else for 24 hours. 10 wrong codes in an hour from any mix of numbers pauses code entry for everyone (1 hour, then 4, then 24) and alerts the owner. New codes are 6 digits. A bot with unlimited phone numbers gets about 10 guesses a day. **[built: Requirements 35 and 36; tested in simulation]**
+- **Two views of the owner desk:** a simple view for the older owner (big tiles, light high-contrast theme, 20px text, one plain status line) and a full view for the family helper (numbers for today, 7 or 30 days, a protection grade from settings only, a chart, where calls came from, and on and off switches). Both read the same stored numbers. **[built: Requirement 37; checked with axe-core at phone and desktop widths]**
 - **One-time codes:** the owner makes a code for one person (the plumber, a new caregiver) that works once and expires in 1 hour, 24 hours or 7 days, with a ready-to-send share line. **[built; tested in simulation]**
 - **"Who called" summary** at the top of each call card: number, the city and state the carrier reports, forwarded from, line type, FTC reports, verdict, code result and the name the caller gave. **[built; city and state seen on a real forwarded call]**
 - **Family phrase, opt-in:** a second layer behind the access code. If a caller with a valid code asks for money with secrecy or urgency, the operator asks a question only family can answer. Wrong twice goes to voicemail, never a block, and the card offers "Revoke this code". On a new test set of callers with a leaked code it stopped 8 of 9 scams; 0 real family callers who knew the phrase were affected, and 2 who forgot it went to voicemail by design. **[built: tasks 31 to 43; tested in simulation; not yet tested on a real phone]**
@@ -52,6 +53,31 @@ Each line answers one of the contest's Kiro questions. Every claim has a commit,
 - **MCP.** Kiro built an MCP server for the Scam Exchange (`lookup_number`, `recent_signals`, `hotspots`, `publish_watchlist`). The workspace also connects Figma's MCP server (`.kiro/settings/mcp.json`). We tried to use it to capture the home page and the simulator page into a Figma file for design review. The server connected and answered, but file creation failed on our Starter plan with a View seat, so no page reached Figma. We did not fake it.
 - **Kiro powers.** The Figma power is installed (`kiro-cli powers install figma`). It is installed and its tools load, but in this build it was only used to check the account and to try creating a file. That try failed (see MCP above), so the power produced no design output.
 - **Honest evals.** 58 scripted callers plus two holdout sets written before any rule change. Today: 0 real callers blocked, sent to voicemail or challenged on every set (one known simulated-network case aside); scams caught 23 of 29 on the main set with the bot check, 3 of 8 and 4 of 5 on the holdouts. When the first soft-scam rule sent real labs and banks to voicemail, the second holdout showed it (7 of 7) and the rule was tightened to 0.
+
+### Every feature, traced to Kiro
+Each feature started as a requirement in the Kiro spec (`.kiro/specs/ghost-operator/requirements.md`), was split into tasks (`tasks.md`: 256 done, 1 open, the real-phone spike), and was built by a Kiro CLI run that wrote the tests first. Every run is a dated line in `docs/KIRO-LOG.md`. The steering files and hooks applied to every run.
+
+| Feature | Spec requirement | Main test folders (written by Kiro) |
+|---|---|---|
+| Forwarded calls, number lookups, access code fast lane | 1, 2, 3 | `tests/telephony`, `tests/lookup`, `tests/engine` |
+| Screening interview and the rules that decide, with reasons | 4, 5, 24, 25 | `tests/engine`, `evals` |
+| Hold, owner review, voicemail, callback | 6, 7 | `tests/telephony`, `tests/owner` |
+| Setup wizard | 8 | `tests/web`, `e2e` |
+| Text screening | 9 | `tests/owner`, `tests/server` |
+| Judge simulator and pitch page | 10, 26 | `tests/server`, `e2e` |
+| Safety, privacy and cost limits | 11 | across all folders, plus property tests |
+| Owner's own voice (opt-in) and the decoy | 12, 13 | `tests/decoy` |
+| Report scammers | 14 | `tests/report` |
+| Scam Exchange, network-aware decisions, problem areas | 15, 16, 17 | `tests/network` (and its MCP server) |
+| Spoofing signals, voice bot check | 18, 20 | `tests/engine`, `tests/telephony` |
+| Scam news agent | 19 | `tests/network` |
+| Plain call summary, live call guard, trusted contact | 21, 22, 23, 34 | `tests/engine`, `evals/guard`, `evals/guard-holdout` |
+| Family phrase behind the code | 27 | `tests/owner`, `evals` |
+| Senior call screen | 28 | `tests/web`, `e2e` |
+| Link guard, practice, check an email, monthly report, who they say they are | 29 to 33 | `tests/server`, `tests/owner`, `evals/email`, `e2e` |
+| Codes bots cannot guess, one-time codes, caller summary | 35 | `tests/telephony`, `tests/engine`, `tests/owner` |
+| Three chances per number, longer pauses, caller text check (off) | 36 | `tests/telephony`, `tests/engine` |
+| Simple and full owner desk views | 37 | `tests/web`, `tests/owner`, `e2e/desk-views.spec.ts` |
 
 ## Our own check against the five judging criteria (not for Devpost)
 | Criterion | Evidence | Still missing |

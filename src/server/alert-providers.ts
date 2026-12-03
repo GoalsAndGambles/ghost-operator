@@ -11,7 +11,8 @@
 
 import type { Agent } from 'node:https';
 import { sendNotification, WebPushError } from 'web-push';
-import { createAlerter, providersFromEnv, type Alert, type Alerter, type AlertProvider } from '../owner/alerts.js';
+import { getSettings } from '../owner/settings.js';
+import { createAlerter, gateProviders, providersFromEnv, type Alert, type Alerter, type AlertProvider } from '../owner/alerts.js';
 import { listSubscriptions, removeSubscription } from '../owner/push.js';
 import type { OwnerStore } from './store.js';
 
@@ -146,6 +147,13 @@ export function createEmailFactory(opts: EmailOptions = {}): (env: Env) => Alert
 
 // The alerter the server uses. With no keys set there is no provider, so this
 // returns undefined and nothing is ever sent. Push is tried first, then email.
+// Which channels the environment sets up, so the owner desk can say so (Requirement 37.14). Nothing is built or sent here.
+export function alertChannelsFromEnv(env: Env): { readonly push: boolean; readonly email: boolean } {
+  const noop = (channel: 'push' | 'email'): AlertProvider => ({ channel, send: async () => undefined });
+  const p = providersFromEnv(env, { push: () => noop('push'), email: () => noop('email') });
+  return { push: p.push !== undefined, email: p.email !== undefined };
+}
+
 export function buildAlerterFromEnv(
   env: Env,
   store: OwnerStore,
@@ -156,7 +164,8 @@ export function buildAlerterFromEnv(
     email: createEmailFactory({ apiUrl: test.emailApiUrl }),
   });
   if (providers.push === undefined && providers.email === undefined) return undefined;
-  return createAlerter(providers);
+  // Each channel can be switched off by the owner on the desk (Requirement 37.15).
+  return createAlerter(gateProviders(providers, (channel) => (channel === 'push' ? getSettings(store.get()).pushAlerts : getSettings(store.get()).emailAlerts)));
 }
 
 // --- Mail to one address (the trusted contact, task 22) ---

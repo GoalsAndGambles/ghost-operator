@@ -102,7 +102,7 @@ describe('recordWrongEntry and codeEntryPaused', () => {
     );
   });
 
-  it('property: a flood of entries at one instant per hour yields exactly 10 evaluated an hour, 240 a day', () => {
+  it('property: a flood of entries at one instant per hour yields 30 evaluated in the first day (pauses grow, Requirement 36.5)', () => {
     let guard = freshCodeGuard;
     let evaluated = 0;
     for (let hour = 0; hour < 24; hour += 1) {
@@ -113,13 +113,13 @@ describe('recordWrongEntry and codeEntryPaused', () => {
         guard = recordWrongEntry(guard, now).guard;
       }
     }
-    expect(evaluated).toBe(240);
+    expect(evaluated).toBe(30);
   });
 });
 
 describe('what stays as before: per call and per number limits (Requirements 3.3 and 3.4)', () => {
-  // A number that keeps calling and typing wrong codes gets 3 tries a call and is locked on the third wrong-code call.
-  it('one number gets 7 evaluated guesses in 24 hours, then nothing', () => {
+  // A number that keeps calling and typing wrong codes gets 3 tries a call and is locked on the third wrong entry.
+  it('one number gets 3 evaluated guesses in 24 hours, then nothing', () => {
     const codes = [createCode({ name: 'Mom', value: '493827', id: 'c1', salt: 's' })];
     let numberState: NumberAttemptState = freshNumberState;
     let evaluated = 0;
@@ -133,7 +133,7 @@ describe('what stays as before: per call and per number limits (Requirements 3.3
         numberState = r.numberState;
       }
     }
-    expect(evaluated).toBe(7);
+    expect(evaluated).toBe(3);
   });
 
   it('a correct code on a locked number is refused', () => {

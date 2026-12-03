@@ -56,7 +56,7 @@ describe('ingestText (9.1, 9.3, 9.4)', () => {
     const r = ingestText(withCode(), text('code maple0000 please'), ctx);
     expect(r.record.trusted).toBeUndefined();
     expect(r.record.body).toBe('code [removed] please');
-    expect(r.state.textState.codeAttempts[SENDER]?.wrongCallTimestamps).toHaveLength(1);
+    expect(r.state.textState.codeAttempts[SENDER]?.wrongTimes).toHaveLength(1);
   });
 
   it('ordinary words are never counted as code tries', () => {

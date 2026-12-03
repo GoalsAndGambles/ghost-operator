@@ -9,7 +9,7 @@
 import type { CallRecord } from './calls.js';
 import type { LineType } from '../engine/types.js';
 
-export type CallerSummaryKey = 'number' | 'city_state' | 'forwarded' | 'caller_id' | 'line' | 'ftc' | 'verdict' | 'code' | 'said';
+export type CallerSummaryKey = 'number' | 'city_state' | 'forwarded' | 'caller_id' | 'line' | 'ftc' | 'verdict' | 'code' | 'said' | 'confirmed';
 
 export interface CallerSummaryRow {
   readonly key: CallerSummaryKey;
@@ -36,7 +36,7 @@ function plain(s: string): string {
   return s.replace(/[\u2014\u2013]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-function cityState(city: string | undefined, state: string | undefined): string {
+export function cityState(city: string | undefined, state: string | undefined): string {
   const c = city === undefined ? '' : plain(city);
   const s = state === undefined ? '' : plain(state);
   if (c === '' && s === '') return UNKNOWN;
@@ -89,6 +89,9 @@ export function buildCallerSummary(call: CallRecord): CallerSummary {
       value: t?.saidName === undefined || plain(t.saidName) === '' ? 'No name given' : '"' + plain(t.saidName).replace(/"/g, "'") + '"',
     },
   ];
+  if (t?.numberConfirmed === true) {
+    rows.splice(1, 0, { key: 'confirmed', label: 'Number confirmed by text', value: 'Yes. The caller typed a code that was texted to this number.' });
+  }
   return {
     heading: 'Who called',
     rows,

@@ -23,7 +23,9 @@ import { createSmsRoutes } from "./sms-route.js";
 import { createLookupsFromEnv, type LookupSet } from "../lookup/index.js";
 import { loadBadDomains } from "../lookup/domain-list.js";
 import { NO_REPLIES, smsReplyConfigFromEnv, type SmsReplyConfig, type SmsSender } from "../owner/sms-reply.js";
-import { notifyOwnerBySms, ownerSmsConfigFromEnv, type OwnerSmsConfig, type OwnerSmsSender } from "../owner/owner-sms.js";
+import { callerTextConfigFromEnv, callerTextGap, type CallerTextDeps } from "../owner/caller-text-check.js";
+import { getSettings } from "../owner/settings.js";
+import { notifyOwnerBySms, ownerSmsConfigFromEnv, ownerSmsGap, type OwnerSmsConfig, type OwnerSmsSender } from "../owner/owner-sms.js";
 import type { Alerter } from "../owner/alerts.js";
 import { createCapTracker, limitsFromEnv, type CapTracker } from "./caps.js";
 import { createVoiceRoutes } from "./voice-route.js";
@@ -36,7 +38,7 @@ import { normalizeNumber } from "../owner/lists.js";
 import { loadStallBank } from "../decoy/stall-load.js";
 import type { StallBank } from "../decoy/stall.js";
 import type { NetworkSource } from "../lookup/network.js";
-import { buildAlerterFromEnv, createMailSender, type MailSender } from "./alert-providers.js";
+import { alertChannelsFromEnv, buildAlerterFromEnv, createMailSender, type MailSender } from "./alert-providers.js";
 import { createTrustedRoutes, createTrustedService } from "./trusted-routes.js";
 import { createMemoryVoiceStore, createFileVoiceStore, type VoiceStore } from "./voice-store.js";
 import { createClipRoute, createMimicClipUrl, CLIP_PREFIX } from "./clip-url.js";
@@ -127,6 +129,10 @@ export interface AppOptions {
   // The owner text alert (Requirement 35.17). Off unless the config says on; with no sender nothing can leave.
   readonly ownerSms?: OwnerSmsConfig;
   readonly ownerSmsSender?: OwnerSmsSender;
+  // The caller text check (Requirement 36.8). Off unless the config says on and a sender exists; no sender is built in.
+  readonly callerText?: CallerTextDeps;
+  // Which alert channels exist on this server, for the owner desk (Requirement 37.14). Without it the desk assumes push only when a VAPID key is set.
+  readonly alertChannels?: { readonly push: boolean; readonly email: boolean };
   readonly lookups?: LookupSet;
   readonly allowLookup?: () => boolean;
   readonly alerter?: Alerter;
@@ -220,13 +226,16 @@ export function createRequestHandler(options: AppOptions = {}) {
     rest: options.rest,
     alerter: options.alerter,
     guardEnv: options.liveGuardEnv,
+    callerText: options.callerText,
     onGuardHit: (call, hit) => void trusted.notifyGuard(call, hit).catch(() => undefined),
     onBlocked: (call) => void trusted.notifyBlock(call).catch(() => undefined),
     onScreened:
       options.ownerSms === undefined
         ? undefined
         : (call) =>
-            void notifyOwnerBySms(
+          !getSettings(ownerStore.get()).ownerSmsAlerts
+            ? undefined
+            : void notifyOwnerBySms(
               { config: options.ownerSms as OwnerSmsConfig, sender: options.ownerSmsSender, store: ownerStore, linkSecret, baseUrl: options.publicBaseUrl ?? "", now },
               call,
             ).catch(() => undefined),
@@ -252,6 +261,10 @@ export function createRequestHandler(options: AppOptions = {}) {
     stallBank: options.stallBank,
     mimicOn: options.mimicOn === true,
     ghostNumber: telephony.ghostNumber,
+    alertChannels: options.alertChannels ?? { push: options.vapidPublicKey !== undefined, email: false },
+    ownerSmsMissing: options.ownerSms === undefined ? 'It needs OWNER_SMS_ALERTS=true.' : ownerSmsGap(options.ownerSms, options.ownerSmsSender !== undefined),
+    callerTextMissing: options.callerText === undefined ? 'It needs CALLER_TEXT_CHECK=true.' : callerTextGap(options.callerText.config, options.callerText.sender !== undefined),
+    ownerName: options.ownerName,
   };
   const staticDir = options.staticDir ?? DEFAULT_STATIC_DIR;
   // The judge simulator is always on and needs no environment variable.
@@ -387,6 +400,12 @@ export function envValue(env: Readonly<Record<string, string | undefined>>, name
 }
 
 // OWNER_NAME, trimmed. A blank or missing value means no owner name.
+// A whole number above zero, or undefined.
+function positiveInt(raw: string | undefined): number | undefined {
+  const n = Number(raw);
+  return raw !== undefined && Number.isInteger(n) && n > 0 ? n : undefined;
+}
+
 export function ownerNameFromEnv(env: Readonly<Record<string, string | undefined>>): string | undefined {
   return envValue(env, "OWNER_NAME")?.trim();
 }
@@ -429,6 +448,7 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
   void startServer(Number(env["PORT"] ?? 3000), {
     store: ownerStore,
     alerter,
+    alertChannels: alertChannelsFromEnv(env),
     vapidPublicKey: envValue(env, "VAPID_PUBLIC_KEY") !== undefined && envValue(env, "VAPID_PRIVATE_KEY") !== undefined ? envValue(env, "VAPID_PUBLIC_KEY") : undefined,
     linkSecret: envValue(env, "OWNER_LINK_SECRET"),
     ownerKey: envValue(env, "OWNER_KEY"),
@@ -440,6 +460,12 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     smsConfig: smsReplyConfigFromEnv(env),
     // The owner text alert stays off unless OWNER_SMS_ALERTS=true and the rest of its settings are set. No sender exists in this build.
     ownerSms: ownerSmsConfigFromEnv(env),
+  // Test servers only: a higher request limit for the demo desk, so a repeated end to end run is not cut off. Unset in real use.
+  ...(positiveInt(env["DEMO_REQUESTS_PER_MINUTE"]) !== undefined || positiveInt(env["DEMO_MAX_SESSIONS"]) !== undefined
+    ? { demoDesk: { ...(positiveInt(env["DEMO_REQUESTS_PER_MINUTE"]) === undefined ? {} : { requestsPerMinute: positiveInt(env["DEMO_REQUESTS_PER_MINUTE"]) }), ...(positiveInt(env["DEMO_MAX_SESSIONS"]) === undefined ? {} : { maxSessions: positiveInt(env["DEMO_MAX_SESSIONS"]) }) } }
+    : {}),
+  // The caller text check stays off unless CALLER_TEXT_CHECK=true and the rest of its settings are set. No sender exists in this build.
+  callerText: { config: callerTextConfigFromEnv(env) },
     lookups: createLookupsFromEnv(env),
     allowLookup: () => caps.tryConsume("lookups", 1, Date.now()),
     caps,

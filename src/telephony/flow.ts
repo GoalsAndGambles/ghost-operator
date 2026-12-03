@@ -9,9 +9,9 @@
 //   StirVerstat       missing means caller ID "not available" (inbound.ts)
 //   ForwardedFrom     optional, only recorded (inbound.ts)
 
-import { FAMILY_PHRASE_LOCKED_REASON, FAMILY_PHRASE_PROMPT_SUFFIX, FAMILY_PHRASE_REASON, assessScam, checkCode, codeEntryPaused, decide, recordWrongEntry, defaultBank, detectEvasive, detectPressure, freshNumberState, phraseGate, pickNextQuestion, runFamilyPhrase } from '../engine/index.js';
+import { FAMILY_PHRASE_LOCKED_REASON, FAMILY_PHRASE_PROMPT_SUFFIX, FAMILY_PHRASE_REASON, assessScam, checkCode, codeEntryPaused, decide, recordWrongEntry, defaultBank, detectEvasive, detectPressure, phraseGate, pickNextQuestion, runFamilyPhrase } from '../engine/index.js';
 import { pickEndLine, pickStallLine, type StallBank } from '../decoy/stall.js';
-import type { CodeCheckResult, NumberAttemptState, Signals } from '../engine/index.js';
+import type { CodeCheckResult, Signals } from '../engine/index.js';
 import { HOLD_LIMIT_MS, timeoutAction, type CallInfo, type CallRecord, type GuardHit, type GuardNotRunningWhy, type OwnerAction } from '../owner/calls.js';
 import { decideWithCaps } from '../server/safety.js';
 import { listMatchFor, markCodeSpent, normalizeNumber } from '../owner/lists.js';
@@ -25,6 +25,9 @@ import { buildAlert, buildCodesPausedAlert, buildGuardAlert, buildPhraseAlert, t
 import { addGuardLine, finishGuard, markNotRunning, removeSpokenCode, startGuard } from '../owner/guard.js';
 import { failuresFor, recordFamilyFailures } from '../owner/family-phrase.js';
 import { getSettings, guardAvailability } from '../owner/settings.js';
+import { numberStateOf, withNumberState } from '../owner/code-numbers.js';
+import { noteWrongEntry, notePause } from '../owner/code-events.js';
+import { callerTextBody, decideCallerText, dispatchCallerText, isRegistered, makeTextCode, markRegistered, recordCallerText, undoCallerText, type CallerTextDeps } from '../owner/caller-text-check.js';
 import { guardToken, verifyGuardToken } from './guard-link.js';
 import { runBotCheck, type BotCheckOutput, type BotInput, type Challenge, type RelayExemptList } from '../engine/bot.js';
 import { loadRelayExempt } from '../lookup/bot-config.js';
@@ -45,6 +48,8 @@ export const PURPOSE_PROMPT = 'Thanks. What is the call about?';
 export const PHRASE_CHECK_FAILED_NOTE = 'Could not check the family phrase, so the call went to voicemail.';
 
 export const NAME_OR_CODE_PROMPT = 'Thanks for calling. May I have your name, or your access code?';
+// Asked instead while the owner has access codes switched off (Requirement 37.15).
+export const NAME_ONLY_PROMPT = 'Thanks for calling. May I have your name?';
 export const OWNER_RING_SECONDS = 20;
 
 export const SORRY_SILENCE = 'Sorry, I did not hear you.';
@@ -72,6 +77,7 @@ export const VOICE_ROUTES = [
   'code',
   'purpose',
   'phrase',
+  'textcode',
   'answer',
   'partial',
   'challenge',
@@ -124,6 +130,8 @@ export interface FlowDeps {
   readonly random?: () => number;
   // The value of LIVE_GUARD. The live call guard can run only when this is exactly "true" and the owner turned it on (Requirement 22.1).
   readonly guardEnv?: string;
+  // The caller text check (Requirement 36). Off unless the config says on and a sender exists; none is built in.
+  readonly callerText?: CallerTextDeps;
   // Called after a guard warning was saved, for the trusted contact alert (Requirement 23). Never awaited.
   readonly onGuardHit?: (call: CallRecord, hit: GuardHit) => void;
   // Called after any screened call was stored (decided at once, held, or decoyed), for the owner text alert (Requirement 35.17). Never awaited.
@@ -150,7 +158,6 @@ export interface CallFlow {
   endCall(callId: string): Promise<boolean>;
 }
 
-const MAX_NUMBER_STATES = 5000;
 export const CALLS_PER_HOUR = 10;
 
 // A recording link is kept only if it is an https link on twilio.com.
@@ -167,8 +174,6 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
   const cfg = deps.config;
   const base = (cfg.publicBaseUrl ?? '').replace(/\/+$/, '');
   const sessions = deps.sessions ?? createSessionStore(deps.now);
-  // Wrong-code counts per number, kept for 24 hours by the engine (Requirement 3.4).
-  const numberStates = new Map<string, NumberAttemptState>();
   const schedule = deps.schedule ?? realSchedule;
   const callLimiter = deps.callLimiter ?? createRateLimiter(CALLS_PER_HOUR, 60 * 60 * 1000);
   const allowLookup = deps.allowLookup ?? ((): boolean => deps.caps.tryConsume('lookups', 1, deps.now()));
@@ -198,6 +203,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
       fromCity: s.fromCity,
       fromState: s.fromState,
       codeResult: s.codeResult,
+      ...(s.numberConfirmed ? { numberConfirmed: true } : {}),
       ...(saidName === '' ? {} : { saidName }),
     };
   };
@@ -310,7 +316,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
   }
 
   function codePromptVerbs(s: CallSession, lead?: string): string {
-    const text = lead ?? NAME_OR_CODE_PROMPT;
+    const text = lead ?? (getSettings(deps.store.get()).codesOn ? NAME_OR_CODE_PROMPT : NAME_ONLY_PROMPT);
     s.transcript.push({ speaker: 'operator', text });
     return (
       tw.gather(
@@ -359,6 +365,14 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
       recordImmediate(s, listSignals, 'connect');
       return notice + connectNowVerbs(s);
     }
+    // Requirement 36.11, 36.12: a number the caller confirmed by text is shown as confirmed. It rings through only when the
+    // owner chose that, and never when the caller ID failed verification.
+    const nowState = deps.store.get();
+    s.numberConfirmed = isRegistered(nowState, c.from);
+    if (s.numberConfirmed && getSettings(nowState).confirmedRingThrough && c.stir !== 'failed') {
+      recordImmediate(s, listSignals, 'connect', decide(listSignals), 'This number was confirmed by text before, and you chose to ring confirmed numbers through.');
+      return notice + connectNowVerbs(s);
+    }
     // Requirement 11.1: a spent minutes cap, or a number that keeps calling, means no interview and no hold.
     // The code prompt stays, so a valid access code still connects (grounding rule 2).
     if (deps.caps.isHit('minutes', now)) s.voicemailOnlyWhy = 'The daily minutes cap was reached, so the caller went straight to voicemail.';
@@ -367,14 +381,6 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
   }
 
   // --- 3.1 to 3.4 Access code ---
-
-  function numberStateFor(from: string): NumberAttemptState {
-    if (numberStates.size >= MAX_NUMBER_STATES && !numberStates.has(from)) {
-      const oldest = numberStates.keys().next();
-      if (oldest.done !== true) numberStates.delete(oldest.value);
-    }
-    return numberStates.get(from) ?? freshNumberState;
-  }
 
   async function code(query: URLSearchParams, fields: Readonly<Record<string, string>>): Promise<string> {
     const callId = query.get('callId');
@@ -386,7 +392,8 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     const speech = (fields['SpeechResult'] ?? '').trim();
     const input = digits !== '' ? codeInputFromDigits(digits) : speech !== '' ? codeInputFromSpeech(speech) : null;
 
-    if (input !== null) {
+    // Requirement 37.15: with access codes switched off nothing typed or said is checked or counted as a code.
+    if (input !== null && getSettings(deps.store.get()).codesOn) {
       const now = deps.now();
       // Requirement 35.2: while code entry is paused for everyone, nothing is checked and nothing is said about codes.
       // The caller is screened like a caller with no code. What was typed or said is dropped, not kept as a name,
@@ -395,7 +402,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
         s.codeResult = 'paused';
         return startInterview(s);
       }
-      const numberState = numberStateFor(s.from);
+      const numberState = numberStateOf(deps.store.get(), s.from);
       const codes = deps.store.get().codes;
       const wrongBefore = s.codeState.wrongOnCall;
       let first: CodeCheckResult | undefined;
@@ -413,7 +420,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
         // A lone word that is not a code is never counted as a wrong try.
         if (valid !== undefined || input.counts) {
           s.codeState = result.callState;
-          numberStates.set(s.from, result.numberState);
+          deps.store.set(withNumberState(deps.store.get(), s.from, result.numberState, now));
           // A code that was typed and not accepted: wrong, or refused because this call or number is locked.
           if (valid === undefined) s.codeResult = 'wrong';
         }
@@ -433,20 +440,102 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     // Silence at the first prompt: ask once more, then move on (Requirement 4.3).
     if (digits === '' && speech === '' && s.codeSilences === 0) {
       s.codeSilences = 1;
-      return codePromptVerbs(s, SORRY_SILENCE + ' ' + NAME_OR_CODE_PROMPT);
+      return codePromptVerbs(s, SORRY_SILENCE + ' ' + (getSettings(deps.store.get()).codesOn ? NAME_OR_CODE_PROMPT : NAME_ONLY_PROMPT));
     }
     // Not a code. A spoken answer is the caller's name (Requirement 4.1).
-    return startInterview(s, undefined, digits === '' && speech !== '' ? speech : undefined);
+    const spokenName = digits === '' && speech !== '' ? speech : undefined;
+    if (spokenName !== undefined) {
+      const offer = await offerTextCheck(s, spokenName);
+      if (offer !== undefined) return offer;
+    }
+    return startInterview(s, undefined, spokenName);
+  }
+
+  // --- Caller text check (Requirement 36.8 to 36.12), off unless configured and a sender exists ---
+
+  const TEXT_SENT_PROMPT = 'I sent a text with a 6 digit code to the phone number you are using for this call. Please type it now, then press pound. Or press pound to skip.';
+
+  function textCodeVerbs(s: CallSession, lead: string): string {
+    s.transcript.push({ speaker: 'operator', text: lead });
+    return (
+      tw.gather({ input: 'dtmf', finishOnKey: '#', timeout: 10, action: url('textcode', { callId: s.callId }) }, tw.say(lead)) +
+      tw.redirect(url('textcode', { callId: s.callId, silent: '1' }))
+    );
+  }
+
+  // Send the caller a code by text, when every setting allows it. Returns undefined when nothing was sent, so the call
+  // goes on to the screening questions exactly as before. A number that is locked, or code entry that is paused, gets no text.
+  async function offerTextCheck(s: CallSession, spokenName: string): Promise<string | undefined> {
+    const ct = deps.callerText;
+    if (ct === undefined || s.textTried || s.numberConfirmed || s.codeState.callLocked) return undefined;
+    const now = deps.now();
+    const state = deps.store.get();
+    // The owner's switch (Requirement 37.15). The environment settings still have to be met as well.
+    if (!getSettings(state).callerTextCheck) return undefined;
+    if (codeEntryPaused(state.codeGuard, now)) return undefined;
+    const ns = numberStateOf(state, s.from);
+    if ((ns.lockedUntil !== undefined && now < ns.lockedUntil) || ns.wrongTimes.filter((t) => t > now - 24 * 60 * 60 * 1000).length >= 3) return undefined;
+    const d = decideCallerText(ct.config, { state, to: s.from, callAlreadyTexted: s.textTried, senderExists: ct.sender !== undefined, now });
+    if (!d.send || ct.sender === undefined) return undefined;
+    s.textTried = true;
+    // Count before sending, so two calls at once cannot both pass a limit; give it back if the send fails.
+    deps.store.set(recordCallerText(state, s.from, now));
+    const made = makeTextCode(now);
+    const ok = await dispatchCallerText(ct.sender, d.from, d.to, callerTextBody(made.value));
+    if (!ok) {
+      deps.store.set(undoCallerText(deps.store.get(), s.from, now));
+      return undefined;
+    }
+    s.textCode = made.record;
+    s.pendingName = spokenName;
+    s.phase = 'textcode';
+    return textCodeVerbs(s, TEXT_SENT_PROMPT);
+  }
+
+  async function textcode(query: URLSearchParams, fields: Readonly<Record<string, string>>): Promise<string> {
+    const callId = query.get('callId');
+    const s = isCallId(callId) ? sessions.get(callId) : undefined;
+    if (s === undefined) return voicemailVerbs(undefined, 'Sorry, we lost track of this call.');
+    consumeMinutes(s);
+    const record = s.textCode;
+    if (s.phase !== 'textcode' || record === undefined) return resume(s);
+    const goOn = (lead?: string): Promise<string> => {
+      s.textCode = undefined;
+      return startInterview(s, lead, s.pendingName);
+    };
+    const typed = (fields['Digits'] ?? '').replace(/\D/g, '').slice(0, 12);
+    // Silence or pound only: the caller skips the check.
+    if (typed === '') return goOn();
+    const now = deps.now();
+    if (codeEntryPaused(deps.store.get().codeGuard, now)) return goOn();
+    const wrongBefore = s.codeState.wrongOnCall;
+    const r = checkCode({ input: typed, codes: [record], callState: s.codeState, numberState: numberStateOf(deps.store.get(), s.from), now });
+    s.codeState = r.callState;
+    deps.store.set(withNumberState(deps.store.get(), s.from, r.numberState, now));
+    if (r.outcome.outcome === 'valid') {
+      // The number is confirmed. Screening goes on: this never connects the call by itself.
+      s.numberConfirmed = true;
+      deps.store.set(markRegistered(deps.store.get(), s.from, now));
+      return goOn('Thank you.');
+    }
+    // A wrong text code is a wrong code entry for the call, the number and everyone (Requirement 36.10).
+    if (r.callState.wrongOnCall > wrongBefore) {
+      s.codeResult = 'wrong';
+      recordGlobalWrongEntry(now);
+    }
+    if (r.outcome.outcome === 'call_locked' || r.outcome.outcome === 'number_locked') return goOn('I cannot take any more codes on this call.');
+    return textCodeVerbs(s, 'That code did not work. Please try again, or press pound to skip.');
   }
 
   // Count one wrong entry for all callers. The entry that starts a pause tells the owner, once (Requirement 35.3).
   function recordGlobalWrongEntry(now: number): void {
     const state = deps.store.get();
     const r = recordWrongEntry(state.codeGuard, now);
-    deps.store.set({ ...state, codeGuard: r.guard });
+    const counted = noteWrongEntry({ ...state, codeGuard: r.guard }, now);
+    deps.store.set(r.justTripped ? notePause(counted, now, r.pauseMs ?? 0) : counted);
     if (!r.justTripped || deps.alerter === undefined || base === '') return;
     try {
-      void deps.alerter.alert(buildCodesPausedAlert({ baseUrl: base })).catch(() => undefined);
+      void deps.alerter.alert(buildCodesPausedAlert({ baseUrl: base, pauseMs: r.pauseMs })).catch(() => undefined);
     } catch {
       // A failed alert changes nothing: the pause is already saved.
     }
@@ -464,7 +553,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     // With none set (or if the store cannot be read) the flow below is exactly what it was before this feature.
     let phraseSet: boolean;
     try {
-      phraseSet = deps.store.get().familyPhrase !== undefined;
+      phraseSet = deps.store.get().familyPhrase !== undefined && getSettings(deps.store.get()).familyPhraseOn;
     } catch {
       return phraseUnavailable(s);
     }
@@ -1489,6 +1578,8 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
           return tw.response(await incoming(fields));
         case 'code':
           return tw.response(await code(query, fields));
+        case 'textcode':
+          return tw.response(await textcode(query, fields));
         case 'purpose':
           return tw.response(await purpose(query, fields));
         case 'phrase':

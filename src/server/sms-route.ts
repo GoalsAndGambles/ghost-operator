@@ -110,7 +110,7 @@ export function createSmsRoutes(deps: SmsRouteDeps) {
       // Requirement 35.6: a wrong code in a text started the pause on codes. Once for each pause; no number, name or code in it.
       if (result.codesPausedNow && deps.alerter !== undefined) {
         try {
-          await deps.alerter.alert(buildCodesPausedAlert({ baseUrl: deps.publicBaseUrl }));
+          await deps.alerter.alert(buildCodesPausedAlert({ baseUrl: deps.publicBaseUrl, ...(result.pauseMs === undefined ? {} : { pauseMs: result.pauseMs }) }));
         } catch {
           // An alert failure never stops the text from being stored.
         }

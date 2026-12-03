@@ -12,6 +12,8 @@
 
 import { checkCode, freshCallState, freshNumberState } from '../engine/codes.js';
 import { codeEntryPaused, recordWrongEntry } from '../engine/code-guard.js';
+import { getSettings } from './settings.js';
+import { noteWrongEntry, notePause } from './code-events.js';
 import { isStopKeyword, reviewText } from '../engine/sms-flags.js';
 import type { Brand, SmsFlag, SmsReview } from '../engine/sms-flags.js';
 import type { NumberAttemptState } from '../engine/types.js';
@@ -80,6 +82,8 @@ export interface IngestResult {
   readonly reply: ReplyDecision;
   // This text's wrong code started a pause on code entry for everyone (Requirement 35.6). True once for each pause.
   readonly codesPausedNow: boolean;
+  // How long that pause is, when it just started (Requirement 36.6).
+  readonly pauseMs?: number;
 }
 
 // "code maple1947" or "code: maple1947". Only this form counts as a code try, so
@@ -159,10 +163,12 @@ export function ingestText(state: OwnerState, text: IncomingText, ctx: IngestCon
   let codeGuard = state.codeGuard;
   let codesAfter = state.codes;
   let codesPausedNow = false;
+  let pauseMs: number | undefined;
+  let wrongNow = false;
   const redacted = redactCode(body);
   if (listMatch === 'allow') {
     trusted = { via: 'allow_list' };
-  } else if (listMatch !== 'block' && !stop && redacted.value !== undefined && !codeEntryPaused(codeGuard, text.now)) {
+  } else if (listMatch !== 'block' && !stop && redacted.value !== undefined && getSettings(state).codesOn && !codeEntryPaused(codeGuard, text.now)) {
     // Not while code entry is paused for everyone: nothing is checked and the text is screened like any other.
     const r = checkCode({
       input: redacted.value,
@@ -177,9 +183,11 @@ export function ingestText(state: OwnerState, text: IncomingText, ctx: IngestCon
       codesAfter = markCodeSpent(state, r.outcome.codeId, text.now).codes;
     } else if (r.callState.wrongOnCall > 0) {
       // A wrong code that was really checked counts across all senders (Requirement 35.6).
+      wrongNow = true;
       const counted = recordWrongEntry(codeGuard, text.now);
       codeGuard = counted.guard;
       codesPausedNow = counted.justTripped;
+      pauseMs = counted.pauseMs;
     }
   }
 
@@ -219,7 +227,7 @@ export function ingestText(state: OwnerState, text: IncomingText, ctx: IngestCon
     reply: { status: 'not_sent', why: reply.send ? undefined : noReplyText(reply.reason as NoReplyReason) },
   };
 
-  const next: OwnerState = {
+  let next: OwnerState = {
     ...state,
     codes: codesAfter,
     ...(codeGuard === undefined ? {} : { codeGuard }),
@@ -231,7 +239,9 @@ export function ingestText(state: OwnerState, text: IncomingText, ctx: IngestCon
       optOuts: stop && !optedOut ? [...textState.optOuts, text.from] : textState.optOuts,
     },
   };
-  return { state: next, record, duplicate: false, notifyOwner: trusted !== undefined && !stop, reply, codesPausedNow };
+  if (wrongNow) next = noteWrongEntry(next, text.now);
+  if (codesPausedNow) next = notePause(next, text.now, pauseMs ?? 0);
+  return { state: next, record, duplicate: false, notifyOwner: trusted !== undefined && !stop, reply, codesPausedNow, ...(pauseMs === undefined ? {} : { pauseMs }) };
 }
 
 // Record what the dispatch did. A sent reply uses up the sender's one question for the day.

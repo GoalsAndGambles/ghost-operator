@@ -217,6 +217,8 @@ export interface LogEntry {
   readonly filed: Readonly<Partial<Record<ReportKind, number>>>;
   // One plain line about what was done (the plain summary headline, Requirement 21).
   readonly headline: string;
+  // A plain sentence about the live call that the owner should know, when there is one (the desk shows it as a note).
+  readonly note?: string;
   // Who the caller said they were, from words the engine already detects (Requirement 33). A label only.
   readonly claim: Claim;
   // A live call guard warning on this call is still unanswered. The log filter never hides such a call.
@@ -244,6 +246,7 @@ export function decisionLog(state: OwnerState): LogEntry[] {
       headline: buildCallSummary(call, summaryContextFor(state, call)).headline,
       claim: claimOfCall(call),
       warning: call.guard !== undefined && unansweredHits(call.guard).length > 0,
+      ...(call.liveNote === undefined ? {} : { note: call.liveNote }),
     });
   }
   return entries.sort((a, b) => b.decidedAt - a.decidedAt);

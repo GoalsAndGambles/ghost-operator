@@ -12,10 +12,10 @@ export const defaultHashParams: HashParams = { algorithm: 'sha256' };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_WRONG_PER_CALL = 3;
-const MAX_WRONG_CALLS_PER_NUMBER = 3;
+const MAX_WRONG_ENTRIES_PER_NUMBER = 3;
 
 export const freshCallState: CallAttemptState = { wrongOnCall: 0, callLocked: false };
-export const freshNumberState: NumberAttemptState = { wrongCallTimestamps: [] };
+export const freshNumberState: NumberAttemptState = { wrongTimes: [] };
 
 // sha256 with a per-code salt. The spec allows sha256 with salt; scrypt can be
 // swapped in later for stronger offline resistance.
@@ -109,54 +109,44 @@ export function checkCode(params: {
     return { outcome: { outcome: 'call_locked' }, callState, numberState };
   }
 
-  // 3.4: after 3 wrong-code calls in 24 hours, the number is locked out.
+  // 36.1: 3 wrong entries in total in 24 hours, across all calls of this number, lock the number for 24 hours.
+  // A locked number is not checked, so a right code is refused and nothing says why.
   if (numberState.lockedUntil !== undefined && now < numberState.lockedUntil) {
     return { outcome: { outcome: 'number_locked' }, callState, numberState };
   }
 
-  const recentWrongCalls = numberState.wrongCallTimestamps.filter((t) => t > now - DAY_MS);
+  const recentWrong = (numberState.wrongTimes ?? []).filter((t) => t > now - DAY_MS);
 
-  if (recentWrongCalls.length >= MAX_WRONG_CALLS_PER_NUMBER) {
+  if (recentWrong.length >= MAX_WRONG_ENTRIES_PER_NUMBER) {
     return {
       outcome: { outcome: 'number_locked' },
       callState,
-      numberState: {
-        ...numberState,
-        wrongCallTimestamps: recentWrongCalls,
-        lockedUntil: now + DAY_MS,
-      },
+      numberState: { wrongTimes: recentWrong, lockedUntil: (recentWrong[recentWrong.length - 1] ?? now) + DAY_MS },
     };
   }
-
   const matched = findValidCode(input, codes, now);
 
   if (matched !== undefined) {
     return {
       outcome: { outcome: 'valid', codeId: matched.id, name: matched.name },
       callState,
-      numberState: { ...numberState, wrongCallTimestamps: recentWrongCalls },
+      numberState: { ...numberState, wrongTimes: recentWrong },
     };
   }
 
-  // Wrong code: bump per-call and per-number counters.
+  // Wrong code: every checked wrong entry counts for the call and for the number.
   const newWrongOnCall = callState.wrongOnCall + 1;
-  const firstWrongOnCall = callState.wrongOnCall === 0;
-  const newTimestamps = firstWrongOnCall ? [...recentWrongCalls, now] : recentWrongCalls;
+  const newTimes = [...recentWrong, now];
   const newCallLocked = newWrongOnCall >= MAX_WRONG_PER_CALL;
+  const numberLockedNow = newTimes.length >= MAX_WRONG_ENTRIES_PER_NUMBER;
 
   let outcome: CodeCheckOutcome = { outcome: 'invalid' };
   if (newCallLocked) outcome = { outcome: 'call_locked' };
-  if (newTimestamps.length >= MAX_WRONG_CALLS_PER_NUMBER) {
-    outcome = { outcome: 'number_locked' };
-  }
+  if (numberLockedNow) outcome = { outcome: 'number_locked' };
 
   return {
     outcome,
     callState: { wrongOnCall: newWrongOnCall, callLocked: newCallLocked },
-    numberState: {
-      wrongCallTimestamps: newTimestamps,
-      lockedUntil:
-        newTimestamps.length >= MAX_WRONG_CALLS_PER_NUMBER ? now + DAY_MS : numberState.lockedUntil,
-    },
+    numberState: { wrongTimes: newTimes, ...(numberLockedNow ? { lockedUntil: now + DAY_MS } : {}) },
   };
 }

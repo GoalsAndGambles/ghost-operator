@@ -8,6 +8,7 @@
 //   links checked      link checks on the check page; sites approved: approvals made in the window
 //   top red flags      the three kinds seen most, from texts, link checks and live call guard warnings
 
+import type { CallRecord } from './calls.js';
 import type { OwnerState } from './state.js';
 
 export const MONTH_DAYS = 30;
@@ -63,6 +64,13 @@ function plural(n: number, one: string, many: string): string {
   return n === 1 ? one : many;
 }
 
+// A call counts as a scam stopped when the owner or the rules blocked it, or it looked high risk and did not connect.
+// The owner desk uses this same rule, so its 30 day tile and this report cannot differ (Requirement 37.16).
+export function isScamStopped(call: CallRecord): boolean {
+  const d = call.decided;
+  return d !== undefined && (d.action === 'block' || (call.recommendation.risk === 'high' && d.action !== 'connect'));
+}
+
 export function buildMonthReport(state: OwnerState, now: number): MonthReport {
   const since = now - MONTH_DAYS * DAY_MS;
   const inWindow = (at: number): boolean => at > since && at <= now;
@@ -75,8 +83,7 @@ export function buildMonthReport(state: OwnerState, now: number): MonthReport {
   for (const call of Object.values(state.calls)) {
     if (call.simulated || !inWindow(call.receivedAt)) continue;
     callsAnswered += 1;
-    const d = call.decided;
-    if (d !== undefined && (d.action === 'block' || (call.recommendation.risk === 'high' && d.action !== 'connect'))) scamsStopped += 1;
+    if (isScamStopped(call)) scamsStopped += 1;
     const hits = call.guard?.hits ?? [];
     warnings += hits.length;
     for (const h of hits) see('On a call: ' + h.category);

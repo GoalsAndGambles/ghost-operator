@@ -55,6 +55,19 @@ export function ownerSmsConfigFromEnv(env: Readonly<Record<string, string | unde
   };
 }
 
+// The first thing missing before the owner text alert can run, in plain words, or undefined when its settings are met.
+// The desk shows it under a disabled switch (Requirement 37.14).
+export function ownerSmsGap(config: OwnerSmsConfig, senderExists: boolean): string | undefined {
+  if (!config.enabled) return 'It needs OWNER_SMS_ALERTS=true.';
+  if (config.fromRaw === undefined) return 'It needs OWNER_SMS_FROM, a number used for nothing else.';
+  if (config.from === undefined) return 'OWNER_SMS_FROM is not a phone number.';
+  if (config.otherNumbers.includes(config.from) || config.from === config.ownerNumber) return 'OWNER_SMS_FROM is a number used for something else.';
+  if (!config.carrierApproved) return 'It needs SMS_CARRIER_VERIFICATION=approved.';
+  if (config.ownerNumber === undefined) return 'It needs OWNER_PHONE_NUMBER.';
+  if (!senderExists) return 'No text sender is built into this server yet.';
+  return undefined;
+}
+
 export type OwnerSmsNoSend =
   | 'simulated'
   | 'disabled'

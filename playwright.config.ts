@@ -33,12 +33,29 @@ export const CALL_WIDE_PORT = 3209;
 export const LINK_PORT = 3210;
 export const PRACTICE_PORT = 3211;
 export const EMAIL_PORT = 3212;
+// The owner desk views spec (Requirement 37) has its own bare server, so the demo desk's request limit is never shared.
+export const DESK_PORT = 3213;
 export const E2E_TWILIO_TOKEN = 'e2e-twilio-token-fixture';
 export const E2E_OWNER_KEY = 'e2e-owner-key-fixture';
 export const E2E_LINK_SECRET = 'e2e-link-secret-fixture-not-real-0001';
 export const E2E_GHOST_NUMBER = '+14045550199';
 // The Your voice test records into this folder, never into the repo.
 export const E2E_VOICE_DIR = join(tmpdir(), 'ghost-operator-e2e-voice');
+
+// Most specs were written for the full view with the Decision log first. A new owner gets the simple view (Requirement 37.1), so
+// these specs start with the device already set to the full view and the Decision log tab, the way a returning helper's
+// browser would be. e2e/desk-views.spec.ts clears this to test what a new owner sees.
+const ALL_PORTS = [BARE_PORT, CONFIGURED_PORT, VOICE_PORT, STATES_PORT, CALL_PHONE_PORT, CALL_WIDE_PORT, LINK_PORT, EMAIL_PORT];
+export const FULL_VIEW_STATE = {
+  cookies: [],
+  origins: ALL_PORTS.map((port) => ({
+    origin: `http://localhost:${port}`,
+    localStorage: [
+      { name: 'ghost-desk-view', value: 'full' },
+      { name: 'ghost-desk-tab', value: 'log' },
+    ],
+  })),
+};
 
 const serverCommand = 'node node_modules/tsx/dist/cli.mjs src/server/index.ts';
 
@@ -62,6 +79,7 @@ export default defineConfig({
     headless: true,
     reducedMotion: 'reduce',
     permissions: ['clipboard-read', 'clipboard-write'],
+    storageState: FULL_VIEW_STATE,
   },
   webServer: [
     {
@@ -149,6 +167,13 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 60_000,
     },    {
+      command: serverCommand,
+      url: `http://localhost:${DESK_PORT}/health`,
+      env: { ...BLANK, PORT: String(DESK_PORT), DEMO_REQUESTS_PER_MINUTE: '100000', DEMO_MAX_SESSIONS: '100000' },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
       command: serverCommand,
       url: `http://localhost:${BARE_PORT}/health`,
       env: { ...BLANK, PORT: String(BARE_PORT) },

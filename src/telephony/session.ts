@@ -5,7 +5,7 @@
 // voicemail (never dropped). The owner's data lives in the OwnerStore instead.
 
 import { randomBytes } from 'node:crypto';
-import type { CallAttemptState, Decision, Signals, SlotAnswer, Slot, StirVerstat } from '../engine/types.js';
+import type { CallAttemptState, CodeRecord, Decision, Signals, SlotAnswer, Slot, StirVerstat } from '../engine/types.js';
 import type { CodeResult, TranscriptTurn } from '../owner/calls.js';
 import type { BotTiming } from './bot-live.js';
 import type { LookupBundle } from './lookups.js';
@@ -15,6 +15,7 @@ export type Phase =
   | 'interview'
   | 'purpose' // a valid code with a family phrase set: what is the call about (Requirement 27)
   | 'phrase' // the family question, one answer at a time
+  | 'textcode' // the caller was texted a 6 digit code and is asked to type it (Requirement 36.8)
   | 'challenge' // one short question from the voice check, asked only in the uncertain middle band
   | 'hold' // in the queue, the owner and the 45 second rule decide
   | 'connecting' // the owner chose Connect and Ghost Operator is calling them
@@ -45,6 +46,12 @@ export interface CallSession {
   // What happened with an access code on this call (Requirement 35.14). Never the value.
   codeResult: CodeResult;
   codeSilences: number;
+  // The caller text check (Requirement 36): tried once on this call, the hash record of the texted code (never the value),
+  // the name the caller said before the check, and whether this number was confirmed by text.
+  textTried: boolean;
+  textCode?: CodeRecord;
+  pendingName?: string;
+  numberConfirmed: boolean;
   accessCodeName?: string;
   // Family phrase (Requirement 27). The code's record id, what the caller said the call is about, the answers so far
   // (never stored in the call record) and the code's failed tries when the question started.
@@ -141,6 +148,8 @@ export function createSessionStore(now: () => number): SessionStore {
         codeState: { wrongOnCall: 0, callLocked: false },
         codeResult: 'none',
         codeSilences: 0,
+        textTried: false,
+        numberConfirmed: false,
         purposeSilences: 0,
         phraseSays: [],
         phraseBase: [],

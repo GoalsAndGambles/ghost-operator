@@ -54,6 +54,13 @@ export interface OwnerDeps {
   readonly demo?: boolean;
   // The Ghost Operator number, for the share line of a one-time code (Requirement 35.10).
   readonly ghostNumber?: string;
+  // What this server can do, so the desk shows each switch honestly (Requirement 37.14).
+  readonly alertChannels?: { readonly push: boolean; readonly email: boolean };
+  // Why the owner text alert and the caller text check cannot run yet. Absent means their settings are met.
+  readonly ownerSmsMissing?: string;
+  readonly callerTextMissing?: string;
+  // OWNER_NAME, for the greeting on the simple view.
+  readonly ownerName?: string;
 }
 
 // Returns true when the request was handled here.

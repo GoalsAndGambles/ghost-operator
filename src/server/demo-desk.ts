@@ -170,6 +170,9 @@ export function createDemoRoutes(options: DemoDeskOptions) {
       // No mail sender and no public address: this service can never send an email.
       trusted: (box.trusted ??= createTrustedService({ store: box.store, linkSecret, now: options.now })),
       demo: true,
+      // The sandbox lets every switch work, and nothing in it can send or listen (Requirement 37.14).
+      alertChannels: { push: true, email: true },
+      ownerName: 'Alex (demo)',
     };
   }
 
@@ -250,7 +253,7 @@ export function createDemoRoutes(options: DemoDeskOptions) {
         if (r.ok) box.state = r.state;
       }
       req.headers['x-owner-key'] = demoKey;
-      sendJson(res, 200, { ok: true, ...dashboardView(box.state, t, NO_REPLIES, 'true', false, true, linkSecret) });
+      sendJson(res, 200, { ok: true, ...dashboardView(box.state, t, NO_REPLIES, 'true', false, true, linkSecret, { env: { push: true, email: true, liveGuardAvailable: true }, tzOffsetMinutes: 0, ownerName: 'Alex (demo)' }) });
       return true;
     }
 

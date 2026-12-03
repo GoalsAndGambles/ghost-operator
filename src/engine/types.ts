@@ -157,7 +157,8 @@ export interface CallAttemptState {
 }
 
 export interface NumberAttemptState {
-  readonly wrongCallTimestamps: readonly number[];
+  // When each checked wrong entry happened. Older than 24 hours are dropped when the state is next used (Requirement 36.1).
+  readonly wrongTimes: readonly number[];
   readonly lockedUntil?: number;
 }
 

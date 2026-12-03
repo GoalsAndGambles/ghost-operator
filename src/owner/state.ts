@@ -6,6 +6,8 @@
 
 import type { CodeRecord } from '../engine/types.js';
 import type { CodeGuardState } from '../engine/code-guard.js';
+import type { NumberAttemptState } from '../engine/types.js';
+import type { CodeEvents } from './code-events.js';
 import type { CallRecord, DecisionSource, OwnerAction } from './calls.js';
 import { applyDecision } from './calls.js';
 import type { ReportKind } from '../report/draft.js';
@@ -49,8 +51,22 @@ export interface OwnerState {
   readonly linkChecks?: readonly LinkCheckRecord[];
   // Wrong access code entries across all callers, and the pause they can start (Requirement 35.1). Absent means none yet.
   readonly codeGuard?: CodeGuardState;
+  // Wrong code entries for each caller number: times and lock time only, never a code (Requirement 36.3). Absent means none.
+  // Times of wrong code entries and pauses, for the desk numbers (Requirement 37.16). Absent means none.
+  readonly codeEvents?: CodeEvents;
+  readonly codeNumbers?: Readonly<Record<string, NumberAttemptState>>;
   // Owner text alerts sent today, so the limits survive a restart (Requirement 35.19). Absent means none.
   readonly ownerSms?: OwnerSmsCount;
+  // The caller text check (Requirement 36.9, 36.11): texts sent today and the numbers that passed. Absent means none.
+  readonly callerCheck?: CallerCheckState;
+}
+
+export interface CallerCheckState {
+  readonly day: string;
+  readonly ownerCount: number;
+  readonly perNumber: Readonly<Record<string, number>>;
+  // Numbers whose holder typed a code that was texted to that number. A number and a time, nothing else.
+  readonly registered: readonly { readonly number: string; readonly at: number }[];
 }
 
 export interface OwnerSmsCount {

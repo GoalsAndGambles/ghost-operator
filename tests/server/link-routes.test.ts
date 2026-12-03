@@ -75,6 +75,18 @@ describe('GET /check.html', () => {
     expect(res.headers.get('cache-control')).toBe('no-store');
   });
 
+  it('with link guard auto-open switched off, an approved site goes to the check page like any other (Requirement 37.15)', async () => {
+    const base = await boot();
+    const t = tokenFor('https://shop.example.com/a?b=1');
+    expect((await post(base, '/api/owner/link/approve', { t })).status).toBe(200);
+    expect((await get(base, '/check.html?t=' + t)).status).toBe(303);
+    expect((await post(base, '/api/owner/settings', { linkAutoOpen: false })).status).toBe(200);
+    const off = await get(base, '/check.html?t=' + t);
+    expect(off.status).toBe(200);
+    expect(off.headers.get('location')).toBeNull();
+    expect((await post(base, '/api/owner/settings', { linkAutoOpen: true })).status).toBe(200);
+    expect((await get(base, '/check.html?t=' + t)).status).toBe(303);
+  });
   it('goes straight through with a plain 303 once the site is approved, and only for a token made by Ghost Operator', async () => {
     const base = await boot();
     const t = tokenFor('https://shop.example.com/a?b=1');

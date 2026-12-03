@@ -6,6 +6,9 @@
 import { randomBytes } from 'node:crypto';
 import { addAccessCode, addToList } from '../owner/lists.js';
 import { decideCall, emptyOwnerState, type OwnerState } from '../owner/state.js';
+import { noteWrongEntry, notePause } from '../owner/code-events.js';
+import { ingestText } from '../owner/texts.js';
+import { NO_REPLIES } from '../owner/sms-reply.js';
 import type { CallRecord, OwnerAction, DecisionSource } from '../owner/calls.js';
 import { SIM_SCENARIOS } from './sim-scenarios.js';
 import { runSimCall } from './simulator.js';
@@ -22,6 +25,13 @@ const CHOICES: Readonly<Record<string, { readonly action: OwnerAction; readonly 
   'hard-scam': { action: 'block', source: 'owner' },
   'voice-clone': { action: 'voicemail', source: 'timeout' },
 };
+
+const DEMO_PLACES: readonly { readonly city: string; readonly state: string }[] = [
+  { city: 'Atlanta', state: 'GA' },
+  { city: 'Forney', state: 'TX' },
+  { city: '', state: '' },
+  { city: 'Dallas', state: 'TX' },
+];
 
 export const DEMO_ALLOW_NUMBER = '+14045550111';
 export const DEMO_BLOCK_NUMBER = '+14045550155';
@@ -44,7 +54,11 @@ export function seedDemoState(now: number): OwnerState {
       sim.guard === undefined
         ? undefined
         : { ...sim.guard, hits: sim.guard.hits.map((h) => ({ ...h, response: { kind: 'end' as const, at: receivedAt + 60_000 } })) };
-    const call: CallRecord = { ...sim, simulated: false, receivedAt, holdStartedAt: receivedAt, ...(guard !== undefined ? { guard } : {}) };
+    // Fictional city and state, so the desk can list where numbers were issued. One call has none, which shows the unknown row.
+    const place = DEMO_PLACES[i % DEMO_PLACES.length];
+    const baseInfo = sim.telephony ?? { to: '+14045550199', callSid: 'CAdemo' + String(i).padStart(4, '0') };
+    const telephony = place === undefined || place.city === '' ? sim.telephony : { ...baseInfo, fromCity: place.city, fromState: place.state };
+    const call: CallRecord = { ...sim, simulated: false, receivedAt, holdStartedAt: receivedAt, ...(guard !== undefined ? { guard } : {}), ...(telephony === undefined ? {} : { telephony }) };
     state = { ...state, calls: { ...state.calls, [call.id]: call } };
     if (scenario.id === 'leaked-code') leakedCodeId = call.signals.accessCode?.id;
     const choice = CHOICES[scenario.id];
@@ -75,5 +89,10 @@ export function seedDemoState(now: number): OwnerState {
       { domain: 'bit.ly', verdict: 'unsure', kinds: ['shortener'], at: now - DAY },
     ],
   };
+  // Fictional code events and two fictional texts, so the desk numbers are not all empty in the sandbox (Requirement 37.16).
+  state = notePause(noteWrongEntry(noteWrongEntry(state, now - 3 * 60 * MINUTE), now - 2 * DAY), now - 2 * DAY, 60 * MINUTE);
+  for (const [i, body] of ['USPS: your package is held. Pay a fee within 24 hours: https://bit.ly/3xYz-redeliver', 'Your bank account is locked. Verify your details now to avoid closure.'].entries()) {
+    state = ingestText(state, { id: 'SMdemo' + String(i + 1).padStart(6, '0'), from: '+1404555019' + String(i), body, now: now - (i + 1) * 5 * 60 * MINUTE }, { replyConfig: NO_REPLIES }).state;
+  }
   return state;
 }

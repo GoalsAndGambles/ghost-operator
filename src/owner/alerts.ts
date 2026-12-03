@@ -54,6 +54,22 @@ export interface AlertProviders {
   readonly email?: AlertProvider;
 }
 
+// Wrap each provider so its owner switch can turn it off (Requirement 37.15). While a channel is off its send fails before
+// anything leaves, so the alerter falls through exactly as it does for a provider that is down.
+export function gateProviders(providers: AlertProviders, isOn: (channel: AlertChannel) => boolean): AlertProviders {
+  const gate = (p: AlertProvider | undefined): AlertProvider | undefined =>
+    p === undefined
+      ? undefined
+      : {
+          channel: p.channel,
+          async send(alert: Alert): Promise<void> {
+            if (!isOn(p.channel)) throw new Error('turned off by the owner');
+            await p.send(alert);
+          },
+        };
+  return { push: gate(providers.push), email: gate(providers.email) };
+}
+
 // Try push, then email. A missing or failing provider never throws out of here:
 // the caller still gets an AlertResult, and the 45 second rule applies whether
 // or not the owner was reached (design "Error handling").
@@ -151,11 +167,17 @@ export function buildPhraseAlert(params: {
 // words or code: push travels through the browser vendor. The link goes to the owner page, where the owner key is asked for.
 export const CODES_PAUSED_TITLE = 'Access codes are paused';
 
-export function buildCodesPausedAlert(params: { baseUrl: string }): Alert {
+// How long the pause is, in words (Requirement 36.6): 1 hour, 4 hours or 24 hours.
+export function pauseWords(pauseMs: number | undefined): string {
+  const hours = Math.max(1, Math.round((pauseMs ?? 60 * 60 * 1000) / (60 * 60 * 1000)));
+  return hours === 1 ? '1 hour' : hours + ' hours';
+}
+
+export function buildCodesPausedAlert(params: { baseUrl: string; pauseMs?: number }): Alert {
   return {
     kind: 'codes',
     title: CODES_PAUSED_TITLE,
-    body: 'Access codes are paused for 1 hour because of many wrong tries. Callers are still screened. Code holders are screened like everyone else until it ends.',
+    body: 'Access codes are paused for ' + pauseWords(params.pauseMs) + ' because of many wrong tries. Callers are still screened. Code holders are screened like everyone else until it ends.',
     url: params.baseUrl.replace(/\/+$/, '') + '/owner.html',
   };
 }

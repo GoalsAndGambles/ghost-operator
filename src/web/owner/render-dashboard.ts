@@ -11,6 +11,9 @@ import type { GuardWarning } from '../../owner/guard.js';
 import type { GuardedLinkView } from '../shared/link-href.js';
 import type { MonthReport } from '../../owner/month-report.js';
 import { renderGuardedLinks, type ApprovedSiteView } from './render-links.js';
+import { renderSwitches, type SwitchNote } from './render-switches.js';
+import type { DeskView, SwitchState } from '../../owner/desk-stats.js';
+import type { BooleanSettingKey, OwnerSettings } from '../../owner/settings.js';
 
 export interface DashboardData {
   readonly log: readonly LogEntry[];
@@ -30,6 +33,12 @@ export interface DashboardData {
   readonly guardWarnings?: readonly GuardWarning[];
   readonly trusted?: TrustedPageView;
   readonly familyPhrase?: FamilyPhrasePageView;
+  // The numbers both desk views show, counted on the server (Requirement 37.16).
+  readonly desk?: DeskView;
+  readonly settingsPanel?: Readonly<Record<BooleanSettingKey, SwitchState>>;
+  readonly allSettings?: OwnerSettings;
+  readonly ownerName?: string;
+  readonly linksReviewed?: readonly { readonly domain: string; readonly verdict: 'safe' | 'unsure' | 'scam'; readonly at: number; readonly approved: boolean }[];
 }
 
 // The trusted contact as the page sees it (src/server/trusted-routes.ts trustedView).
@@ -154,7 +163,7 @@ export interface OneTimeShown {
 }
 
 // Requirement 35.10 to 35.13. The value is drawn only from the answer that made it, once, and never from stored data.
-function renderOneTime(shown: OneTimeShown | undefined): string {
+export function renderOneTime(shown: OneTimeShown | undefined): string {
   return (
     '<section aria-label="One-time code"><h3>Make a one-time code</h3>' +
     '<p class="note">A code for one person, made here. It works once and then stops working. You see it only now, so copy the line below and send it to them.</p>' +
@@ -183,7 +192,14 @@ export function renderCodes(data: DashboardData, options: { readonly oneTime?: O
     '<div><label for="code-expiry">Expires (optional)</label><input id="code-expiry" type="datetime-local"></div></div>' +
     '<p><button type="submit" class="small primary">Create code</button></p></form><p id="code-error" class="error" role="alert"></p>' +
     renderOneTime(options.oneTime) +
-    (data.codes.length === 0
+    renderCodeList(data)
+  );
+}
+
+// The codes that exist: name, state, expiry, and Revoke. Never a value (Requirement 35.13).
+export function renderCodeList(data: DashboardData): string {
+  return (
+    data.codes.length === 0
       ? '<p class="note">No codes yet.</p>'
       : '<ul class="plain">' +
         data.codes
@@ -199,7 +215,7 @@ export function renderCodes(data: DashboardData, options: { readonly oneTime?: O
               '</li>',
           )
           .join('') +
-        '</ul>')
+        '</ul>'
   );
 }
 function flagList(flags: readonly { text: string }[]): string {
@@ -282,10 +298,11 @@ export function renderEmailTab(): string {
 }
 
 // Safety settings: the live call guard (Requirement 22.1). Off unless the owner turns it on.
-export function renderSettings(data: DashboardData, phraseOpts: FamilyPhraseOptions = {}): string {
+export function renderSettings(data: DashboardData, phraseOpts: FamilyPhraseOptions = {}, note?: SwitchNote): string {
   const s = data.settings ?? { liveGuard: false, available: false };
   return (
     '<h2>Safety settings</h2>' +
+    renderSwitches(data, note) +
     '<section class="setting" aria-label="Live call guard"><h3>Live call guard</h3>' +
     '<p>When you accept a call, Ghost Operator can keep reading the caller\'s side of it as text and warn you at once if the caller starts using scam tactics, such as asking for gift cards, a wire, or secrecy. ' +
     'It never hangs up or blocks by itself. It stores text only, no audio, and deletes it with the call record.</p>' +
@@ -296,7 +313,7 @@ export function renderSettings(data: DashboardData, phraseOpts: FamilyPhraseOpti
         ? 'On. The guard starts when you accept a call.'
         : 'On in your settings, but this server has not switched the guard on (LIVE_GUARD), so nothing listens yet.'
       : 'Off. Nothing listens to your calls.') +
-    '</p><p id="guard-error" class="error" role="alert"></p></section>' +
+    '</p><p id="guard-error" class="error" role="alert"></p><p class="switch-status" id="sw-liveGuard-status" role="status">' + (note?.key === 'liveGuard' ? escapeHtml(note.text) : '') + '</p></section>' +
     renderTrusted(data.trusted ?? { emailReady: false }) +
     renderFamilyPhrase(data.familyPhrase ?? { set: false }, phraseOpts)
   );

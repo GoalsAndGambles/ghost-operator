@@ -119,7 +119,8 @@ describe('dispatchReply is the only code that calls a sender', () => {
       if (!isCallsAdapter) expect(src, f).not.toMatch(/api\.twilio\.com/);
       expect(src, f).not.toMatch(/Messages\.json|messages\.create|\/Messages/);
       // The owner text alert (Requirement 35.17) has its own dispatch function in owner-sms.ts, pinned to one call site in owner-sms.test.ts.
-      if (!f.endsWith('sms-reply.ts') && !f.endsWith('owner-sms.ts')) expect(src, f).not.toMatch(/\bsender\.send\(|smsSender\.send\(/);
+      // The caller text check (Requirement 36.8) has its own dispatch function in caller-text-check.ts, pinned in caller-text-check.test.ts.
+        if (!f.endsWith('sms-reply.ts') && !f.endsWith('owner-sms.ts') && !f.endsWith('caller-text-check.ts')) expect(src, f).not.toMatch(/\bsender\.send\(|smsSender\.send\(/);
     }
   });
 });

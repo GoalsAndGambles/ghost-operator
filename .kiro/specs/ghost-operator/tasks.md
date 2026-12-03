@@ -484,3 +484,71 @@ Tasks 62 to 68 cover Requirement 35. Tests first, each seen failing. A task is t
 - [x] 68. Docs and close out
   - [x] 68.1 README, `evals/DECISIONS.md` (no decision changed), `docs/KIRO-LOG.md` line under Sessions dated 2026-12-02, `npm run eval` compared with the file from before, `npm run pitch-facts`, gate, e2e, ticks match, threat model list for Claude Code
     - _Requirements: 35_
+
+Tasks 69 to 72 cover Requirement 36 (Part D). Tests first, each seen failing.
+
+- [x] 69. Three chances for each number, saved (D1)
+  - [x] 69.1 Tests first, seen failing: 2 wrong on call one and 1 on call two locks; the lock survives a restart; a correct code on try 1 or 2 works; a locked number is not told; text path same rule
+    - _Requirements: 36.1 to 36.4_
+  - [x] 69.2 `NumberAttemptState` and `checkCode`, `OwnerState.codeNumbers`, `flow.ts` uses the store, `texts.ts` unchanged shape
+    - _Requirements: 36.1 to 36.4_
+
+- [x] 70. Longer pauses (D2)
+  - [x] 70.1 Tests first, seen failing: 1 hour, 4 hours, 24 hours, 24 again, reset after 7 quiet days, one alert saying how long, worst case measured
+    - _Requirements: 36.5 to 36.7_
+  - [x] 70.2 `code-guard.ts` steps and strikes, `buildCodesPausedAlert` with the length, flow and texts pass it
+    - _Requirements: 36.5 to 36.7_
+
+- [x] 71. Caller text check, built and off (D3)
+  - [x] 71.1 Tests first, seen failing: any missing setting sends nothing, wrong text code counts as a wrong entry, value never stored or logged, 10 minute expiry, 1 per call, 3 per number, 50 per owner, no link, confirmed on the card, ring through setting
+    - _Requirements: 36.8 to 36.12_
+  - [x] 71.2 `src/owner/caller-text-check.ts`, `textcode` route and phase, `OwnerState.callerCheck`, setting, summary row, `.env.example` and `render.yaml`
+    - _Requirements: 36.8 to 36.12_
+
+- [x] 72. Part D close out
+  - [x] 72.1 Docs, KIRO-LOG line, eval compared with the file from before, pitch-facts, gate
+    - _Requirements: 36_
+
+Tasks 73 to 80 cover Requirement 37 (Part U). Tests first, each seen failing.
+
+- [x] 73. Settings that switches can change (U2)
+  - [x] 73.1 Tests first, seen failing: each switch saves and reads back, a bad key or type is refused, codes are ignored while off (calls and texts), family phrase off is not asked, auto-open off sends an approved site to the check page, push and email off send nothing on the channel, the two text switches off send no text
+    - _Requirements: 37.14, 37.15_
+  - [x] 73.2 `settings.ts`, `/api/owner/settings`, `flow.ts`, `texts.ts`, `link-routes.ts`, `index.ts` alert wrappers
+    - _Requirements: 37.14, 37.15_
+
+- [x] 74. One set of numbers (U3)
+  - [x] 74.1 Tests first, seen failing: `desk-stats` tiles per period, chart days, city and state with an unknown row, protection letter from settings only, simple status line and its empty sentence, 30 day tiles equal the monthly report, code events kept
+    - _Requirements: 37.4, 37.9 to 37.12, 37.16, 37.17_
+  - [x] 74.2 `src/owner/desk-stats.ts`, `OwnerState.codeEvents`, `dashboardView` fields, demo seed
+    - _Requirements: 37.9 to 37.13, 37.16_
+
+- [x] 75. Simple view (U1)
+  - [x] 75.1 Tests first, seen failing: render tests for the home, tiles, bottom bar, help page with and without a trusted contact, text size
+    - _Requirements: 37.3 to 37.7_
+  - [x] 75.2 `render-simple.ts`, `icons.ts`, `desk.css`, `view-pref.ts`
+    - _Requirements: 37.3 to 37.7_
+
+- [x] 76. Full view (U2)
+  - [x] 76.1 Tests first, seen failing: render tests for tiles, protection card, chart with text table, where from, panels, switches
+    - _Requirements: 37.8 to 37.14_
+  - [x] 76.2 `render-full.ts`, `render-switches.ts`, the Overview tab
+    - _Requirements: 37.8 to 37.14_
+
+- [x] 77. The switch between views (U1)
+  - [x] 77.1 Tests first, seen failing: default simple, device choice wins, owner setting used, saved both places, demo per tab
+    - _Requirements: 37.1, 37.2_
+  - [x] 77.2 `dashboard.ts` frame choice, "Show the full view" and "Show the simple view"
+    - _Requirements: 37.1, 37.2_
+
+- [x] 78. End to end and accessibility (U4)
+  - [x] 78.1 `e2e/desk-views.spec.ts` at 375 and 1280 (both views, switch, no sideways scroll, focus, headings, labelled switches, chart table, contrast and target size), existing specs set to the full view, axe run once from outside the repository
+    - _Requirements: 37.18_
+
+- [x] 79. Pitch page facts (U4)
+  - [x] 79.1 `npm run pitch-facts`, pitch tests
+    - _Requirements: 37_
+
+- [x] 80. Part U close out
+  - [x] 80.1 README, KIRO-LOG line, eval compared with the file from before, pitch-facts, gate, e2e, ticks match, threat model list for Claude Code
+    - _Requirements: 37_

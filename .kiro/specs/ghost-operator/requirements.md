@@ -494,3 +494,65 @@ Acceptance criteria
   19. THE SYSTEM SHALL send at most 1 text per call and 30 texts a day, counted in the owner file.
 
   Honest limits: nothing here was tried on a real phone. Twilio's `FromCity` and `FromState` describe the number's records, not where a person is. An old 4 digit code stays guessable by the number of tries the global limit allows (240 a day against 10,000 values).
+
+
+## Requirement 36: Three chances to get the code right, longer pauses, and a caller text check (built, off)
+  **User story:** As an owner, I want a caller to get 3 chances in total to get my access code right, I want a bot that keeps guessing to be paused for longer each time, and I want an option to confirm that a caller really holds the number the call came from.
+
+  Background (2026-12-02): after Requirement 35 a number still got 7 checked guesses a day (3, 3 and 1), kept only in memory in `flow.ts`, and the cross-number pause was always 1 hour, so a bot with unlimited numbers got 240 checked guesses a day.
+
+  Acceptance criteria: 3 chances for each number
+  1. A caller number SHALL get 3 wrong code entries in total in any rolling 24 hours, across all its calls. After the third wrong entry the number SHALL be locked for 24 hours. WHILE locked the number is screened normally, a correct code is not checked, and the caller is never told it is locked.
+  2. 2 wrong entries on one call and 1 wrong entry on a later call SHALL lock the number. A correct code on the first or second try SHALL still connect. The limit of 3 wrong tries on one call stays.
+  3. THE per-number state SHALL be saved in the owner file (`OwnerState.codeNumbers`), so a restart does not reset it. The state SHALL hold only the number, times of wrong entries and the lock time, never a code value, and SHALL be capped (oldest numbers dropped, entries older than 24 hours removed).
+  4. THE text path SHALL follow the same rule with its own count for each sender (it already saves its state in the owner file). Calls and texts are counted apart, so a number can get 3 wrong tries by call and 3 by text in a day.
+
+  Acceptance criteria: longer pauses
+  5. THE cross-number pause (Requirement 35.1) SHALL grow each time it starts within 7 days of the last one: 1 hour, then 4 hours, then 24 hours, then 24 hours again. WHEN 7 days pass after the last pause started with no new pause, the next pause SHALL be 1 hour again. The steps and the 7 days SHALL be named constants in `src/engine/code-guard.ts`.
+  6. THE owner SHALL get exactly one alert for each pause, saying how long it is (1 hour, 4 hours or 24 hours), with no number, name or code. Entries during a pause stay uncounted and never extend it.
+  7. THE worst case checked guesses a day for a bot with unlimited numbers SHALL be measured by a test and reported before and after (before: 240 a day; after: see the design).
+
+  Acceptance criteria: caller text check (built, off)
+  8. WHEN all of these hold: `CALLER_TEXT_CHECK` is exactly `true`; `CALLER_TEXT_FROM` is a number that is not the Ghost Operator voice number, the screening number or the owner's number; `SMS_CARRIER_VERIFICATION` is `approved`; a sender exists (none is built in this repository, same pattern as `owner-sms.ts`); code entry is not paused and the number is not locked; THEN a caller who said a name and no code MAY be sent a 6 digit code by text to the number the call came from and asked to type it in. WITH any one missing nothing is sent and the call goes on exactly as before.
+  9. LIMITS: 1 text per call, 3 per number per day, 50 per day for the owner, counted in the owner file. THE text SHALL contain no link.
+  10. THE code value SHALL NOT be stored or logged. Only a salted hash is kept, for 10 minutes. A wrong text code SHALL count as a wrong code entry (call, number and cross-number counts) and an expired one SHALL fail.
+  11. WHEN the caller types the right text code THE number SHALL be marked a registered caller in the owner file (number and time). The review card SHALL show "Number confirmed by text". Passing SHALL NOT skip screening on its own.
+  12. THE owner SHALL choose in settings (`confirmedRingThrough`, off by default) whether a confirmed number rings through on later calls. Even then a call whose caller ID failed verification is screened, and a block list match still blocks.
+
+  Honest limits: nothing here was tried on a real phone. A text proves the caller holds that number at that moment, not who they are. A confirmed number that rings through can later be spoofed by someone else. Texts need carrier approval (A2P 10DLC or toll-free), so this stays off.
+
+
+## Requirement 37: Two owner desk views, simple and full
+  **User story:** As an older owner I want a calm page with a few big buttons, and as a family helper I want the numbers at a glance, so that each of us can use the same desk in the way that suits us.
+
+  Background (2026-12-02): the owner desk shows 11 tabs in a row, which is too many for an older owner and too little at a glance for a helper. Layout ideas only came from two reference designs (a senior wellness app home, and a dark security dashboard); no brand, name, picture or text is copied.
+
+  Acceptance criteria: the switch
+  1. THE desk SHALL have two views, `simple` and `full`. A new owner SHALL get `simple`. The choice SHALL be saved on the device (`localStorage`) and in the owner settings (`settings.deskView`), through the owner key. WHEN both exist the device choice wins; WHEN only the owner setting exists it is used; WHEN neither exists the view is `simple`. Every simple screen SHALL have a plain "Show the full view" link, and the full view SHALL have a plain "Show the simple view" control.
+  2. THE demo desk SHALL work in both views, label every number "Demo data", and save the view per tab and device only.
+
+  Acceptance criteria: simple view
+  3. THE simple view SHALL use a light theme with body text at least 20 px and a contrast of at least 7:1 for body text, every control at least 56 px tall, and one column on a phone.
+  4. THE top SHALL read "Hello, <owner name>" (or "Hello" when no name is known) and one status line built from stored data only, for example "You are protected. Today: 4 calls screened, 1 scam stopped." WHEN nothing happened today the line SHALL read "No calls today."
+  5. THE home SHALL show 6 tiles, 2 across on a phone, each with an inline SVG icon made in this repository, a short title and one line of help: Recent calls, People who ring through, Make a one-time code, Check a link or email, Practice spotting scams, Get help. A bottom bar SHALL have 4 items with an icon and a word: Home, Calls, Codes, Help.
+  6. EVERY tile SHALL open the existing feature (the decision log, the allow list and access codes, the one-time code form, the link guard and email check, the practice page, the trusted contact), and no feature SHALL be removed. Get help SHALL name the trusted contact the owner saved and how to reach them; WHEN none is saved it SHALL say how to add one.
+  7. A text size control (Large, Extra large) SHALL be saved on the device.
+
+  Acceptance criteria: full view
+  8. THE full view SHALL be dark, with a left menu on wide screens and a top menu on phones, and a first screen, Overview.
+  9. THE Overview SHALL show a row of number tiles for a chosen period (today, 7 days, 30 days): calls screened, rang through, sent to voicemail, scams stopped, texts flagged, links checked, wrong code entries, code pauses.
+  10. A "Protection level" card SHALL show a letter from A to F computed only from the owner's own settings: access codes are 6 digits, a family phrase is set, alerts are on, the link guard is checked on every link, an allow list is set, and no old short code is live. It SHALL list what raises the level, and say what it measures. It SHALL NOT be computed from call counts.
+  11. AN activity chart for the period (calls by day, split by outcome) SHALL be an inline SVG with a visually hidden table of the same numbers. No chart library.
+  12. A "Where calls came from" list SHALL show the city and state Twilio reports, with counts, labelled "City and state Twilio reports for each number" and never "calling from". Calls with no city and state SHALL be counted on their own row, "unknown".
+  13. PANELS SHALL show recent decisions with reasons, notes from calls, reports (the monthly report and the callbacks), and links reviewed (site, verdict and whether approved, never the full address).
+  14. A Settings panel SHALL have switches, each with a plain line under it: access codes (off means everyone is screened), family phrase, link guard auto-open for approved sites, live call guard, push alerts, email alerts, owner text alert, caller text check, and confirmed numbers ring through. Each SHALL save through the owner key and show "Saved" or the error, and SHALL work in the demo desk sandbox. The owner text alert and the caller text check SHALL be shown disabled with the reason until their settings are met.
+  15. WHEN access codes are off THE call flow and the text path SHALL ignore any code: a code is neither checked nor counted, and everyone is screened. THE other switches SHALL change what they say they change: a family phrase that is off is not asked, auto-open off sends approved sites to the check page, a push or email switch that is off sends nothing on that channel, the two text switches off send no text.
+
+  Acceptance criteria: one set of numbers
+  16. BOTH views SHALL read the same data. Every number SHALL be counted on the server from stored calls, texts, link checks, code events and settings, so one number never differs between views. Counts of wrong code entries and code pauses SHALL be kept in the owner file (`codeEvents`) because the guard state is cleared when a pause starts. The monthly report and the 30 day tiles SHALL agree.
+  17. EMPTY states SHALL be plain sentences, never zeros made to look like data.
+
+  Acceptance criteria: accessibility and checks
+  18. BOTH views SHALL pass axe-core at 375 and 1280 px wide, with no sideways scroll, a visible focus outline, headings in order, and every switch a real checkbox with role switch and its label. The chart SHALL have its text table.
+
+  Honest limits: "Today" is the owner's calendar day read from the browser time zone. Nothing here was tried on a real phone or with a screen reader. The grade is a checklist of settings, not a measure of how many scams would get through.

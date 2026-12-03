@@ -38,6 +38,8 @@ export * from './family-phrase.js';
 export { decide, defaultRules, isNetworkHighConfidence } from './rules.js';
 export {
   GLOBAL_CODE_PAUSE_MS,
+  GLOBAL_CODE_PAUSE_RESET_MS,
+  GLOBAL_CODE_PAUSE_STEPS_MS,
   GLOBAL_WRONG_CODE_LIMIT,
   GLOBAL_WRONG_CODE_WINDOW_MS,
   codeEntryPaused,

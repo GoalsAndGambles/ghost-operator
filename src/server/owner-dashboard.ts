@@ -6,7 +6,9 @@ import { buildReviewCard } from '../owner/card.js';
 import { summaryContextFor } from '../owner/summary.js';
 import { guardWarnings, respondToHit } from '../owner/guard.js';
 import { isConnectedNow } from '../owner/call-stage.js';
-import { getSettings, setLiveGuard } from '../owner/settings.js';
+import { applySetting, getSettings } from '../owner/settings.js';
+import { buildDesk, clampOffset, switchStates, type DeskEnv } from '../owner/desk-stats.js';
+import { isApproved } from '../owner/approved-sites.js';
 import { familyPhraseView, removeFamilyPhrase, setFamilyPhrase } from '../owner/family-phrase.js';
 import { trustedView } from './trusted-routes.js';
 import {
@@ -70,7 +72,16 @@ export function settingsView(state: OwnerState, liveGuardEnv: string | undefined
   return { liveGuard: getSettings(state).liveGuard, available: liveGuardEnv === 'true' };
 }
 
-export function dashboardView(state: OwnerState, now: number, smsConfig: SmsReplyConfig = NO_REPLIES, liveGuardEnv?: string, trustedEmailReady = false, demo = false, linkSecret?: string) {
+// What the page needs to know about this server and this browser, and nothing else (Requirement 37.14, 37.16).
+export interface DeskContext {
+  readonly env: DeskEnv;
+  readonly tzOffsetMinutes: number;
+  readonly ownerName?: string;
+}
+
+const NO_DESK: DeskContext = { env: { push: false, email: false, liveGuardAvailable: false }, tzOffsetMinutes: 0 };
+const MAX_LINKS_REVIEWED = 20;
+export function dashboardView(state: OwnerState, now: number, smsConfig: SmsReplyConfig = NO_REPLIES, liveGuardEnv?: string, trustedEmailReady = false, demo = false, linkSecret?: string, desk: DeskContext = NO_DESK) {
   return {
     log: decisionLog(state),
     waiting: waitingCalls(state, now),
@@ -87,6 +98,14 @@ export function dashboardView(state: OwnerState, now: number, smsConfig: SmsRepl
     // The monthly report, counted from the stored calls, texts and link checks (Requirement 32).
     month: buildMonthReport(state, now),
     settings: settingsView(state, liveGuardEnv),
+    // Both desk views read these. Every number is counted here, from stored data (Requirement 37.16).
+    // Every setting the desk can change, with the desk view (Requirement 37.1, 37.14).
+    allSettings: getSettings(state),
+    desk: buildDesk(state, now, desk.tzOffsetMinutes, { ...desk.env, liveGuardAvailable: liveGuardEnv === 'true' }),
+    settingsPanel: switchStates(state, { ...desk.env, liveGuardAvailable: liveGuardEnv === 'true' }),
+    ownerName: desk.ownerName,
+    // Links the owner or the ghost checked, newest first: the site, the verdict, and whether it is approved. Never the address.
+    linksReviewed: [...(state.linkChecks ?? [])].reverse().slice(0, MAX_LINKS_REVIEWED).map((l) => ({ domain: l.domain, verdict: l.verdict, at: l.at, approved: isApproved(state, l.domain) })),
     trusted: trustedView(state, trustedEmailReady, demo),
     // The question and the date only. The answer and its hash are never sent (Requirement 27.3).
     familyPhrase: familyPhraseView(state),
@@ -155,7 +174,13 @@ export async function handleDashboard(
   }
   const now = deps.now();
   const state = deps.store.get();
-  const view = (s: OwnerState) => dashboardView(s, now, deps.smsConfig, deps.liveGuardEnv, deps.trusted?.emailReady === true, deps.demo === true, deps.linkSecret);
+  const tzHeader = req.headers['x-tz-offset'];
+  const deskCtx: DeskContext = {
+    env: { push: deps.alertChannels?.push === true, email: deps.alertChannels?.email === true, liveGuardAvailable: false, ownerSmsMissing: deps.ownerSmsMissing, callerTextMissing: deps.callerTextMissing },
+    tzOffsetMinutes: clampOffset(typeof tzHeader === 'string' ? Number(tzHeader) : 0),
+    ownerName: deps.ownerName,
+  };
+  const view = (s: OwnerState) => dashboardView(s, now, deps.smsConfig, deps.liveGuardEnv, deps.trusted?.emailReady === true, deps.demo === true, deps.linkSecret, deskCtx);
 
   if (deps.voice !== undefined && (await handleVoice({ voice: deps.voice, stallBank: deps.stallBank, mimicOn: deps.mimicOn === true, now: deps.now }, req, res, path))) return true;
 
@@ -291,12 +316,19 @@ export async function handleDashboard(
       sendJson(res, 200, { ok: true, ...view(deps.store.get()) });
       return true;
     }
+    // One switch at a time (Requirement 37.14): exactly one known key with a value of the right type.
     case '/api/owner/settings': {
-      if (typeof b['liveGuard'] !== 'boolean') {
-        fail('liveGuard must be true or false');
+      const keys = Object.keys(b);
+      if (keys.length !== 1) {
+        fail('Send one setting at a time.');
         return true;
       }
-      deps.store.set(setLiveGuard(state, b['liveGuard']));
+      const r = applySetting(state, keys[0] ?? '', b[keys[0] ?? '']);
+      if (!r.ok) {
+        fail(r.error);
+        return true;
+      }
+      deps.store.set(r.state);
       sendJson(res, 200, { ok: true, ...view(deps.store.get()) });
       return true;
     }

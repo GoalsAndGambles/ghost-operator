@@ -42,6 +42,8 @@ export function demoPath(path: string): string {
 
 // The one place the owner pages call the owner API. In demo mode the owner key is never sent.
 export function ownerFetch(path: string, init: { method?: string; headers?: Record<string, string>; body?: BodyInit }, key: string): Promise<Response> {
-  if (demo) return fetch(demoPath(path), { ...init, headers: { ...init.headers, 'x-demo-session': demoSessionId() } });
-  return fetch(path, { ...init, headers: { ...init.headers, 'x-owner-key': key } });
+  // The browser's own time zone, so "today" on the desk is the owner's day (Requirement 37.16). Minutes east of UTC.
+  const tz = String(-new Date().getTimezoneOffset());
+  if (demo) return fetch(demoPath(path), { ...init, headers: { ...init.headers, 'x-demo-session': demoSessionId(), 'x-tz-offset': tz } });
+  return fetch(path, { ...init, headers: { ...init.headers, 'x-owner-key': key, 'x-tz-offset': tz } });
 }

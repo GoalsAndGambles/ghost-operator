@@ -1,0 +1,154 @@
+/* The owner desk, two views (Requirement 37).
+   Simple view: light, high contrast (dark text on a light page, 7:1 or better), text 20 px or more, every control 56 px or
+   taller, one column on a phone. Full view: the switchboard colors, a left menu on wide screens and a top menu on phones.
+   Layout ideas only came from two reference designs. All icons are drawn in src/web/shared/icons.ts. */
+
+html[data-desk-size="large"] { font-size: 20px; }
+html[data-desk-size="xl"] { font-size: 24px; }
+
+section.panel#dashboard.is-simple { background: transparent; border: 0; box-shadow: none; padding: 0; }
+
+.demo-tag {
+  display: inline-block; margin: 0 0 8px; padding: 4px 12px; border: 2px dashed var(--brass); border-radius: 8px;
+  color: var(--text); font-weight: bold;
+}
+
+/* ---------- Simple view ---------- */
+.desk-simple {
+  --bg: #fbf8f0; --panel: #ffffff; --panel-2: #e8f3ea; --green: #1f5a3a; --green-bright: #14532d;
+  --brass: #5c3d00; --brass-dark: #5c4a1c; --text: #14181c; --muted: #36424c; --warn: #7a2600; --danger: #9b1111;
+  --focus: #000000; --lamp-on: #8a5a00;
+  background: var(--bg); color: var(--text); border: 3px solid #5c4a1c; border-radius: 20px; padding: 16px; font-size: 1rem; line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.desk-simple a { color: #0b3d91; }
+.desk-simple :focus-visible { outline: 4px solid #000; outline-offset: 3px; box-shadow: 0 0 0 7px #fff; }
+.desk-simple h2 { color: var(--text); font-size: 1.5rem; margin: 0 0 8px; }
+.desk-simple h3 { color: var(--brass); font-size: 1.25rem; }
+.desk-simple label { color: var(--text); font-size: 1rem; font-weight: bold; }
+.desk-simple .note { color: var(--muted); }
+.desk-simple .error { color: var(--danger); font-weight: bold; }
+.desk-simple button, .desk-simple a.btn-link, .desk-simple summary, .desk-simple select, .desk-simple input:not([type="checkbox"]):not([type="radio"]), .desk-simple textarea { min-height: 56px; font-size: 1rem; }
+.desk-simple input:not([type="checkbox"]):not([type="radio"]), .desk-simple select, .desk-simple textarea { background: #fff; color: var(--text); border: 3px solid #5c4a1c; }
+.desk-simple button.small, .desk-simple button.primary, .desk-simple button.back, .desk-simple a.btn-link {
+  padding: 12px 20px; border: 3px solid #1f5a3a; border-radius: 14px; background: #fff; color: #0b2d1c; font-weight: bold;
+}
+.desk-simple button.small.primary, .desk-simple button.primary, .desk-simple a.btn-link { background: #1f5a3a; color: #fff; }
+.desk-simple button.small[aria-pressed="true"] { background: #1f5a3a; color: #fff; }
+.desk-simple .tag { color: var(--text); border-color: #5c4a1c; font-size: 1rem; }
+.desk-simple ul.plain li { border-top: 2px solid #c9bfa3; padding: 12px 0; }
+.desk-simple .banner-sim, .desk-simple pre.report-text { background: #fff6dc; color: var(--text); border-color: #5c4a1c; }
+.desk-simple .guard-banner, .desk-simple .guard-card, .desk-simple .timeline li.timeline-warn { background: #fdece6; color: var(--text); }
+.desk-simple .timeline li, .desk-simple .chat li { background: #fff; color: var(--text); }
+.desk-simple .outcome { color: #14532d; border-color: #14532d; }
+.desk-simple article.card, .desk-simple section.panel { background: #fff; color: var(--text); border-color: #5c4a1c; box-shadow: none; }
+.desk-simple .setting { background: #fff; }
+
+.simple-top { margin: 0 0 16px; }
+.hello { font-size: 2rem; margin: 0 0 8px; }
+.status-line {
+  margin: 0 0 8px; padding: 12px 16px; border-left: 10px solid #1f5a3a; background: #e8f3ea; border-radius: 8px;
+  font-size: 1.3rem; font-weight: bold; color: #0b2d1c;
+}
+.tiles { list-style: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (min-width: 720px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.tile {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; height: 100%; min-height: 176px;
+  padding: 14px; border: 3px solid #1f5a3a; border-radius: 22px; background: #e8f3ea; color: #0b2d1c;
+  font: inherit; text-align: left; text-decoration: none; cursor: pointer;
+}
+.desk-simple a.tile { color: #0b2d1c; }
+.tile:hover { background: #d6ead9; }
+.tile .icon { width: 56px; height: 56px; flex: none; padding: 8px; background: #fff; border: 2px solid #1f5a3a; border-radius: 16px; color: #1f5a3a; }
+.tile-title { font-size: 1.1rem; font-weight: bold; }
+.tile-help { font-size: 1rem; color: #26323b; }
+
+.size-control { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 16px; }
+.size-label { font-weight: bold; }
+.size-control button { padding: 8px 18px; border: 3px solid #1f5a3a; border-radius: 14px; background: #fff; color: #0b2d1c; font: inherit; font-weight: bold; cursor: pointer; }
+.size-control button[aria-pressed="true"] { background: #1f5a3a; color: #fff; }
+
+.back-row { margin: 0 0 12px; }
+.big-line { font-size: 1.3rem; font-weight: bold; }
+a.big-link { display: inline-block; padding: 14px 20px; border: 3px solid #1f5a3a; border-radius: 14px; font-weight: bold; min-height: 56px; }
+.switch-view { margin: 16px 0; font-size: 1rem; }
+.switch-view a { display: inline-flex; align-items: center; min-height: 56px; padding: 0 4px; }
+
+.bottom-bar { margin: 16px -16px -16px; background: #fff; border-top: 4px solid #5c4a1c; border-radius: 0 0 16px 16px; }
+.bottom-bar ul { display: grid; grid-template-columns: repeat(4, 1fr); list-style: none; margin: 0; padding: 0; }
+.bar-item {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%; min-height: 72px;
+  padding: 6px 2px; background: #fff; color: #14181c; border: 0; font: inherit; font-weight: bold; cursor: pointer;
+}
+.bar-item .icon { width: 30px; height: 30px; }
+.bar-item[aria-current="page"] { background: #1f5a3a; color: #fff; }
+
+/* The bottom bar sits at the end of the page and is not stuck to the screen: a stuck bar can cover a button that has scrolled
+   under it (WCAG 2.5.8). Every page has Back to home at the top as well. */
+
+/* ---------- Full view ---------- */
+.desk-full { overflow-wrap: anywhere; }
+.desk-full .switch-view { margin: 0 0 8px; text-align: right; }
+.desk-full .switch-view a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; }
+.desk-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.desk-content { min-width: 0; }
+@media (min-width: 900px) {
+  .desk-grid { grid-template-columns: 220px minmax(0, 1fr); align-items: start; }
+  .desk-menu ul.tabs { flex-direction: column; flex-wrap: nowrap; }
+  .desk-menu ul.tabs button { width: 100%; text-align: left; }
+}
+
+.period { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.period button[aria-pressed="true"] { background: var(--green); border-color: var(--brass); }
+.stats { list-style: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 720px) { .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.stat { display: flex; flex-direction: column; gap: 4px; padding: 12px; background: var(--panel-2); border: 2px solid var(--brass-dark); border-radius: 12px; }
+.stat-num { font-size: 2rem; line-height: 1.1; color: var(--brass); font-weight: bold; }
+.stat-label { color: var(--text); }
+.bar { display: block; height: 8px; border-radius: 4px; background: #2b3a2f; overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--green-bright); }
+.empty-note { font-size: 1.125rem; }
+
+.overview-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 0 0 16px; }
+@media (min-width: 900px) { .overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .overview-grid .chart { grid-column: span 2; } }
+.desk-full section.card { background: var(--panel); border: 2px solid var(--brass-dark); border-radius: 12px; padding: 16px; margin: 0; }
+.desk-full section.card h3 { margin: 0 0 8px; color: var(--brass); font-size: 1.25rem; }
+.panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+@media (min-width: 900px) { .panels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.grade-row { display: flex; align-items: center; gap: 16px; color: var(--green-bright); }
+.grade-text { margin: 0; color: var(--text); }
+.grade-letter { font-size: 2rem; color: var(--brass); }
+.checks { list-style: none; margin: 8px 0 0; padding: 0; }
+.checks li { padding: 8px 0; border-top: 1px solid #2b3a2f; }
+.check-ok strong { color: var(--green-bright); }
+.check-todo strong { color: var(--warn); }
+
+.chart-svg { width: 100%; height: auto; color: var(--text); }
+.seg-ring { fill: #8fe0b0; }
+.seg-voice { fill: #d1a94e; }
+.seg-block { fill: #ff8f8f; }
+.seg-other { fill: #b9b49c; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 16px; list-style: none; margin: 8px 0 0; padding: 0; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.swatch { display: inline-block; width: 16px; height: 16px; border-radius: 3px; border: 1px solid var(--text); }
+.swatch.seg-ring { background: #8fe0b0; } .swatch.seg-voice { background: #d1a94e; } .swatch.seg-block { background: #ff8f8f; } .swatch.seg-other { background: #b9b49c; }
+
+/* Switches: a real checkbox with role switch, drawn as a slide switch, with the word On or Off beside it. */
+.switch-list { list-style: none; margin: 0; padding: 0; }
+.switch-row { padding: 8px 0; border-top: 1px solid #2b3a2f; }
+.switch { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0; color: var(--text); cursor: pointer; }
+.switch-input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 60px; height: 34px; min-width: 60px; min-height: 34px; margin: 0;
+  border: 3px solid var(--brass); border-radius: 17px; background: #3a463d; cursor: pointer;
+}
+.switch-input[type="checkbox"]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: left 0.15s; }
+.switch-input[type="checkbox"]:checked { background: #1f7a4a; }
+.switch-input[type="checkbox"]:checked::after { left: 29px; }
+.switch-input[type="checkbox"]:disabled { opacity: 0.6; cursor: not-allowed; border-style: dashed; }
+.switch-state { min-width: 2.5em; font-weight: bold; }
+.switch-title { font-size: 1.125rem; }
+.switch-line { margin: 2px 0 0; }
+.switch-status { margin: 2px 0 0; min-height: 1.5em; color: var(--green-bright); font-weight: bold; }
+.desk-simple .switch-status { color: #14532d; }
+@media (prefers-reduced-motion: reduce) { .switch-input[type="checkbox"]::after { transition: none; } }

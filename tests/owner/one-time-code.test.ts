@@ -80,7 +80,7 @@ describe('a one-time code is spent after one use (Requirement 35.12)', () => {
     const spent = markCodeSpent(r.state, first.outcome.codeId, NOW + 1000);
     const again = check(spent, r.value, NOW + 2000);
     expect(again.outcome.outcome).toBe('invalid');
-    expect(again.numberState.wrongCallTimestamps).toHaveLength(1);
+    expect(again.numberState.wrongTimes).toHaveLength(1);
     expect(again.callState.wrongOnCall).toBe(1);
   });
 
