@@ -323,3 +323,36 @@ describe('real /api/owner routes keep their key check', () => {
     expect((await fetch(base + '/api/owner/state', { headers: { 'x-owner-key': KEY } })).status).toBe(200);
   });
 });
+
+describe('demo desk text switches (Requirement 38)', () => {
+  type Panel = Record<string, { on: boolean; available: boolean; reason?: string }>;
+  const panelOf = async (r: Response): Promise<Panel> => ((await r.json()) as { settingsPanel: Panel }).settingsPanel;
+
+  it('shows the owner text alert and the caller text check as off and unavailable, with the no-sender reason', async () => {
+    const base = await boot();
+    const panel = await panelOf(await get(base, '/api/demo/owner/state'));
+    for (const key of ['ownerSmsAlerts', 'callerTextCheck']) {
+      expect(panel[key]?.on, key).toBe(false);
+      expect(panel[key]?.available, key).toBe(false);
+      expect(panel[key]?.reason, key).toContain('No text sender is built into this server yet.');
+    }
+    expect(panel['codesOn']?.available).toBe(true);
+    expect(panel['pushAlerts']?.available).toBe(true);
+  });
+
+  it('a request to turn either on changes nothing the desk shows', async () => {
+    const base = await boot();
+    for (const key of ['ownerSmsAlerts', 'callerTextCheck']) {
+      const panel = await panelOf(await post(base, '/api/demo/owner/settings', { [key]: true }));
+      expect(panel[key]?.on, key).toBe(false);
+      expect(panel[key]?.available, key).toBe(false);
+    }
+  });
+
+  it('the confirm-contact answer reads the same way', async () => {
+    const base = await boot();
+    const panel = await panelOf(await post(base, '/api/demo/owner/trusted/confirm', {}));
+    expect(panel['ownerSmsAlerts']?.available).toBe(false);
+    expect(panel['callerTextCheck']?.available).toBe(false);
+  });
+});

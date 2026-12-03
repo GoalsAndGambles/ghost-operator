@@ -33,6 +33,20 @@ import { DEMO_LINK_SECRET } from './demo-links.js';
 import type { LinkContext } from './link-routes.js';
 import { createTrustedService, type TrustedService } from './trusted-routes.js';
 import { confirmTrusted, signTrustedToken } from '../owner/trusted.js';
+import { ownerSmsGap } from '../owner/owner-sms.js';
+import { callerTextGap } from '../owner/caller-text-check.js';
+
+// The demo has no text sender, so the two text switches read as a real server with every setting met and no sender built
+// would show them: off, unavailable, with the same reason line. The wording comes from the real gap helpers.
+const DEMO_SMS_NUMBER = '+14045550100';
+const DEMO_OWNER_SMS_MISSING = ownerSmsGap(
+  { enabled: true, fromRaw: DEMO_SMS_NUMBER, from: DEMO_SMS_NUMBER, ownerNumber: '+14045550101', carrierApproved: true, otherNumbers: [] },
+  false,
+);
+const DEMO_CALLER_TEXT_MISSING = callerTextGap(
+  { enabled: true, fromRaw: DEMO_SMS_NUMBER, from: DEMO_SMS_NUMBER, carrierApproved: true, otherNumbers: [] },
+  false,
+);
 
 export interface DemoDeskLimits {
   // Visitors in the sandbox at once. A new visitor beyond this gets 503 until one expires.
@@ -170,8 +184,11 @@ export function createDemoRoutes(options: DemoDeskOptions) {
       // No mail sender and no public address: this service can never send an email.
       trusted: (box.trusted ??= createTrustedService({ store: box.store, linkSecret, now: options.now })),
       demo: true,
-      // The sandbox lets every switch work, and nothing in it can send or listen (Requirement 37.14).
+      // The sandbox lets every switch work except the two text switches, which read as unavailable (Requirement 38).
+      // Nothing in it can send or listen (Requirement 37.14).
       alertChannels: { push: true, email: true },
+      ownerSmsMissing: DEMO_OWNER_SMS_MISSING,
+      callerTextMissing: DEMO_CALLER_TEXT_MISSING,
       ownerName: 'Alex (demo)',
     };
   }
@@ -253,7 +270,7 @@ export function createDemoRoutes(options: DemoDeskOptions) {
         if (r.ok) box.state = r.state;
       }
       req.headers['x-owner-key'] = demoKey;
-      sendJson(res, 200, { ok: true, ...dashboardView(box.state, t, NO_REPLIES, 'true', false, true, linkSecret, { env: { push: true, email: true, liveGuardAvailable: true }, tzOffsetMinutes: 0, ownerName: 'Alex (demo)' }) });
+      sendJson(res, 200, { ok: true, ...dashboardView(box.state, t, NO_REPLIES, 'true', false, true, linkSecret, { env: { push: true, email: true, liveGuardAvailable: true, ownerSmsMissing: DEMO_OWNER_SMS_MISSING, callerTextMissing: DEMO_CALLER_TEXT_MISSING }, tzOffsetMinutes: 0, ownerName: 'Alex (demo)' }) });
       return true;
     }
 

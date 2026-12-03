@@ -382,6 +382,11 @@ for (const size of SIZES) {
       for (const name of ['Access codes', 'Family question after a code', 'Link guard auto-open for approved sites', 'Push alerts', 'Email alerts', 'Owner text alert', 'Caller text check', 'Confirmed numbers ring through']) {
         await expect(page.getByRole('switch', { name })).toBeVisible();
       }
+      for (const name of ['Owner text alert', 'Caller text check']) {
+        await expect(page.getByRole('switch', { name })).not.toBeChecked();
+        await expect(page.getByRole('switch', { name })).toBeDisabled();
+      }
+      await expect(page.getByText('No text sender is built into this server yet.')).toHaveCount(2);
       await page.getByRole('switch', { name: 'Access codes' }).click();
       await expect(page.locator('#sw-codesOn-status')).toHaveText('Saved');
       await expect(page.getByRole('switch', { name: 'Access codes' })).not.toBeChecked();
