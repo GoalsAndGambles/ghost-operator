@@ -120,7 +120,7 @@ function statusHtml(data: DashboardData): string {
     return '<span class="status-big">Not fully set up</span> ' + escapeHtml(SETUP_HELP) + ' ' + escapeHtml(rest);
   }
   return status.startsWith('You are protected.')
-    ? '<span class="status-big">You are protected</span> ' + escapeHtml(rest)
+    ? '<span class="status-big">You are protected.</span> ' + escapeHtml(rest)
     : escapeHtml(status);
 }
 

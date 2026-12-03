@@ -92,7 +92,7 @@ for (const size of SIZES) {
       await expect(page.locator('.desk-simple')).toBeVisible();
       await expect(page.getByRole('heading', { name: /^Hello/ })).toBeVisible();
       const status = norm(await page.locator('#status-line').innerText());
-      expect(status).toMatch(/^(No calls today\.|You are protected Today: \d+ calls? screened, (no scams|\d+ scams?) stopped\.)$/);
+      expect(status).toMatch(/^(No calls today\.|You are protected\. Today: \d+ calls? screened, (no scams|\d+ scams?) stopped\.)$/);
       await expect(page.locator('.banner svg.mascot')).toHaveAttribute('aria-hidden', 'true');
       expect(await page.locator('.tile-title').allInnerTexts()).toEqual(SEVEN);
       await expect(page.locator('.tiles li')).toHaveCount(7);

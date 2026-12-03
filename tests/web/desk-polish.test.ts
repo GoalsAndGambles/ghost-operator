@@ -109,6 +109,21 @@ describe('icons and the ghost (Requirement 38.2, 38.3)', () => {
     expect(bareText).toContain('Add a family number or a code');
     expect(bareText).not.toContain('You are protected');
   });
+
+  it('the banner reads as two sentences: "You are protected." in its own block, then the day line', () => {
+    const data = view();
+    const html = renderSimpleHome(data, OPTS);
+    expect(html).toContain('<span class="status-big">You are protected.</span>');
+    expect(text(html)).toMatch(/You are protected\. Today: /);
+  });
+});
+
+describe('landmarks in the full view (axe landmark-complementary-is-top-level)', () => {
+  it('has no aside, and the menu stays a navigation named Dashboard', () => {
+    const html = renderFullFrame('<ul class="tabs"></ul>', 'body');
+    expect(html).not.toContain('<aside');
+    expect(html).toContain('<nav aria-label="Dashboard"');
+  });
 });
 
 describe('Profile and the view switch (Requirement 38.5)', () => {

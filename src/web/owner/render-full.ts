@@ -243,9 +243,9 @@ export function renderOverview(data: DashboardData, period: PeriodKey, opts: Ove
 export function renderFullFrame(menu: string, body: string): string {
   return (
     '<div class="desk desk-full" data-view="full"><div class="desk-grid">' +
-    '<aside class="desk-side"><div class="brand">' + ghost('brand-ghost') + '<p class="brand-name">GHOST<span>OPERATOR</span></p></div>' +
+    '<div class="desk-side"><div class="brand">' + ghost('brand-ghost') + '<p class="brand-name">GHOST<span>OPERATOR</span></p></div>' +
     '<nav aria-label="Dashboard" class="desk-menu">' + menu + '</nav>' +
-    '<div class="side-foot"><button type="button" class="small" data-switch-view="simple">Simple view</button></div></aside>' +
+    '<div class="side-foot"><button type="button" class="small" data-switch-view="simple">Simple view</button></div></div>' +
     '<div class="desk-content"><div id="tab-body">' + body + '</div><div id="card-view" aria-live="polite"></div></div></div>' +
     '</div>'
   );

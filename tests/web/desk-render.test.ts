@@ -28,7 +28,7 @@ describe('the two views read the same data', () => {
     const full = text(renderOverview(data, 'today', { demo: true }));
     const calls = today?.tiles.callsScreened ?? 0;
     const scams = today?.tiles.scamsStopped ?? 0;
-    expect(simple).toContain((data.desk?.status ?? 'x').replace('You are protected. ', 'You are protected '));
+    expect(simple).toContain((data.desk?.status ?? 'x'));
     if (calls === 0) {
       expect(data.desk?.status).toBe('No calls today.');
       expect(full).toContain('No calls today.');
