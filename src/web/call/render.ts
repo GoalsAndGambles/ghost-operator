@@ -11,7 +11,6 @@ import { escapeHtml as esc } from '../owner/render.js';
 import { END_LABEL, KNOWN_LABEL, NEVER_HANGS_UP } from '../owner/render-guard.js';
 import { ghostIcon, lampLabel } from '../shared/art.js';
 import { plainChoice, plainGuardLine, plainLamp, plainStatusFor, plainTextVerdict, plainTimeout, plainVerdict, verdictShape, type VerdictShape } from '../shared/labels.js';
-import { renderSummary } from '../shared/summary.js';
 import questionsJson from '../../../config/questions.json';
 
 export type TextSize = 0 | 1 | 2;
@@ -178,10 +177,11 @@ function talkingBody(v: CallScreenView): string {
 }
 
 function afterBody(v: CallScreenView): string {
+  // Answer first (Requirement 45.5): the lamp, the verdict, one line of why and the buttons. The four part summary is in See the details.
   return (
-    numberHtml(v.card) +
+    lampHtml(v.card) + numberHtml(v.card) +
     '<p class="cs-verdict cs-verdict-' + esc(v.card.suggestion.risk) + '">' + shape(verdictShape(v.card.suggestion.risk)) + '<span class="cs-verdict-word">' + esc(plainVerdict(v.card.suggestion.risk)) + '</span></p>' +
-    renderSummary(v.card.summary, { landmark: false }) +
+    '<p class="cs-why">' + esc(why(v.card)) + '</p>' +
     '<div class="cs-actions">' + btn('cs-btn-main', 'data-act="done"', 'Done') + '<a class="cs-btn cs-btn-quiet cs-link" href="/practice.html">Practice spotting scams</a></div>' + detailsBlock(v)
   );
 }

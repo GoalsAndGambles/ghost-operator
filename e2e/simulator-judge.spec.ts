@@ -11,13 +11,16 @@ test('the transcript list is keyboard reachable, has a visible focus ring and do
   await page.goto(`${BASE}/simulator.html`);
   const card = page.getByRole('button', { name: 'Caller with a valid access code', exact: true });
   await card.click();
-  await expect(page.locator('#chat li').first()).toBeVisible();
+  await expect(page.locator('#decision .verdict-word')).toBeVisible();
   const chat = page.locator('#chat');
   await expect(chat).toHaveAttribute('tabindex', '0');
   await expect(chat).toHaveAttribute('aria-label', 'Call transcript');
   // Playing the call must leave focus where the judge put it.
   await expect(page.locator('#decision .verdict-word')).toBeVisible();
   expect(await page.evaluate(() => document.activeElement?.getAttribute('data-scenario'))).toBe('valid-code');
+  // The transcript sits behind See the details (Requirement 45.5).
+  await page.locator('#see-details > summary').click();
+  await expect(page.locator('#chat li').first()).toBeVisible();
   // Keyboard focus shows a ring of at least 2px.
   await chat.focus();
   await page.keyboard.press('Shift+Tab');

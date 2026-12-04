@@ -51,8 +51,8 @@ for (const size of SIZES) {
     test('the demo desk log shows a headline, and the card shows the summary', async ({ page }) => {
       await page.goto(`${DESK}/owner.html?demo=1`);
       await expect(page.getByRole('heading', { name: 'Decision log' })).toBeVisible();
-      await expect(page.locator('.headline').first()).toBeVisible();
-      await page.getByRole('button', { name: 'Open card' }).first().click();
+      await expect(page.locator('.call-why').first()).toBeVisible();
+      await page.locator('.call-row').first().click();
       await expectSummary(page);
       await expect(page.locator('.plain-summary').first()).toContainText('Simulated');
     });

@@ -1,4 +1,4 @@
-﻿// The judge demo desk: the owner dashboard with fictional data, no owner key, on a server with
+// The judge demo desk: the owner dashboard with fictional data, no owner key, on a server with
 // no environment variables at all. Run at a desktop and a phone width. Simulated data only.
 import { expect, test, type Page } from '@playwright/test';
 import { BARE_PORT, VOICE_PORT } from '../playwright.config';
@@ -57,7 +57,7 @@ for (const size of SIZES) {
       await expect(page.getByText('Made-up call. Do not file this.')).toBeVisible();
       await page.getByRole('button', { name: 'I filed this report myself' }).first().click();
       await expect(page.getByText(/You marked this report as filed/).first()).toBeVisible();
-      await page.getByRole('button', { name: 'Open card' }).first().click();
+      await page.locator('.call-row').first().click();
       await expect(page.getByText('Simulated call.').first()).toBeVisible();
 
       await page.getByRole('button', { name: 'Texts' }).click();

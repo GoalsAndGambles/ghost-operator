@@ -23,7 +23,7 @@ for (const path of PAGES) {
     expect(find('icon', '/icons/icon-32.png')?.type).toBe('image/png');
     expect(find('apple-touch-icon', '/apple-touch-icon.png')).toBeDefined();
     expect(find('manifest', '/manifest.webmanifest')).toBeDefined();
-    expect(await page.locator('head meta[name="theme-color"]').getAttribute('content')).toBe('#0a1b17');
+    expect(await page.locator('head meta[name="theme-color"]').getAttribute('content')).toBe('#f4f8ff');
 
     const expected: Record<string, RegExp> = {
       '/favicon.ico': /^image\/x-icon$/,
@@ -46,8 +46,8 @@ test('the manifest names the app, uses both icon sizes and does not claim maskab
   expect(m.short_name).toBe('Ghost Operator');
   expect(m.start_url).toBe('/');
   expect(m.display).toBe('standalone');
-  expect(m.background_color).toBe('#080c09');
-  expect(m.theme_color).toBe('#0a1b17');
+  expect(m.background_color).toBe('#f4f8ff');
+  expect(m.theme_color).toBe('#f4f8ff');
   expect(m.icons.map((i: { sizes: string }) => i.sizes)).toEqual(['192x192', '512x512']);
   for (const i of m.icons) {
     expect(i.purpose).toBe('any');

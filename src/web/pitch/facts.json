@@ -38,17 +38,17 @@
   ],
   "kiro": {
     "requirements": {
-      "count": 44,
+      "count": 45,
       "ears": {
         "id": "23.6",
         "text": "WHEN the owner removes the contact THE SYSTEM SHALL stop alerts at once and invalidate the contact's links."
       }
     },
     "tasks": {
-      "done": 120,
-      "total": 121,
-      "subDone": 232,
-      "subTotal": 232
+      "done": 126,
+      "total": 127,
+      "subDone": 238,
+      "subTotal": 238
     },
     "steering": {
       "count": 6,
@@ -116,7 +116,7 @@
       "publish_watchlist"
     ],
     "tests": {
-      "testFiles": 191,
+      "testFiles": 193,
       "propertyAsserts": 223
     },
     "bugfixSpecs": 2,

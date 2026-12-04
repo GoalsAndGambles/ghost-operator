@@ -38,10 +38,10 @@ for (const size of SIZES) {
       const counts = labels.map((l) => Number(/\((\d+)\)$/.exec(l)?.[1]));
       expect(counts[0]).toBe(counts.slice(1).reduce((a, b) => a + b, 0));
       const total = counts[0] as number;
-      expect(await page.locator('#tab-body ul.plain > li').count()).toBe(total);
+      expect(await page.locator('#tab-body .call-item').count()).toBe(total);
       await page.getByRole('button', { name: /^Family \(/ }).click();
       const family = counts[1] as number;
-      expect(await page.locator('#tab-body ul.plain > li').count()).toBeGreaterThanOrEqual(family);
+      expect(await page.locator('#tab-body .call-item').count()).toBeGreaterThanOrEqual(family);
       await expect(page.getByRole('button', { name: /^Family \(/ })).toHaveAttribute('aria-pressed', 'true');
       expect(errors).toEqual([]);
     });

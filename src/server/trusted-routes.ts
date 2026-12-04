@@ -145,8 +145,8 @@ function page(res: ServerResponse, status: number, title: string, body: string):
   res.writeHead(status, { ...securityHeaders(), 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
   res.end(
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-      '<title>' + title + '</title></head><body style="font-family: Georgia, serif; font-size: 20px; line-height: 1.5; max-width: 34em; margin: 2em auto; padding: 0 1em; background: #080c09; color: #ece7d2">' +
-      '<h1 style="color: #d1a94e">' + title + '</h1>' + body + '</body></html>',
+      '<title>' + title + '</title></head><body style="font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; font-size: 20px; line-height: 1.5; max-width: 34em; margin: 2em auto; padding: 0 1em; background: #f4f8ff; color: #14233f">' +
+      '<h1 style="color: #14233f">' + title + '</h1>' + body + '</body></html>',
   );
 }
 
@@ -154,7 +154,7 @@ function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-const BUTTON = 'style="min-height: 56px; padding: 12px 24px; font: inherit; background: #2f6b4a; color: #ece7d2; border: 2px solid #d1a94e; border-radius: 8px"';
+const BUTTON = 'style="min-height: 56px; padding: 12px 24px; font: inherit; background: #1d4ed8; color: #ffffff; border: 3px solid #1e3a8a; border-radius: 14px; font-weight: bold"';
 const NOT_VALID = '<p>This link is not valid or has expired. Nothing was changed.</p>';
 
 export function createTrustedRoutes(service: TrustedService, limiter: RateLimiter, now: () => number) {

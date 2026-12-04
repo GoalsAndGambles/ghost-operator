@@ -241,14 +241,14 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
     const checklist = d.desk === undefined ? '' : renderChecklist(d.desk.protection);
     return tab === 'overview'
       ? renderOverview(d, period, { demo: inDemo() })
-      : tab === 'log' ? (inDemo() ? renderIncoming(2) : '') + renderLog(d.log, logFilter, d.desk?.tzOffsetMinutes) : tab === 'texts' ? renderTexts(d, demoSession()) : tab === 'links' ? renderLinksTabFull(d, period) : tab === 'email' ? renderEmailTab() : tab === 'month' ? renderMonthTab(d, period, { demo: inDemo() }) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : tab === 'network' ? renderNetwork() : tab === 'voice' ? '<div id="voice-host"></div>' : tab === 'settings' ? renderSettings(d, { shownOnce, demo: inDemo() }, switchNote, checklist) : renderCodes(d, { oneTime: oneTimeShown });
+      : tab === 'log' ? renderLog(d.log, logFilter, d.desk?.tzOffsetMinutes) + (inDemo() ? renderIncoming(2) : '') : tab === 'texts' ? renderTexts(d, demoSession()) : tab === 'links' ? renderLinksTabFull(d, period) : tab === 'email' ? renderEmailTab() : tab === 'month' ? renderMonthTab(d, period, { demo: inDemo() }) : tab === 'lists' ? renderLists(d) : tab === 'callbacks' ? renderCallbacks(d) : tab === 'network' ? renderNetwork() : tab === 'voice' ? '<div id="voice-host"></div>' : tab === 'settings' ? renderSettings(d, { shownOnce, demo: inDemo() }, switchNote, checklist) : renderCodes(d, { oneTime: oneTimeShown });
   }
 
   // The page body for the simple view. Every page is an existing feature (Requirement 37.6).
   function simpleBody(d: DashboardData): string {
     switch (simplePage) {
       case 'calls':
-        return (inDemo() ? renderIncoming(2) : '') + renderLog(d.log, logFilter, d.desk?.tzOffsetMinutes);
+        return renderLog(d.log, logFilter, d.desk?.tzOffsetMinutes) + (inDemo() ? renderIncoming(2) : '');
       case 'family':
         return renderFamily(d);
       case 'blocked':
@@ -304,6 +304,8 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
       host.innerHTML = renderFullFrame(menu, fullBody(d));
     }
     shownOnce = undefined;
+    // On a phone the made-up call block starts closed, so the calls come first (Requirement 45.6). It is one tap away.
+    if (window.matchMedia('(max-width: 640px)').matches) host.querySelectorAll<HTMLDetailsElement>('details.incoming').forEach((d) => { d.open = false; });
     host.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) =>
       b.addEventListener('click', () => openTab(b.dataset['tab'] as Tab, false)),
     );

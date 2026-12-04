@@ -3,7 +3,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { PITCH_STATES_PORT, STATES_PORT } from '../playwright.config';
 import { SCENES } from '../src/web/pitch/scenes';
-import { showDetailed, showPhone } from './phone-view';
+import { showDetailed, showPhone, openIncoming } from './phone-view';
 
 export const BASE = `http://localhost:${STATES_PORT}`;
 
@@ -123,7 +123,7 @@ export async function forEachState(page: Page, check: (where: string) => Promise
   await page.getByRole('button', { name: /^All \(/ }).click();
   await page.getByRole('button', { name: /Report ready, tap to file/ }).first().click();
   await expect(page.getByText('Made-up call. Do not file this.')).toBeVisible();
-  await page.getByRole('button', { name: 'Open card' }).first().click();
+  await page.locator('.call-row').first().click();
   await expect(page.getByText('Simulated call.').first()).toBeVisible();
   await at('desk-log-open');
   await expect(page.locator('.plain-summary').first()).toBeVisible();
@@ -162,11 +162,13 @@ export async function forEachState(page: Page, check: (where: string) => Promise
   // The call screen on the demo desk.
   await page.goto(`${BASE}/owner.html?demo=1`);
   await expect(page.getByRole('heading', { name: 'Decision log' })).toBeVisible();
+  await openIncoming(page);
   await page.getByRole('button', { name: 'See an incoming call' }).click();
   await expect(page.locator('#desk-phone [data-stage="ghost"]')).toBeVisible();
   await at('desk-call-screen-ghost');
   await expect(page.locator('#desk-phone [data-stage="your_turn"]')).toBeVisible({ timeout: 15_000 });
   await at('desk-call-screen-your-turn');
+  await openIncoming(page);
   await page.getByRole('button', { name: 'See an incoming text' }).click();
   await expect(page.locator('#desk-phone [data-stage="text"]')).toBeVisible();
   await at('desk-call-screen-text');

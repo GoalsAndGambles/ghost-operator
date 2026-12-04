@@ -743,3 +743,24 @@ Acceptance criteria
 8. THE change SHALL leave evals/results.json unchanged.
 
 Honest limits: the stub tests prove the requests the script sends and what it prints. They do not prove that Twilio records both channels, that the recording is ready within the time limit, or the sound quality. Nothing was recorded on a real call by the run that built this.
+
+## Requirement 45: One light, senior-first look on every page
+
+**User story:** As an older owner (and the family helper who sets the phone up), I want every page to look like the simple desk: a light page, big plain type, short answers first, so I can read it at arm's length and always know what to tap next.
+
+Background (2026-12-09): the owner reviewed the demo video: the black background is hard to read, the fonts are wrong, and on a phone the page scrolls far too long before it shows a result. A phone audit at 390 x 844 found that only the home page and the simple desk tiles were light. The simulator, the desk page around the tiles, Recent calls, the call screen, the link check, practice, setup, privacy, pitch and 404 pages still used the dark switchboard palette and a serif font. The simulator scenario cards took 3.7 screens, the result started near screen 4, and Recent calls took 5 screens of paragraphs with raw times. This requirement changes presentation only.
+
+Acceptance criteria
+1. LIGHT: EVERY page SHALL use one light theme: page #f4f8ff, cards #ffffff, text #14233f, muted text #33415a, primary button #1d4ed8 with white text, one sans font stack (system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif), no serif font and no font loaded from another host. No body or main background SHALL be darker than #e0e0e0 in luminance. The ghost, the lamps and the guide lines stay as small touches.
+2. VERDICT COLORS: on light, Safe or Rang through SHALL be green #15803d, Not sure amber #8a5a00, Scam or Blocked red #b4402f, always with a word and an icon.
+3. SIZES: body text in main SHALL be 18 px or more (20 px on the simple desk and the call screen), headings 28 px or more, buttons and tiles 56 px or more tall with 12 px or more between tap targets.
+4. SIMULATOR: the scenarios SHALL be a compact two column grid of short tiles (icon, a short title, a Call or Text chip) that fit in about 1.5 phone screens, and the simulator before a call SHALL be at most 2.2 viewport heights at 390 x 844. The long caption SHALL be the tile's accessible description and one line under the selected tile. The full title stays the tile's accessible name. "Make your own caller" stays collapsed.
+5. ANSWER FIRST: after a scenario is tapped, the first phone screen of the result SHALL show the lamp, the verdict word large (Blocked, Held for you, Connected, Voicemail), the ghost guide line, one line of why and one primary next step. "What we found", "What we did", "What you should do", "What happens next", the transcript and the decoy preview SHALL sit behind "See the details", closed by default, reachable by keyboard and screen reader. After "Hard scam" the verdict word SHALL be in the viewport without more scrolling.
+6. RECENT CALLS: each call SHALL be a compact row: an icon badge by decision, who they say they are or the number, a verdict chip, a plain relative time ("Today 3:24 AM", "Yesterday 11:09 PM", never "2026-12-04 03:24") and one short line of why. A tap on the row SHALL open the full card. The claim filter SHALL be one horizontally scrolling row of chips that never break a word. Eight rows SHALL take at most 2 viewport heights.
+7. CALL SCREEN AND TEXT SCREEN: light cards, the verdict first, the full width buttons kept, the same words.
+8. SETUP AND PRIVACY: light, 18 px sans, short sections with headings, one step per card where setup has steps. PITCH AND 404: light.
+9. THE change SHALL not alter engine decisions, eval labels, telephony, TwiML, API responses, alert emails or any wording a test pins for meaning (verdict words, reasons). Every feature SHALL stay reachable and reduced motion SHALL stay honoured.
+10. TESTS: end to end checks at 390 x 844 SHALL cover: no dark body or main background on any page, no serif font on any page, the verdict word visible after "Hard scam", the simulator at most 2.2 viewport heights before playing, Recent calls with the 8 demo entries at most 2 viewport heights, filter chips that do not wrap words, and main body text of 18 px or more. The axe contrast and target size checks SHALL run on every page in the light theme.
+11. THE change SHALL leave evals/results.json unchanged.
+
+Honest limits: the page heights are measured in one installed Chrome at 390 x 844 with the demo data. The verdict word for a connected call stays "Connected" in the simulator because tests pin it; the home and desk use "Rang through".

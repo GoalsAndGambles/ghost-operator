@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CALL_PHONE_PORT } from '../playwright.config';
 import { duplicateLandmarks } from './landmarks';
-import { showPhone } from './phone-view';
+import { showPhone, openIncoming } from './phone-view';
 
 const base = `http://localhost:${CALL_PHONE_PORT}`;
 
@@ -61,8 +61,9 @@ test.describe('no two landmarks share a role and a name at any call screen stage
     const st = (name: string) => page.locator(`#desk-phone [data-stage="${name}"]`);
     await page.goto(`${base}/owner.html?demo=1`);
     await expect(page.getByRole('heading', { name: 'Decision log' })).toBeVisible();
-    await page.getByRole('button', { name: 'Open card' }).first().click();
+    await page.locator('.call-row').first().click();
     await expect(page.getByText('Simulated call.').first()).toBeVisible();
+    await openIncoming(page);
     const see = page.getByRole('button', { name: 'See an incoming call' });
 
     await see.click();
@@ -88,6 +89,7 @@ test.describe('no two landmarks share a role and a name at any call screen stage
     await expect(st('after')).toBeVisible();
     await expectUnique(page, 'desk leaked code, after, details open');
 
+    await openIncoming(page);
     await page.getByRole('button', { name: 'See an incoming text' }).click();
     await expect(st('text')).toBeVisible();
     await expectUnique(page, 'desk text');
@@ -101,12 +103,14 @@ for (const size of [{ width: 375, height: 812 }, { width: 812, height: 375 }]) {
     test('on the demo desk, after See an incoming call and See an incoming text', async ({ page }) => {
       await page.goto(`${base}/owner.html?demo=1`);
       await expect(page.getByRole('heading', { name: 'Decision log' })).toBeVisible();
+      await openIncoming(page);
       await page.getByRole('button', { name: 'See an incoming call' }).click();
       const heading = page.locator('#desk-phone #cs-heading');
       await expect(heading).toBeInViewport();
       await expect(heading).toBeFocused();
       // Back at the top, then the text button.
       await page.evaluate(() => window.scrollTo(0, 0));
+      await openIncoming(page);
       await page.getByRole('button', { name: 'See an incoming text' }).click();
       await expect(page.locator('#desk-phone [data-stage="text"]')).toBeVisible();
       await expect(heading).toBeInViewport();
@@ -117,6 +121,7 @@ for (const size of [{ width: 375, height: 812 }, { width: 812, height: 375 }]) {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto(`${base}/owner.html?demo=1`);
       await expect(page.getByRole('heading', { name: 'Decision log' })).toBeVisible();
+      await openIncoming(page);
       await page.getByRole('button', { name: 'See an incoming call' }).click();
       await expect(page.locator('#desk-phone #cs-heading')).toBeVisible();
       // No smooth scroll: the heading is in view on the first check after it is drawn, with no waiting.

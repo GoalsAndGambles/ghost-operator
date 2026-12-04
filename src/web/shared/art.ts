@@ -1,4 +1,4 @@
-﻿// Art made in code: a friendly ghost operator with a headset, and a patch cord. No
+// Art made in code: a friendly ghost operator with a headset, and a patch cord. No
 // third-party images, logos or characters.
 import { ghost } from './icons.js';
 
@@ -8,16 +8,16 @@ export const operatorSvg = ghost('operator').replace(' aria-hidden="true" focusa
 // Shown when Connect is pressed. It carries a text caption for screen readers.
 export const cordSvg =
   '<svg class="cord" viewBox="0 0 300 40" role="img" aria-label="Patch cord plugged from the caller jack into your jack">' +
-  '<circle cx="14" cy="20" r="9" fill="#111a14" stroke="#d1a94e" stroke-width="3"/>' +
-  '<circle cx="286" cy="20" r="9" fill="#111a14" stroke="#d1a94e" stroke-width="3"/>' +
+  '<circle cx="14" cy="20" r="9" fill="#ffffff" stroke="#1e3a8a" stroke-width="3"/>' +
+  '<circle cx="286" cy="20" r="9" fill="#ffffff" stroke="#1e3a8a" stroke-width="3"/>' +
   '<path d="M23 20C80 44 220 44 277 20"/>' +
   '</svg>';
 
 // Shown when Block pulls the cord: an empty jack, the lamp is dark.
 export const pulledCordSvg =
   '<svg class="cord" viewBox="0 0 300 40" role="img" aria-label="Patch cord pulled out, caller jack is empty">' +
-  '<circle cx="14" cy="20" r="9" fill="#111a14" stroke="#8a6d2b" stroke-width="3"/>' +
-  '<circle cx="286" cy="20" r="9" fill="#111a14" stroke="#8a6d2b" stroke-width="3"/>' +
+  '<circle cx="14" cy="20" r="9" fill="#ffffff" stroke="#5b6b8c" stroke-width="3"/>' +
+  '<circle cx="286" cy="20" r="9" fill="#ffffff" stroke="#5b6b8c" stroke-width="3"/>' +
   '</svg>';
 
 export function masthead(subtitle: string, light = false): string {

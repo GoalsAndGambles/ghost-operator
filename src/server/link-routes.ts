@@ -50,8 +50,8 @@ function errorPage(res: ServerResponse, status: number, message: string): void {
   const html =
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<title>Ghost Operator: link check</title>' +
-    '<style>body{margin:0;padding:24px;background:#0b120d;color:#f4efdc;font:20px/1.5 system-ui,sans-serif}' +
-    'main{max-width:36rem;margin:0 auto}h1{font-size:2rem}a{color:#f4efdc;display:block;margin-top:24px;padding:18px;border:2px solid #f4efdc;border-radius:8px;text-align:center}</style></head>' +
+    '<style>body{margin:0;padding:24px;background:#f4f8ff;color:#14233f;font:20px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}' +
+    'main{max-width:36rem;margin:0 auto}h1{font-size:2rem}a{color:#fff;background:#1d4ed8;display:block;margin-top:24px;padding:18px;border:3px solid #1e3a8a;border-radius:16px;text-align:center;font-weight:bold;text-decoration:none}</style></head>' +
     '<body><main><h1>The ghost could not check this link</h1><p>' + message + '</p>' +
     '<p>We did not open anything.</p><a href="/">Go to Ghost Operator</a></main></body></html>';
   res.writeHead(status, { ...securityHeaders(), 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });

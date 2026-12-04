@@ -21,6 +21,7 @@ function watchRequests(page: Page): { external: string[]; errors: string[] } {
 
 async function play(page: Page, title: string): Promise<void> {
   await page.getByRole('button', { name: title, exact: true }).click();
+  await showDetailed(page);
 }
 
 async function openOwnCaller(page: Page): Promise<void> {
@@ -128,6 +129,7 @@ test('a typed caller with lookups off falls back to the rules and says what is m
   await page.locator('#f-lookups').uncheck();
   await page.locator('#a-reason').fill('I am calling about your appointment next week');
   await page.getByRole('button', { name: 'Play the call' }).click();
+  await showDetailed(page);
   await expect(page.getByRole('heading', { name: /Engine decision/ })).toBeVisible();
   await expect(page.getByText('Missing signals:')).toBeVisible();
 });

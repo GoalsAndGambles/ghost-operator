@@ -38,7 +38,36 @@ describe('the decision log filter buttons', () => {
   });
 
   it('shows who they say they are on each call, and nothing when the log is empty', () => {
-    expect(text(renderLog(log))).toContain('Says they are: Bank.');
+    expect(text(renderLog(log))).toContain('Bank');
     expect(renderLog([])).not.toContain('data-claim');
+  });
+
+  it('draws compact rows: a verdict word and icon, a plain time, one line of why, and the row opens the card', () => {
+    const now = NOW + 60_000;
+    const html = renderLog([{ ...entry('7', 'bank'), action: 'block' }, entry('8', 'unknown')], 'all', 0, now);
+    const rows = html.split('<li class="call-item">').slice(1);
+    expect(rows).toHaveLength(2);
+    const [r0 = '', r1 = ''] = rows;
+    expect(r0).toContain('<button type="button" class="call-row" data-open-card="7">');
+    expect(r0).toContain('>Blocked<');
+    expect(r1).toContain('>Sent to voicemail<');
+    expect(r0).toContain('<svg');
+    expect(r0).toMatch(/Today \d{1,2}:\d{2} (AM|PM)/);
+    expect(html).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    // An unknown caller is shown by number, a known claim by its label first.
+    expect(text(r1)).toContain('+14045550008');
+    expect(text(r0)).toContain('Bank');
+    expect(text(r0)).not.toContain('+14045550007');
+    expect(text(html)).not.toContain('Open card');
+  });
+
+  it('keeps the filter as one row of chips, and never cuts a long reason into a paragraph', () => {
+    const long = { ...entry('9', 'bank'), headline: 'word '.repeat(60) };
+    const html = renderLog([long]);
+    expect(html).toContain('<div class="chips">');
+    expect(html).not.toContain('<p class="row">');
+    const why = /<span class="call-why">([^<]*)<\/span>/.exec(html)?.[1] ?? '';
+    expect(why.length).toBeLessThanOrEqual(90);
+    expect(why.endsWith('\u2026')).toBe(true);
   });
 });

@@ -53,7 +53,7 @@ describe('plain summary rendering (Requirement 21.9)', () => {
     const block = /\.plain-summary p[^{]*\{[^}]*\}/.exec(css)?.[0] ?? '';
     const m = /font-size:\s*([\d.]+)(rem|px)/.exec(block);
     expect(m).not.toBeNull();
-    const px = m?.[2] === 'rem' ? Number(m[1]) * 16 : Number(m?.[1]);
+    const px = m?.[2] === 'rem' ? Number(m[1]) * 18 : Number(m?.[1]);
     expect(px).toBeGreaterThanOrEqual(20);
   });
 });

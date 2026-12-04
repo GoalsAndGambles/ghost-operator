@@ -94,9 +94,9 @@ function renderHelpTop(t: TrustedPageView | undefined): string {
 // the full view Decision log (Requirement 38.9).
 export function renderIncoming(level: 2 | 3 = 3): string {
   return (
-    '<section class="incoming" id="incoming" aria-labelledby="incoming-h"><h' + level + ' id="incoming-h">Try a made-up call</h' + level + '>' +
+    '<details class="incoming" id="incoming" open><summary><h' + level + ' id="incoming-h">Try a made-up call</h' + level + '></summary>' +
     '<p class="note">This plays a made-up call on the call screen: the page you open from an alert. It is not your phone\'s own call screen, and nothing is placed or saved.</p>' +
-    '<p class="row"><button id="see-call" type="button" class="small primary">See an incoming call</button> <button id="see-text" type="button" class="small">See an incoming text</button></p></section>'
+    '<p class="row"><button id="see-call" type="button" class="small primary">See an incoming call</button> <button id="see-text" type="button" class="small">See an incoming text</button></p></details>'
   );
 }
 

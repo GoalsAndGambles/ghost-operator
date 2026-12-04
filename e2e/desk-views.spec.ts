@@ -1,9 +1,10 @@
-﻿// The two owner desk views (Requirements 37 and 38) at 375 and 1280 px wide, on the demo desk (fictional data, a bare server). A new
+// The two owner desk views (Requirements 37 and 38) at 375 and 1280 px wide, on the demo desk (fictional data, a bare server). A new
 // owner sees the simple view. Both views read the same numbers. No sideways scroll, visible focus, headings in order, real
 // labelled switches, the chart has its text table, and the simple view meets its size and contrast rules.
 import { expect, test, type Page } from '@playwright/test';
 import { DESK_PORT } from '../playwright.config';
 import { ratio } from './color';
+import { openIncoming } from './phone-view';
 
 const BASE = `http://localhost:${DESK_PORT}`;
 const SIZES = [{ name: '1280', width: 1280, height: 800 }, { name: '375', width: 375, height: 812 }];
@@ -150,7 +151,9 @@ for (const size of SIZES) {
       const tile = (name: string) => page.locator('.tile', { hasText: name }).first();
       await tile('Recent calls').click();
       await expect(page.getByRole('heading', { name: 'Decision log' })).toBeVisible();
+      await openIncoming(page);
       await expect(page.getByRole('button', { name: 'See an incoming call' })).toBeVisible();
+      await openIncoming(page);
       await expect(page.getByRole('button', { name: 'See an incoming text' })).toBeVisible();
       await expect(page.locator('#tab-body li').first()).toBeVisible();
       expect(await noSideways(page)).toBe(true);
@@ -210,6 +213,7 @@ for (const size of SIZES) {
     test('the incoming call buttons on Recent calls and Profile play a made-up call', async ({ page }) => {
       await page.goto(`${BASE}/owner.html?demo=1`);
       await bar(page).getByRole('button', { name: 'Profile' }).click();
+      await openIncoming(page);
       await page.getByRole('button', { name: 'See an incoming call' }).click();
       await expect(page.locator('#desk-phone')).toBeVisible();
       await expect(page.locator('#desk-phone')).not.toBeEmpty();
@@ -359,6 +363,7 @@ for (const size of SIZES) {
         expect(await noSideways(page)).toBe(true);
       }
       await nav.getByRole('button', { name: 'Decision log', exact: true }).click();
+      await openIncoming(page);
       await expect(page.getByRole('button', { name: 'See an incoming call' })).toBeVisible();
     });
 

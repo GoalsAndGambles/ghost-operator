@@ -9,6 +9,7 @@ import { runSimCall, runSimText } from '../../src/server/simulator.js';
 import { SIM_SCENARIOS } from '../../src/server/sim-scenarios.js';
 import { seedDemoState } from '../../src/server/demo-seed.js';
 import { ENGINE_TERMS } from '../../src/web/shared/labels.js';
+import { renderReviewCard } from '../../src/web/owner/render.js';
 import { renderCallScreen, renderTextScreen, type CallScreenView } from '../../src/web/call/render.js';
 import { NOW, makeCall } from '../helpers/owner-fixtures.js';
 
@@ -188,12 +189,19 @@ describe('stage 4: the scam warning', () => {
 });
 
 describe('stage 5: after the call', () => {
-  it('shows the plain summary in four parts and Done', () => {
+  it('leads with the lamp, the verdict, one line of why and Done, and keeps the four part summary for See the details', () => {
     const card = buildReviewCard(makeCall({ status: 'decided', decided: { action: 'voicemail', at: NOW, source: 'owner' } }), NOW + 1000);
     const html = renderCallScreen(viewOf(card));
     expect(html).toContain('data-stage="after"');
-    for (const h of ['What we found', 'What we did', 'What you should do', 'What happens next']) expect(html).toContain(h);
+    expect(html).toContain('cs-lamp');
+    expect(html).toContain('cs-verdict-word');
+    expect(html).toContain('class="cs-why"');
     expect(html).toMatch(/<button[^>]*data-act="done"[^>]*>Done</);
+    expect(html).toContain('<summary>See the details</summary>');
+    // The four parts are not drawn in the first screen; they come inside the details (the review card carries them).
+    expect(html).not.toContain('What we found');
+    const detailed = renderCallScreen({ ...viewOf(card), detailsHtml: renderReviewCard(card, { guardButtons: false, landmarks: false }) });
+    for (const h of ['What we found', 'What we did', 'What you should do', 'What happens next']) expect(detailed).toContain(h);
   });
 });
 

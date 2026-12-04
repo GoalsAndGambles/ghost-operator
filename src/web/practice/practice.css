@@ -1,8 +1,8 @@
 /* Spot the scam practice (Requirement 30). Builds on call.css: 20 px body, 32 px or larger headings, 64 px full width
-   buttons, 16 px between them, text #f4efdc on #0b120d (about 16:1). No animation and no sound. */
+   buttons, 16 px between them, text #14233f on #ffffff (about 15:1). No animation and no sound. */
 .pr .cs-heading { font-size: 2rem; }
 .pr-kind, .pr-ghost { display: flex; align-items: center; gap: 0.5em; font-weight: bold; }
-.pr-text { margin: 0; padding: 0.6em 0.8em; border-left: 6px solid var(--cs-brass); background: #131c15; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pr-text { margin: 0; padding: 0.6em 0.8em; border-left: 6px solid var(--cs-brass); background: #f4f8ff; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pr-missed { border: 2px solid var(--cs-brass); border-radius: 10px; padding: 0.5em 0.7em; font-weight: bold; }
 .pr .cs-btn.ck-link { text-decoration: none; display: flex; align-items: center; justify-content: center; color: var(--cs-text); }
 .pr .cs-actions .cs-btn-main { font-size: 1.3em; }

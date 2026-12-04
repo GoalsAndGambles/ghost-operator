@@ -119,7 +119,7 @@ for (const scheme of ['dark', 'light'] as const) {
     await expect(page.getByRole('heading', { name: 'Decision log' })).toBeVisible();
     await page.getByRole('button', { name: /Report ready, tap to file/ }).first().click();
     await expect(page.getByText('Made-up call. Do not file this.')).toBeVisible();
-    await page.getByRole('button', { name: 'Open card' }).first().click();
+    await page.locator('.call-row').first().click();
     await expect(page.getByText('Simulated call.').first()).toBeVisible();
     all.push(...(await samplePage(page, 'log')));
     for (const [name, ready] of [

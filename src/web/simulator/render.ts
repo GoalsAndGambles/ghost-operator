@@ -104,17 +104,12 @@ function phraseNote(result: SimCallResult, interactive: boolean): string {
   );
 }
 
-// interactive is false where the page cannot act on the buttons (the pitch page), so no dead button is drawn.
-export function renderVerdict(result: SimCallResult, scenarioId?: string, label = 'Verdict', interactive = true): string {
+// The body of the verdict: the engine decision, the notes for the clone and leaked code stories, the reasons and the grounding note.
+function verdictBody(result: SimCallResult, scenarioId: string | undefined, interactive: boolean): string {
   const d = result.decision;
   const clone = scenarioId === CLONE_ID && d.action !== 'connect';
-  const v = verdictFor(result);
   const guardWarned = connectedWithGuardWarning(result);
   return (
-    '<section class="panel verdict ' + v.css + '" aria-label="' + escapeHtml(label) + '">' +
-    '<div class="verdict-head">' + lampLabel(v.lamp, escapeHtml(v.lampText)) + '</div>' +
-    '<p class="verdict-word" id="verdict-word">' + escapeHtml(v.word) + '</p>' +
-    ghostGuide(clone ? CLONE_GUIDE : guideLine(result)) +
     '<h2 class="verdict-sub">Engine decision' + (guardWarned ? ' at screening' : '') + ': ' + escapeHtml(ACTION_WORDS[d.action] ?? d.action) + ' (risk ' + escapeHtml(d.risk) + ')</h2>' +
     (guardWarned ? '<p class="warn">Live guard warning: a scam sign was heard after you connected the call. The warning and its two buttons are on the call timeline.</p>' : '') +
     (clone ? cloneNote(result) : '') +
@@ -126,10 +121,56 @@ export function renderVerdict(result: SimCallResult, scenarioId?: string, label 
       : '') +
     '<p class="note">Every fact on the owner card below comes from the lookups or the caller\'s own words. ' +
     (result.reviewTextChecked ? 'The review text passed the grounding check.' : 'The review text FAILED the grounding check.') +
-    '</p></section>'
+    '</p>'
   );
 }
 
+function verdictHead(result: SimCallResult, scenarioId: string | undefined): string {
+  const v = verdictFor(result);
+  const clone = scenarioId === CLONE_ID && result.decision.action !== 'connect';
+  return (
+    '<div class="verdict-head">' + lampLabel(v.lamp, escapeHtml(v.lampText)) + '</div>' +
+    '<p class="verdict-word" id="verdict-word">' + escapeHtml(v.word) + '</p>' +
+    ghostGuide(clone ? CLONE_GUIDE : guideLine(result))
+  );
+}
+
+// interactive is false where the page cannot act on the buttons (the pitch page), so no dead button is drawn.
+export function renderVerdict(result: SimCallResult, scenarioId?: string, label = 'Verdict', interactive = true): string {
+  const v = verdictFor(result);
+  return (
+    '<section class="panel verdict ' + v.css + '" aria-label="' + escapeHtml(label) + '">' +
+    verdictHead(result, scenarioId) + verdictBody(result, scenarioId, interactive) + '</section>'
+  );
+}
+
+// The next step the first screen offers (Requirement 45.5). One button, and the words say what it does.
+export type NextStep = 'report' | 'card' | 'another';
+export function nextStepFor(result: SimCallResult): { readonly kind: NextStep; readonly label: string } {
+  if (result.report !== undefined) return { kind: 'report', label: 'Report ready, tap to file' };
+  if (result.decision.action === 'hold_for_owner' && result.call.decided === undefined) return { kind: 'card', label: 'Decide: open the review card' };
+  return { kind: 'another', label: 'Play another caller' };
+}
+
+// The first phone screen of a result: the lamp, the verdict word, the ghost guide line, one line of why and one next step.
+// Everything else is behind See the details (renderDetailsOpen in main.ts).
+export function renderResultTop(result: SimCallResult, scenarioId?: string): string {
+  const v = verdictFor(result);
+  const next = nextStepFor(result);
+  const why = result.decision.reasons[0] ?? 'The rules ran on what was found.';
+  return (
+    '<section class="panel verdict ' + v.css + '" aria-label="Verdict">' +
+    verdictHead(result, scenarioId) +
+    '<p class="why-line">' + escapeHtml(why) + '</p>' +
+    '<p class="next-step"><button type="button" class="btn" data-next="' + next.kind + '">' + escapeHtml(next.label) + '</button></p>' +
+    '</section>'
+  );
+}
+
+// The verdict details that sit inside See the details.
+export function renderVerdictDetails(result: SimCallResult, scenarioId?: string): string {
+  return '<section class="panel" aria-label="Why this verdict">' + verdictBody(result, scenarioId, true) + '</section>';
+}
 // The ghost is thinking while the transcript plays.
 export function renderScreening(): string {
   return '<section class="panel verdict" aria-label="Screening">' +

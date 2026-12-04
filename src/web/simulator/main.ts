@@ -11,7 +11,8 @@ import { buildReviewCard } from '../../owner/card.js';
 import { applyDecision, timeoutAction, HOLD_LIMIT_MS, isOwnerAction, type CallRecord } from '../../owner/calls.js';
 import type { SimCallInput, SimCallResult, SimTextResult } from '../../server/simulator.js';
 import type { SimScenario } from '../../server/sim-scenarios.js';
-import { renderVerdict, renderScreening, renderDecoyNote, renderStep, renderTextResult, CLONE_ID, LEAKED_ID } from './render.js';
+import { renderResultTop, renderVerdictDetails, renderScreening, renderDecoyNote, renderStep, renderTextResult, CLONE_ID, LEAKED_ID } from './render.js';
+import { badge, type IconName } from '../shared/icons.js';
 import { mountReportPanel } from '../owner/render-report.js';
 import { bringIntoView, startCallScreen, startTextScreen, type PlayHandle } from '../call/play.js';
 
@@ -67,6 +68,8 @@ function setPhoneMode(on: boolean): void {
 
 // What the visitor chose with the toggle stays chosen for the next callers on this page.
 let phonePref: boolean | undefined;
+// See the details starts closed. Once the visitor opens it, it stays open for the next callers on this page.
+let detailsPref = false;
 
 function wirePhoneToggle(): void {
   const b = $<HTMLButtonElement>('view-toggle');
@@ -88,6 +91,12 @@ function phoneDone(): void {
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
+// Back to the tiles, with the first tile focused.
+function pickAnother(): void {
+  $('pick').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  $<HTMLButtonElement>('scenario-buttons').querySelector<HTMLButtonElement>('.scenario-card')?.focus();
+}
+
 const SLOT_FIELDS: readonly { id: string; label: string }[] = [
   { id: 'name', label: 'Name (answer to "May I have your name?")' },
   { id: 'target', label: 'Who they want to reach' },
@@ -98,8 +107,8 @@ const SLOT_FIELDS: readonly { id: string; label: string }[] = [
 
 function formHtml(): string {
   return (
-    '<section class="panel" id="pick"><h2>Pick a caller</h2><p class="note">Everything here is simulated: fictional numbers, fixture lookups, no phone, no paid service. Tap a card and the operator takes the call. New here? <a href="/pitch.html">Watch the 2 minute pitch</a>.</p>' +
-    '<div id="scenario-buttons" class="scenario-grid"></div>' +
+    '<section class="panel" id="pick"><h2>Pick a caller</h2><p class="note">Everything here is simulated: fictional numbers, fixture lookups, no phone, no paid service. Tap a tile and the operator takes the call. New here? <a href="/pitch.html">Watch the 2 minute pitch</a>.</p>' +
+    '<div id="scenario-buttons" class="scenario-grid"></div><p id="pick-hint" class="pick-hint" aria-live="polite"></p>' +
     '<p><button id="own-toggle" type="button" class="small" aria-expanded="false" aria-controls="own-caller">Make your own caller</button></p></section>' +
     '<div id="own-caller" hidden>' +
     '<section class="panel"><h2>Edit the caller</h2>' +
@@ -120,30 +129,41 @@ function formHtml(): string {
   );
 }
 
-// Short one-line captions for the scenario cards. The full titles still come from the server.
-const CARD_CAPTIONS: Readonly<Record<string, { caption: string; lamp: string; kind: string }>> = {
-  'valid-code': { caption: 'Family gives the code and walks right in.', lamp: 'lamp-steady', kind: 'Call' },
-  'no-code': { caption: 'Wrong codes, still screened, never dropped.', lamp: 'lamp-blink-slow', kind: 'Call' },
-  'real-sounding': { caption: 'A clinic calls. You decide.', lamp: 'lamp-blink-slow', kind: 'Call' },
-  'soft-scam': { caption: 'Polite pitch. No decoy, your call.', lamp: 'lamp-blink-slow', kind: 'Call' },
-  'hard-scam': { caption: 'The scary one. Watch the ghost handle it.', lamp: 'lamp-cracked', kind: 'Call' },
-  'friendly-then-gift-cards': { caption: 'Sounds like the bank. Then asks for gift cards.', lamp: 'lamp-blink-slow', kind: 'Call' },
-  'voice-clone': { caption: 'Sounds like your grandson. Doesn\'t know the code.', lamp: 'lamp-dark', kind: 'Call' },
-  'leaked-code': { caption: 'A leaked code and a cloned voice. The family question stops it.', lamp: 'lamp-dark', kind: 'Call' },
-  'text-scam': { caption: 'A text with a link. Nothing is opened.', lamp: 'lamp-dark', kind: 'Text' },
-  'text-lookalike': { caption: 'A parcel text with a lookalike domain.', lamp: 'lamp-dark', kind: 'Text' },
+// Each tile: a short title (always part of the full title, so the name a screen reader says contains the words on the tile), an icon,
+// and a one line caption that is the tile's description and the hint under the selected tile. The full titles still come from the server.
+const CARD_CAPTIONS: Readonly<Record<string, { short: string; caption: string; icon: IconName; kind: string }>> = {
+  'valid-code': { short: 'Valid access code', caption: 'Family gives the code and walks right in.', icon: 'key', kind: 'Call' },
+  'no-code': { short: 'Caller without a code', caption: 'Wrong codes, still screened, never dropped.', icon: 'wrong', kind: 'Call' },
+  'real-sounding': { short: 'Real-sounding caller', caption: 'A clinic calls. You decide.', icon: 'calls', kind: 'Call' },
+  'soft-scam': { short: 'Soft scam', caption: 'Polite pitch. No decoy, your call.', icon: 'help', kind: 'Call' },
+  'hard-scam': { short: 'Hard scam', caption: 'The scary one. Watch the ghost handle it.', icon: 'scam', kind: 'Call' },
+  'friendly-then-gift-cards': { short: 'Friendly at first', caption: 'Sounds like the bank. Then asks for gift cards.', icon: 'decisions', kind: 'Call' },
+  'voice-clone': { short: 'Cloned family voice', caption: 'Sounds like your grandson. Doesn\'t know the code.', icon: 'confuse', kind: 'Call' },
+  'leaked-code': { short: 'Leaked code', caption: 'A leaked code and a cloned voice. The family question stops it.', icon: 'protect', kind: 'Call' },
+  'text-scam': { short: 'A scam text', caption: 'A text with a link. Nothing is opened.', icon: 'texts', kind: 'Text' },
+  'text-lookalike': { short: 'Lookalike delivery text', caption: 'A parcel text with a lookalike domain.', icon: 'where', kind: 'Text' },
+  'text-tap-lookalike': { short: 'Tap a lookalike link', caption: 'You tap a copycat link. The ghost checks it first.', icon: 'links', kind: 'Text' },
+  'text-approved-link': { short: 'Site you approved', caption: 'A clinic text with a link to an approved site.', icon: 'check', kind: 'Text' },
 };
 
-function cardHtml(s: SimScenario): string {
-  const c = CARD_CAPTIONS[s.id] ?? { caption: s.blurb, lamp: 'lamp-dark', kind: s.kind === 'text' ? 'Text' : 'Call' };
-  return (
-    '<button type="button" class="scenario-card" data-scenario="' + escapeHtml(s.id) + '" aria-label="' + escapeHtml(s.title) + '" aria-pressed="false">' +
-    '<span class="card-top"><span class="lamp ' + c.lamp + '" aria-hidden="true"></span><span class="tag">' + c.kind + '</span></span>' +
-    '<span class="card-title">' + escapeHtml(s.title) + '</span>' +
-    '<span class="card-line">' + escapeHtml(c.caption) + '</span></button>'
-  );
+function shortTitle(s: SimScenario): string {
+  return CARD_CAPTIONS[s.id]?.short ?? (s.title.split(' (')[0] ?? s.title);
 }
-function fillForm(input: SimCallInput): void {
+
+function captionOf(s: SimScenario): string {
+  return CARD_CAPTIONS[s.id]?.caption ?? s.blurb;
+}
+
+function cardHtml(s: SimScenario): string {
+  const c = CARD_CAPTIONS[s.id] ?? { short: shortTitle(s), caption: s.blurb, icon: 'calls' as IconName, kind: s.kind === 'text' ? 'Text' : 'Call' };
+  const descId = 'cap-' + s.id;
+  return (
+    '<button type="button" class="scenario-card" data-scenario="' + escapeHtml(s.id) + '" aria-label="' + escapeHtml(s.title) + '" aria-describedby="' + escapeHtml(descId) + '" aria-pressed="false">' +
+    badge(c.icon) +
+    '<span class="card-text"><span class="card-title" aria-hidden="true">' + escapeHtml(c.short) + '</span><span class="tag" aria-hidden="true">' + c.kind + '</span></span>' +
+    '<span class="visually-hidden" id="' + escapeHtml(descId) + '">' + escapeHtml(c.caption) + '</span></button>'
+  );
+}function fillForm(input: SimCallInput): void {
   $<HTMLInputElement>('f-number').value = input.number;
   $<HTMLSelectElement>('f-stir').value = input.lookups.stir;
   $<HTMLInputElement>('f-ftc').value = String(input.lookups.ftcCount);
@@ -253,6 +273,9 @@ function showOutput(): void {
 
 function markSelected(id: string | undefined): void {
   document.querySelectorAll<HTMLButtonElement>('.scenario-card').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset['scenario'] === id)));
+  const s = scenarios.find((x) => x.id === id);
+  const hint = document.getElementById('pick-hint');
+  if (hint) hint.textContent = s === undefined ? '' : shortTitle(s) + ': ' + captionOf(s);
 }
 
 async function playCall(scenarioId?: string): Promise<void> {
@@ -263,33 +286,44 @@ async function playCall(scenarioId?: string): Promise<void> {
   const result = r.result as SimCallResult;
   const out = $('output');
   out.innerHTML =
-    toggleHtml() + '<div class="result-top"><div id="decision"></div>' +
-    '<section class="panel transcript"><h2>The call</h2><p class="banner-sim"><strong>Simulated call.</strong>' + (scenarioId === CLONE_ID || scenarioId === LEAKED_ID ? ' These are typed words standing in for a cloned voice. No real voice, audio or model output is used.' : '') + '</p><ul class="chat" id="chat" tabindex="0" aria-label="Call transcript"></ul></section></div>' +
-    '<div id="guard-wrap" hidden></div><div id="owner-card-wrap"><section class="panel" id="owner-card"></section></div><div id="decoy"></div><div id="report"></div>' +
+    toggleHtml() + '<div class="result-top"><div id="decision"></div></div>' +
+    '<details id="see-details" class="see-details"><summary>See the details</summary><div class="see-details-body"><div id="verdict-details"></div>' +
+    '<section class="panel transcript"><h2>The call</h2><p class="banner-sim"><strong>Simulated call.</strong>' + (scenarioId === CLONE_ID || scenarioId === LEAKED_ID ? ' These are typed words standing in for a cloned voice. No real voice, audio or model output is used.' : '') + '</p><ul class="chat" id="chat" tabindex="0" aria-label="Call transcript"></ul></section>' +
+    '<div id="guard-wrap" hidden></div><div id="owner-card-wrap"><section class="panel" id="owner-card"></section></div><div id="decoy"></div><div id="report"></div></div></details>' +
     phoneHostHtml() + '<p><button id="again" type="button" class="small">Play another caller</button></p>' +
     '<p class="note">See what the owner sees after a call: <a class="btn-link" href="/owner.html?demo=1">Try the owner desk with demo data</a></p>';
   wirePhoneToggle();
+  const seeDetails = $<HTMLDetailsElement>('see-details');
+  seeDetails.open = detailsPref;
+  seeDetails.addEventListener('toggle', () => {
+    detailsPref = seeDetails.open;
+  });
   phone = startCallScreen($('phone-view'), result, { onDone: phoneDone });
   $('decision').innerHTML = renderScreening();
   $('decoy').hidden = true;
   $('report').hidden = true;
   $('owner-card').hidden = true;
-  $('again').addEventListener('click', () => {
-    $('pick').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
-    $<HTMLButtonElement>('scenario-buttons').querySelector<HTMLButtonElement>('.scenario-card')?.focus();
-  });
+  $('again').addEventListener('click', pickAnother);
   // In the phone view the call screen is what the visitor came to see: bring it to the top with its heading focused.
   if ($('output').classList.contains('phone-mode')) bringIntoView($('phone-view'));
   else showOutput();
   const chat = $('chat');
   const finish = (): void => {
     if (myRun !== runId) return;
-    $('decision').innerHTML = renderVerdict(result, scenarioId);
-    $('decision').querySelector<HTMLButtonElement>('button[data-play]')?.addEventListener('click', (e) => {
+    $('decision').innerHTML = renderResultTop(result, scenarioId);
+    $('verdict-details').innerHTML = renderVerdictDetails(result, scenarioId);
+    $('decision').querySelector<HTMLButtonElement>('button[data-next]')?.addEventListener('click', (e) => {
+      const kind = (e.currentTarget as HTMLButtonElement).dataset['next'];
+      if (kind === 'another') return pickAnother();
+      // The report and the review card sit inside See the details: open it, then go to the one that was asked for.
+      $<HTMLDetailsElement>('see-details').open = true;
+      $(kind === 'report' ? 'report' : 'owner-card').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    });
+    $('verdict-details').querySelector<HTMLButtonElement>('button[data-play]')?.addEventListener('click', (e) => {
       const target = (e.currentTarget as HTMLButtonElement).dataset['play'];
       if (target !== undefined) runScenario(target);
     });
-    $('decision').querySelector<HTMLButtonElement>('button[data-real-grandson]')?.addEventListener('click', () => {
+    $('verdict-details').querySelector<HTMLButtonElement>('button[data-real-grandson]')?.addEventListener('click', () => {
       // The same caller, now the real grandson who knows the phrase. The answer is filled in by the server, never sent from here.
       extras = { ...extras, realGrandson: true };
       void playCall(scenarioId).finally(() => {

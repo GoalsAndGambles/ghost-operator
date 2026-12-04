@@ -1,4 +1,4 @@
-﻿// The full view of the owner desk (Requirements 37.8 to 37.13 and 38.6, 38.7, 38.10): numbers, a protection level, charts and
+// The full view of the owner desk (Requirements 37.8 to 37.13 and 38.6, 38.7, 38.10): numbers, a protection level, charts and
 // panels, for the family helper. Pure HTML; every dynamic value is escaped and every number is read from the server's `desk`
 // data, so it is the same number the simple view shows. The charts are inline SVG, each with a text table.
 
@@ -73,9 +73,9 @@ export function renderProtection(p: Protection): string {
   return (
     '<section class="card protect" aria-labelledby="protect-h"><h3 id="protect-h">' + icon('check') + 'Protection level</h3>' +
     '<div class="grade-row"><svg class="gauge" viewBox="0 0 36 36" width="96" height="96" aria-hidden="true" focusable="false">' +
-    '<circle cx="18" cy="18" r="15.9" fill="none" stroke="#2b3a2f" stroke-width="3"/>' +
+    '<circle cx="18" cy="18" r="15.9" fill="none" stroke="#dfe6f5" stroke-width="3"/>' +
     '<circle cx="18" cy="18" r="15.9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="' + arc + ' 100" transform="rotate(-90 18 18)"/>' +
-    '<text x="18" y="23.5" text-anchor="middle" font-size="16" font-weight="bold" fill="#d1a94e">' + p.letter + '</text></svg>' +
+    '<text x="18" y="23.5" text-anchor="middle" font-size="16" font-weight="bold" fill="#1e3a8a">' + p.letter + '</text></svg>' +
     '<p class="grade-text"><strong class="grade-letter">Grade ' + p.letter + '</strong><br><span>' + p.score + ' of ' + p.outOf + ' checks are in place.</span></p></div>' +
     '<p class="card-link"><a href="#settings" data-goto-tab="settings">See what to raise</a></p></section>'
   );

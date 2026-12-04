@@ -3,15 +3,14 @@ inclusion: fileMatch
 fileMatchPattern: "src/web/**"
 ---
 
-# Haunted switchboard UI
+# Ghost Operator UI (senior first, light)
 
-- Look: a 1940s telephone switchboard at night. Brass jacks, cloth patch cords, small lamps above each jack, a headset hook. Deep green and brass on near-black, with a ghostly operator silhouette. All art made in code (CSS or SVG) or by us. No third-party logos, characters or copyrighted sounds or music.
-- Every effect means something:
-  - a lamp lights when a call is waiting on hold, and blinks faster as the 45 second limit nears
-  - pressing Connect plugs a patch cord from the caller's jack into the owner's jack
-  - Block pulls the cord and the lamp goes dark
-  - a failed caller ID shows as a flickering, cracked lamp
-- The review card reads top to bottom: caller ID verification, line type and carrier, caller name, number issued in, FTC complaints (unverified), what the caller said, suggested decision with reasons, then four big buttons.
-- Readability first: body text 16 px or more, contrast 4.5:1 or better, nothing only in color, captions for any audio.
-- `prefers-reduced-motion`: no flicker or cord animation, just state changes.
-- Phone first: the owner card works one-handed at 375 px wide, and the four buttons are at least 48 px tall.
+- Who it is for: an older owner on a phone, often with weaker eyesight, plus a family helper. If a 75 year old cannot read it at arm's length and know what to tap next, it is wrong.
+- One look on every page: the light theme of the simple desk (`docs/design/mockup-simple-home.png`). Page background #f4f8ff, white cards with soft shadows and 16 to 20 px rounded corners, navy text #14233f, the colored rounded icon badges from `src/web/shared/theme.css`, the friendly ghost with the headset. No dark or near-black page anywhere, no gold text on dark, no serif fonts. One font stack: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif.
+- The switchboard lives on as small touches, never as the page: a lamp dot that lights when someone is waiting, the "Number, please?" line, the ghost guide lines. Effects still mean something (a lamp lit for a held call, dark after a block, a cracked lamp for failed caller ID).
+- Sizes: body text 18 px or more (20 px in the simple desk and call screen), headings 28 px or more, buttons and tiles 56 px tall or more, 12 px or more between tap targets. Contrast 7:1 for body text where we can, never under 4.5:1. Nothing told only by color: every verdict has a word and an icon.
+- Answer first, details on request: every result screen shows the verdict, one short line of why, and the one next step in the first phone screen (390 x 844) without scrolling. Longer text sits behind "See the details". No page should need more than about 2 phone screens of scrolling before the user reaches what they came for.
+- Lists are short rows, not paragraphs: icon, who, verdict chip, plain time ("Today 3:24 AM", "Yesterday"), one line of why. Tap a row for the full card. Never show raw timestamps like 2026-12-04 03:24.
+- Plain words: "Blocked", "Rang through", "Sent to voicemail", "Held for you". No jargon on the senior views.
+- `prefers-reduced-motion`: no flicker or animation, just state changes.
+- Phone first: everything works one-handed at 375 px wide, with a bottom bar on the desk.

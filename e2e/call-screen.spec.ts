@@ -4,7 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CALL_PHONE_PORT, CALL_WIDE_PORT } from '../playwright.config';
 import { ratio } from './color';
-import { showPhone } from './phone-view';
+import { showPhone, openIncoming } from './phone-view';
 
 const SIZES = [
   { name: '375 by 812', width: 375, height: 812, port: CALL_PHONE_PORT },
@@ -126,7 +126,11 @@ for (const size of SIZES) {
       // Voicemail has no extra step and reaches the summary.
       await stage(page, 'your_turn').getByRole('button', { name: 'Send to voicemail' }).click();
       await expect(stage(page, 'after')).toBeVisible();
-      for (const h of ['What we found', 'What we did', 'What you should do', 'What happens next']) await expect(stage(page, 'after').locator('.cs-main > .plain-summary').getByText(h)).toBeVisible();
+      // The first screen leads with the verdict and one line of why; the four part summary is inside See the details (Requirement 45.5).
+      await expect(stage(page, 'after').locator('.cs-verdict-word')).toBeVisible();
+      await expect(stage(page, 'after').locator('.cs-main > .plain-summary')).toHaveCount(0);
+      await stage(page, 'after').locator('summary').click();
+      for (const h of ['What we found', 'What we did', 'What you should do', 'What happens next']) await expect(stage(page, 'after').locator('.cs-details-body .plain-summary').getByText(h)).toBeVisible();
       expectSenior(await measure(page), 'after the call');
       await stage(page, 'after').getByRole('button', { name: 'Done' }).click();
       await expect(page.locator('#phone-view .cs')).toHaveCount(0);
@@ -271,6 +275,7 @@ test.describe('the phone view toggle and the detailed view', () => {
     await expect(toggle).toHaveText('Detailed view');
     await toggle.click();
     await expect(page.locator('#phone-view')).toBeHidden();
+    await page.locator('#see-details > summary').click();
     await expect(page.locator('#owner-card-wrap')).toBeVisible({ timeout: 15_000 });
   });
 });
@@ -282,6 +287,7 @@ test.describe('a warning the owner cannot see does not take over the page', () =
   test('in the detailed view nothing is inert, and the warning opens when the phone view is shown', async ({ page }) => {
     await page.goto(`${base}/simulator.html`);
     await page.locator('.scenario-card[data-scenario="leaked-code"]').click();
+    await page.locator('#see-details > summary').click();
     await expect(page.locator('#owner-card-wrap')).toBeVisible({ timeout: 15_000 });
     // The warning has been pending for a while by now, in a view that is not on screen.
     await page.waitForTimeout(2500);
@@ -394,6 +400,7 @@ for (const size of SIZES) {
       await page.goto(`${base}/owner.html?demo=1`);
       await expect(page.getByRole('heading', { name: 'Decision log' })).toBeVisible();
       await expect(page.locator('#incoming')).toContainText('not your phone');
+      await openIncoming(page);
       const see = page.getByRole('button', { name: 'See an incoming call' });
 
       // 1. A held call: ghost, then your turn.
@@ -431,6 +438,7 @@ for (const size of SIZES) {
     test('See an incoming text plays the text screen', async ({ page }) => {
       const errors = watchErrors(page);
       await page.goto(`${base}/owner.html?demo=1`);
+      await openIncoming(page);
       await page.getByRole('button', { name: 'See an incoming text' }).click();
       await expect(d(page, 'text')).toBeVisible();
       await expect(d(page, 'text')).toContainText('We did not open the link');

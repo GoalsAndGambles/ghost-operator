@@ -1,7 +1,8 @@
 // Pure HTML for the owner dashboard tabs. Every dynamic value is escaped.
 
 import { escapeHtml } from './render.js';
-import { whenOwner } from './when.js';
+import { relativeWhen } from './when.js';
+import { badge, icon, type IconName } from '../shared/icons.js';
 import { plainAction } from '../shared/labels.js';
 import { renderFamilyPhrase, type FamilyPhraseOptions, type FamilyPhrasePageView } from './render-phrase.js';
 import type { LogEntry, PublicCode } from '../../owner/lists.js';
@@ -62,55 +63,77 @@ function when(ms: number): string {
   return new Date(ms).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
 }
 
-const ACTION_LABEL: Readonly<Record<string, string>> = {
-  connect: 'Connect',
-  voicemail: 'Voicemail',
-  callback: 'Callback',
-  block: 'Block',
-};
 
 // Plain buttons, not tabs, with a count on each: who the caller said they were (Requirement 33). A call with an
-// unanswered warning is always listed, whatever button is pressed.
+// unanswered warning is always listed, whatever button is pressed. One row of chips that scrolls sideways and never breaks a word (Requirement 45.6).
 function claimButtons(log: readonly LogEntry[], filter: ClaimFilter): string {
   const counts = claimCounts(log);
   return (
-    '<div class="claim-filter" role="group" aria-label="Who they say they are"><p class="note">Who they say they are:</p><p class="row">' +
+    '<div class="claim-filter" role="group" aria-label="Who they say they are"><p class="note">Who they say they are:</p><div class="chips">' +
     (['all', ...CLAIMS] as const)
-      .map((c) => '<button type="button" class="small" data-claim="' + c + '" aria-pressed="' + (c === filter) + '">' + CLAIM_LABEL[c] + ' (' + counts[c] + ')</button>')
+      .map((c) => '<button type="button" class="small chip" data-claim="' + c + '" aria-pressed="' + (c === filter) + '">' + CLAIM_LABEL[c] + ' (' + counts[c] + ')</button>')
       .join('') +
-    '</p></div>'
+    '</div></div>'
   );
 }
 
-export function renderLog(all: readonly LogEntry[], filter: ClaimFilter = 'all', offsetMinutes?: number): string {
+// The verdict chip: a word and an icon, never color alone. The words are the plain ones of the senior views.
+const VERDICT_CHIP: Readonly<Record<string, { readonly word: string; readonly cls: string; readonly icon: IconName }>> = {
+  connect: { word: 'Rang through', cls: 'chip-ok', icon: 'ring' },
+  block: { word: 'Blocked', cls: 'chip-bad', icon: 'blocked' },
+  voicemail: { word: 'Sent to voicemail', cls: 'chip-quiet', icon: 'voicemail' },
+  callback: { word: 'Callback', cls: 'chip-quiet', icon: 'calls' },
+};
+
+function oneLine(text: string, max = 90): string {
+  const t = text.replace(/\s+/g, ' ').trim();
+  return t.length <= max ? t : t.slice(0, max - 1).trimEnd() + '\u2026';
+}
+
+// What the old paragraph said and the row no longer shows: who decided, what the rules suggested, the code used and the reasons.
+// It stays in the row for a screen reader and the full card has the same facts for everyone else.
+function fineText(e: LogEntry): string {
+  const by = e.decidedBy === 'owner' ? 'you decided' : e.decidedBy === 'rules' ? 'decided right away by the rules' : e.decidedBy === 'caller' ? 'chosen by the caller' : 'decided by the 45 second rule';
+  return (
+    escapeHtml(by) + '. Suggested: ' + escapeHtml(plainAction(e.recommended)) + ' (risk ' + escapeHtml(e.risk) + ').' +
+    (e.codeName ? ' Access code used: ' + escapeHtml(e.codeName) + '.' : '') +
+    ' Says they are: ' + CLAIM_LABEL[e.claim] + '. ' + e.reasons.map(escapeHtml).join(' ')
+  );
+}
+
+// One compact row: icon badge, who, verdict chip, plain time, one short line of why. The whole row opens the full card.
+function callRow(e: LogEntry, offsetMinutes: number | undefined, nowMs: number): string {
+  const v = VERDICT_CHIP[e.action] ?? { word: plainAction(e.action), cls: 'chip-quiet', icon: 'calls' as IconName };
+  const label = CLAIM_LABEL[e.claim] as string | undefined;
+  const who = label !== undefined && e.claim !== 'unknown' ? label : e.number;
+  const when = relativeWhen(e.decidedAt, offsetMinutes, nowMs);
+  return (
+    '<li class="call-item"><button type="button" class="call-row" data-open-card="' + escapeHtml(e.callId) + '">' +
+    badge(v.icon) +
+    '<span class="call-main"><span class="call-top"><span class="call-who">' + escapeHtml(who) + '</span><span class="call-when">' + escapeHtml(when) + '</span></span>' +
+    '<span class="call-meta"><span class="chip-verdict ' + v.cls + '">' + icon(v.icon) + '<span>' + v.word + '</span></span>' +
+    '</span>' +
+    '<span class="call-why">' + escapeHtml(oneLine(e.headline)) + '</span>' +
+    (e.byText === undefined ? '' : '<span class="call-bytext">' + escapeHtml(e.byText) + '.</span>') +
+    '<span class="visually-hidden">' + fineText(e) + '</span></span></button>' +
+    (e.warning ? '<p class="call-warning"><strong>A scam warning on this call is still waiting for you.</strong></p>' : '') +
+    (e.reportReady
+      ? '<p class="call-report"><button type="button" class="small" data-open-report="' + escapeHtml(e.callId) + '">' + (e.filed.ftc !== undefined || e.filed.dnc !== undefined ? 'Report (marked filed)' : 'Report ready, tap to file') + '</button></p>'
+      : '') +
+    '</li>'
+  );
+}
+
+export function renderLog(all: readonly LogEntry[], filter: ClaimFilter = 'all', offsetMinutes?: number, nowMs: number = Date.now()): string {
   if (all.length === 0) return '<h2>Decision log</h2><p class="note">No decided calls yet.</p>';
   const log = filterLog(all, filter);
   const hidden = all.length - log.length;
   return (
     '<h2>Decision log</h2>' + claimButtons(all, filter) +
     (hidden > 0 ? '<p class="note" role="status">Showing ' + log.length + ' of ' + all.length + ' calls.</p>' : '') +
-    '<ul class="plain">' +
-    log
-      .map(
-        (e) =>
-          '<li><div><strong>' + escapeHtml(ACTION_LABEL[e.action] ?? e.action) + '</strong> for ' + escapeHtml(e.number) +
-          '<br><span class="headline">' + escapeHtml(e.headline) + '</span><br><span class="note">' + escapeHtml(whenOwner(e.decidedAt, offsetMinutes)) + ', ' +
-          (e.decidedBy === 'owner' ? 'you decided' : e.decidedBy === 'rules' ? 'decided right away by the rules' : e.decidedBy === 'caller' ? 'chosen by the caller' : 'decided by the 45 second rule') +
-          '. Suggested: ' + escapeHtml(plainAction(e.recommended)) + ' (risk ' + escapeHtml(e.risk) + ').' +
-          (e.codeName ? ' Access code used: ' + escapeHtml(e.codeName) + '.' : '') +
-          (e.byText === undefined ? '' : ' ' + escapeHtml(e.byText) + '.') +
-          ' Says they are: ' + CLAIM_LABEL[e.claim] + '.' +
-          '</span><br><span class="note">' + e.reasons.map(escapeHtml).join(' ') + '</span>' +
-          (e.warning ? '<br><strong>A scam warning on this call is still waiting for you.</strong>' : '') + '</div>' +
-          '<span class="row">' +
-          (e.reportReady ? '<button type="button" class="small" data-open-report="' + escapeHtml(e.callId) + '">' + (e.filed.ftc !== undefined || e.filed.dnc !== undefined ? 'Report (marked filed)' : 'Report ready, tap to file') + '</button>' : '') +
-          '<button type="button" class="small" data-open-card="' + escapeHtml(e.callId) + '">Open card</button></span></li>',
-      )
-      .join('') +
-    '</ul>'
+    '<ul class="call-list">' + log.map((e) => callRow(e, offsetMinutes, nowMs)).join('') + '</ul>'
   );
 }
-
 function listBlock(title: string, list: 'allow' | 'block', numbers: readonly string[], help: string): string {
   return (
     '<h3>' + title + '</h3><p class="note">' + help + '</p><ul class="plain">' +

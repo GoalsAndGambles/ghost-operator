@@ -755,3 +755,22 @@ Tasks 97 to 103 cover Requirement 39 (owner alerts, formatted and short, 2026-12
     - _Requirements: 44.1 to 44.7_
   - [x] 119.2 gate, e2e, eval unchanged, KIRO-LOG line
     - _Requirements: 44.8_
+
+- [x] 120. Light senior-first look on every page: spec and tests first
+  - [x] 120.1 Requirement 45 and this task list; e2e/senior-light.spec.ts written first and seen failing
+    - _Requirements: 45.10_
+- [x] 121. Light theme everywhere
+  - [x] 121.1 switchboard.css tokens become the light ones; call.css, check.css, practice.css, pitch.css, desk.css, month.css follow; no serif font
+    - _Requirements: 45.1, 45.2, 45.3_
+- [x] 122. Simulator answer first
+  - [x] 122.1 Compact two column tiles, result panel with the verdict first and the rest behind See the details
+    - _Requirements: 45.4, 45.5_
+- [x] 123. Recent calls rows and scrolling filter chips
+  - [x] 123.1 Compact rows, relative time, tap to open the card
+    - _Requirements: 45.6_
+- [x] 124. Call screen, setup, privacy, pitch and 404
+  - [x] 124.1 Light call and text screens, setup steps as cards, short privacy sections, light pitch and 404
+    - _Requirements: 45.7, 45.8_
+- [x] 125. Build close out
+  - [x] 125.1 Old color and layout tests updated, axe checks on every page, gate, e2e, eval unchanged, KIRO-LOG line
+    - _Requirements: 45.9, 45.10, 45.11_
