@@ -1,0 +1,20 @@
+Second pass on Requirement 45 (senior-first look): close the gaps the owner's A-grade review found at 390 x 844. Add tasks under Requirement 45 first, tests first, presentation only. Read .kiro/steering/switchboard-ui.md and docs/design/mockup-simple-home.png.
+
+Gaps found (Claude Code screenshots at 390 x 844 on commit 1f2383d):
+1. Simulator result and the phone view "After the call" stage: the verdict is the 4th thing on the screen. It sits under a "Simulated" box, an "After the call" heading with a check mark icon (reads as "good" even for a scam), and two lines of lamp text. The one line of why is the line type ("a number registered in Houston, TX, on an internet phone line") instead of the reason that mattered (arrest threat, gift cards, failed caller ID).
+2. Phone numbers show raw everywhere in the UI: +14045550155.
+3. Recent calls rows: the why line is cut with an ellipsis ("We put the call through right..."), a number wraps mid number ("+140455501 / 77"), and the "Report ready, tap to file" buttons sit between rows and break the list.
+4. The demo desk banner is two loose pieces at the top left: a "Demo: made up, nothing saved" pill and a separate "Leave the demo" button.
+5. The collapsed "Try a made-up call" block on Recent calls looks like a stray heading, not something to tap.
+6. Privacy is 3.5 phone screens with no summary.
+
+Do:
+1. Answer first on every result and call stage (simulator result, phone view stages, call screen): first the verdict word with its icon, large (32 px or more), in its verdict color; then one line of why taken from the decision's first plain reason (the strongest one the engine already gives, for example the pressure tactic or the failed caller ID check); then the caller as a formatted number and where it is registered; then the primary action. The "Simulated" note becomes one slim line chip (one line high at 390 px). The stage heading must not show a check mark for a scam or block: use the verdict icon, or no icon. The lamp line stays but goes below the actions or into the details.
+2. Format phone numbers for display only: US numbers as (404) 555-0155, others in readable international groups; numbers never break across lines (white-space: nowrap on the number). Keep raw E.164 in data attributes, links, API calls, logs and anything the tests pin for meaning.
+3. Recent calls rows: the why line wraps to at most 2 lines with no ellipsis (clamp only past 2 lines, and the full text stays in the row's accessible name); the report action becomes a small chip button inside its row ("Report ready"), same behavior.
+4. Demo banner: one slim full-width bar at the top: "Demo: made up, nothing saved" on the left and a "Leave demo" button on the right, 48 px tall or more, light amber background with navy text at 7:1.
+5. "Try a made-up call" becomes a full-width secondary button with an icon that opens the two demo buttons.
+6. Privacy: add "The short version" card at the top with 4 or 5 plain bullets taken from the page's own text (no new claims), then the full text below in collapsible sections, closed by default.
+7. Tests: e2e at 390 x 844: (a) on the simulator after "Hard scam" and after "Real-sounding caller", the verdict word is the first heading-level text in the result and is inside the viewport with its why line; (b) no displayed phone number in main matches /\+1\d{10}/ (attributes excluded); (c) no recent calls row text ends in an ellipsis character or "..."; (d) the demo banner is one element no taller than 72 px; (e) privacy is at most 1.6 viewport heights with sections closed. Unit tests for the number formatter (US, international, short or odd input returned unchanged).
+
+Rules: presentation only. Do not change engine decisions, reasons, eval labels, telephony, TwiML, API responses or alert emails. Keep every feature reachable and reduced motion. No em dashes. Run npm run gate (exit code, count) and npm run e2e (count); evals/results.json must not change; run npm run pitch-facts if its test asks. Add one line to docs/KIRO-LOG.md. Stop and summarize per item with what you measured.

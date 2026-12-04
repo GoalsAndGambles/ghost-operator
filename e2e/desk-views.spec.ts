@@ -1,4 +1,4 @@
-// The two owner desk views (Requirements 37 and 38) at 375 and 1280 px wide, on the demo desk (fictional data, a bare server). A new
+﻿// The two owner desk views (Requirements 37 and 38) at 375 and 1280 px wide, on the demo desk (fictional data, a bare server). A new
 // owner sees the simple view. Both views read the same numbers. No sideways scroll, visible focus, headings in order, real
 // labelled switches, the chart has its text table, and the simple view meets its size and contrast rules.
 import { expect, test, type Page } from '@playwright/test';
@@ -102,7 +102,7 @@ for (const size of SIZES) {
       await expect(bar(page).getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
       const line = page.locator('.demo-line');
       await expect(line).toContainText('Demo: made up, nothing saved');
-      await expect(line.getByRole('link', { name: 'Leave the demo' })).toBeVisible();
+      await expect(line.getByRole('link', { name: 'Leave demo' })).toBeVisible();
       await expect(page.getByText('Show the full view')).toHaveCount(0);
       await expect(page.getByText(/full view/i)).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'See an incoming call' })).toHaveCount(0);
@@ -164,19 +164,19 @@ for (const size of SIZES) {
       await tile('Verified family').click();
       await expect(page.getByRole('heading', { name: 'Verified family' })).toBeVisible();
       await expect(page.getByText('Neighbors (demo)')).toBeVisible();
-      await expect(page.locator('#tab-body').getByText('+14045550111')).toBeVisible();
+      await expect(page.locator('#tab-body').getByText('(404) 555-0111')).toBeVisible();
       await page.locator('#list-number').fill('+14045550177');
       await page.getByRole('button', { name: 'Add a number' }).click();
-      await expect(page.locator('#tab-body').getByText('+14045550177')).toBeVisible();
+      await expect(page.locator('#tab-body').getByText('(404) 555-0177')).toBeVisible();
       await page.getByRole('button', { name: 'Remove +14045550177' }).click();
-      await expect(page.locator('#tab-body').getByText('+14045550177')).toHaveCount(0);
+      await expect(page.locator('#tab-body').getByText('(404) 555-0177')).toHaveCount(0);
       expect((await demoState(page)).allow).not.toContain('+14045550177');
       await bar(page).getByRole('button', { name: 'Home' }).click();
 
       await tile('Blocked calls').click();
       await expect(page.getByRole('heading', { name: 'Blocked calls' })).toBeVisible();
       expect((await demoState(page)).block).toEqual(['+14045550155']);
-      await expect(page.locator('#tab-body').getByText('+14045550155').first()).toBeVisible();
+      await expect(page.locator('#tab-body').getByText('(404) 555-0155').first()).toBeVisible();
       expect(await noSideways(page)).toBe(true);
       expect(await headingsInOrder(page)).toEqual([]);
       await page.getByRole('button', { name: 'Unblock +14045550155' }).click();

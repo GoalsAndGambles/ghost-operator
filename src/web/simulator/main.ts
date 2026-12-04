@@ -1,8 +1,9 @@
-// Judge simulator page. Public, no login. The server plays the call through
+﻿// Judge simulator page. Public, no login. The server plays the call through
 // the real engine; this page shows the screening step by step, the decision
 // with its reasons, and the owner's review card with working buttons. All of it
 // is simulated and nothing is stored.
 import '../shared/switchboard.css';
+import '../shared/phone-display.js';
 import { masthead, cordSvg, pulledCordSvg } from '../shared/art.js';
 import { renderReviewCard, escapeHtml } from '../owner/render.js';
 import { renderGuardTimeline, wireGuardButtons, SIM_END_MESSAGE, SIM_KNOWN_MESSAGE } from '../owner/render-guard.js';

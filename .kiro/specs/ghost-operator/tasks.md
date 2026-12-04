@@ -1,4 +1,4 @@
-# Implementation plan: Ghost Operator (first draft)
+﻿# Implementation plan: Ghost Operator (first draft)
 
 Draft written outside Kiro on Nov 22, 2026. After approving requirements and design in Kiro, use Sync Files so Kiro rewrites this list. Kiro executes every task.
 
@@ -774,3 +774,21 @@ Tasks 97 to 103 cover Requirement 39 (owner alerts, formatted and short, 2026-12
 - [x] 125. Build close out
   - [x] 125.1 Old color and layout tests updated, axe checks on every page, gate, e2e, eval unchanged, KIRO-LOG line
     - _Requirements: 45.9, 45.10, 45.11_
+- [x] 126. Answer first, second pass: spec and tests first
+  - [x] 126.1 Requirement 45 criteria 12 to 18 and these tasks; tests/web/phone-format.test.ts, tests/web/call-render.test.ts additions and e2e/senior-light.spec.ts additions written first and seen failing
+    - _Requirements: 45.18_
+- [x] 127. Phone number formatter and display pass
+  - [x] 127.1 src/web/shared/phone.ts (pure), phone-display.ts (text nodes only), nowrap style, wired on the simulator, desk and pitch pages
+    - _Requirements: 45.13_
+- [x] 128. Verdict first on the call screen and the simulator result
+  - [x] 128.1 Heading is the verdict with its icon, then the first plain reason, the caller, a slim Simulated chip, the actions; lamp below; simulator detailed result in the same order
+    - _Requirements: 45.12_
+- [x] 129. Recent calls rows, demo banner and Try a made-up call
+  - [x] 129.1 No cut why line (2 line clamp), Report chip inside the row, one slim demo bar, a full width Try a made-up call button
+    - _Requirements: 45.14, 45.15, 45.16_
+- [x] 130. Privacy short version
+  - [x] 130.1 The short version card and closed sections
+    - _Requirements: 45.17_
+- [x] 131. Close out
+  - [x] 131.1 Gate, e2e, eval unchanged, pitch-facts if asked, KIRO-LOG line
+    - _Requirements: 45.18_

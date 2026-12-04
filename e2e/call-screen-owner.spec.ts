@@ -1,4 +1,4 @@
-// The call screen on the owner page and on the review link page (Requirement 28.1, 28.4, 28.5, 28.6, 28.14, 28.19).
+﻿// The call screen on the owner page and on the review link page (Requirement 28.1, 28.4, 28.5, 28.6, 28.14, 28.19).
 // A signed test caller waits on hold (no Twilio, no phone). The owner page polls and shows the call screen.
 // Fixture key and secret only. Nothing real is called.
 import { expect, test, type Page } from '@playwright/test';
@@ -35,7 +35,7 @@ test('a waiting call shows Your turn with the plain timer, the details card, and
   await expect(screen(page, 'your_turn')).toBeVisible({ timeout: 10_000 });
   await expect(screen(page, 'your_turn').locator('.cs-verdict-word')).toHaveText(/Looks real|Not sure|Likely a scam/);
   await expect(screen(page, 'your_turn').locator('.cs-timer')).toHaveText(/^If you do nothing, the call goes to voicemail in \d+ seconds?\.$/);
-  await expect(screen(page, 'your_turn')).toContainText('+14045550161');
+  await expect(screen(page, 'your_turn')).toContainText('(404) 555-0161');
 
   // The existing review card is in See the details, with its four buttons.
   await screen(page, 'your_turn').locator('summary').click();

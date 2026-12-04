@@ -1,4 +1,4 @@
-// The judge demo desk: the owner dashboard with fictional data, no owner key, on a server with
+﻿// The judge demo desk: the owner dashboard with fictional data, no owner key, on a server with
 // no environment variables at all. Run at a desktop and a phone width. Simulated data only.
 import { expect, test, type Page } from '@playwright/test';
 import { BARE_PORT, VOICE_PORT } from '../playwright.config';
@@ -65,7 +65,7 @@ for (const size of SIZES) {
 
       await page.getByRole('button', { name: 'Allow and block' }).click();
       await expect(page.getByRole('heading', { name: 'Allow and block lists' })).toBeVisible();
-      await expect(page.locator('#tab-body').getByText('+14045550111')).toBeVisible();
+      await expect(page.locator('#tab-body').getByText('(404) 555-0111')).toBeVisible();
 
       await page.getByRole('button', { name: 'Callbacks' }).click();
       await expect(page.getByRole('heading', { name: 'Callback list' })).toBeVisible();
@@ -97,11 +97,11 @@ for (const size of SIZES) {
       await page.locator('#list-number').fill('404 555 0123');
       await page.locator('#list-which').selectOption('allow');
       await page.getByRole('button', { name: 'Add', exact: true }).click();
-      await expect(page.locator('#tab-body').getByText('+14045550123')).toBeVisible();
+      await expect(page.locator('#tab-body').getByText('(404) 555-0123')).toBeVisible();
       await page.locator('#list-number').fill('404 555 0124');
       await page.locator('#list-which').selectOption('block');
       await page.getByRole('button', { name: 'Add', exact: true }).click();
-      await expect(page.locator('#tab-body').getByText('+14045550124')).toBeVisible();
+      await expect(page.locator('#tab-body').getByText('(404) 555-0124')).toBeVisible();
       await page.locator('#list-number').fill('not a number');
       await page.getByRole('button', { name: 'Add', exact: true }).click();
       await expect(page.locator('#list-error')).toContainText('not a phone number');
@@ -120,7 +120,7 @@ for (const size of SIZES) {
       // The sandbox survives a reload in the same tab, and is not the real desk.
       await page.reload();
       await page.getByRole('button', { name: 'Allow and block' }).click();
-      await expect(page.locator('#tab-body').getByText('+14045550123')).toBeVisible();
+      await expect(page.locator('#tab-body').getByText('(404) 555-0123')).toBeVisible();
     });
 
     test('a judge makes a one-time code: shown once with a line to copy, then only its name and state', async ({ page }) => {
@@ -171,11 +171,11 @@ test('a new tab gets its own sandbox', async ({ browser }) => {
   await pa.getByRole('button', { name: 'Allow and block' }).click();
   await pa.locator('#list-number').fill('404 555 0150');
   await pa.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(pa.locator('#tab-body').getByText('+14045550150')).toBeVisible();
+  await expect(pa.locator('#tab-body').getByText('(404) 555-0150')).toBeVisible();
   await pb.goto(`${BASE}/owner.html?demo=1`);
   await pb.getByRole('button', { name: 'Allow and block' }).click();
   await expect(pb.getByRole('heading', { name: 'Allow and block lists' })).toBeVisible();
-  await expect(pb.locator('#tab-body').getByText('+14045550150')).toHaveCount(0);
+  await expect(pb.locator('#tab-body').getByText('(404) 555-0150')).toHaveCount(0);
   await a.close();
   await b.close();
 });

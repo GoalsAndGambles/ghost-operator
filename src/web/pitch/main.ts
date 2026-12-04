@@ -1,7 +1,8 @@
-// The pitch page (Requirement 26). Wiring only: the DOM, one timer, keyboard, and the simulator loader.
+﻿// The pitch page (Requirement 26). Wiring only: the DOM, one timer, keyboard, and the simulator loader.
 // What each scene shows is decided in render.ts (and, for calls, by the real simulator API). Nothing
 // plays until the visitor presses Play. With reduced motion nothing plays at all.
 import '../shared/switchboard.css';
+import '../shared/phone-display.js';
 import './pitch.css';
 import factsJson from './facts.json';
 import type { PitchFacts } from '../../../scripts/pitch-facts-logic.mjs';

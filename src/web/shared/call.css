@@ -1,4 +1,4 @@
-/* The call screen (Requirement 28, light look from Requirement 45). Designed at 375 px wide, good at 1280 px. Sizes are in rem or em, so the
+﻿/* The call screen (Requirement 28, light look from Requirement 45). Designed at 375 px wide, good at 1280 px. Sizes are in rem or em, so the
    browser's text size and 200 percent zoom scale them. Base text 20 px, the verdict and warning headings 1.6em (32 px),
    buttons at least 4rem (72 px) tall and full width, 16 px or more between them.
    Palette on the call screen, with the contrast measured by e2e/call-screen.spec.ts:
@@ -136,3 +136,18 @@
 @media (prefers-reduced-motion: reduce) {
   .cs * { animation: none !important; transition: none !important; }
 }
+
+/* Answer first, second pass (Requirement 45.12): the verdict is the heading, in its color, 36 px at the base size. */
+.cs .cs-heading.cs-verdict { font-size: 1.8em; line-height: 1.15; }
+.cs .cs-heading .cs-verdict-word { font-size: 1em; }
+.cs .cs-heading.cs-verdict-low { color: #15803d; }
+.cs .cs-heading.cs-verdict-medium { color: #8a5a00; }
+.cs .cs-heading.cs-verdict-high { color: #b4402f; }
+.cs .cs-heading.cs-verdict .cs-shape { width: 1.2em; height: 1.2em; }
+.cs-why { font-size: 1.05em; }
+/* One slim line: the stage name and the Simulated chip, one line high. */
+.cs-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0.2em 0.6em; }
+.cs-stage { font-weight: bold; color: var(--cs-brass); white-space: nowrap; }
+.cs .cs-chip.banner-sim { display: inline-block; margin: 0; padding: 1px 12px; border-width: 2px; border-radius: 999px; line-height: 1.3; white-space: nowrap; }
+.cs-number .phone-num { font-weight: bold; }
+.cs-lamp { font-size: 1em; }

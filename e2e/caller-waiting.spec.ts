@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+﻿import { expect, test, type Page } from '@playwright/test';
 import { E2E_GHOST_NUMBER, E2E_OWNER_KEY, E2E_TWILIO_TOKEN, VOICE_PORT } from '../playwright.config';
 import { computeTwilioSignature } from '../src/server/twilio-signature';
 import { readFileSync } from 'node:fs';
@@ -67,7 +67,7 @@ test('owner page shows a Caller waiting banner and the review card when a call i
   await page.locator('#waiting .cs-details summary').click();
   const card = page.locator('#waiting article.card');
   await expect(card).toBeVisible();
-  await expect(card).toContainText(CALLER);
+  await expect(card).toContainText('(404) 555-0142');
   await expect(card.getByRole('button')).toHaveCount(4);
 
   await card.getByRole('button', { name: /voicemail/i }).click();

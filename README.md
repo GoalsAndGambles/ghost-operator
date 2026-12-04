@@ -5,6 +5,7 @@
 ## For judges: call it
 **Call +1 469-807-8709.** It is a real, live Ghost Operator line. Play a scammer ("This is Medicare, your benefits are suspended") or a real caller ("Hi, it's Dr. Lee's office"), answer its questions, and hear how it handles you. You will not reach a person: the owner gets an alert and decides, and if nobody decides you go to voicemail. Like every caller, you are told the call is screened by an automated assistant and may be recorded.
 
+- Every standout feature, why it matters and exactly how to try it: [`docs/JUDGES.md`](docs/JUDGES.md).
 - No phone handy? Open the live owner desk with demo data: https://ghost-operator-rk7r.onrender.com/owner.html?demo=1 (fictional calls, nothing saved), or play scam calls in the simulator: https://ghost-operator-rk7r.onrender.com/simulator.html
 - See how Kiro built it: `.kiro/specs/ghost-operator` (44 requirements in EARS, the task list), `.kiro/hooks`, `.kiro/steering`, `.kiro/agents`, the two bugfix specs, and `docs/KIRO-LOG.md`.
 - Limits so the line stays usable: 60 screened calls an hour line wide, 10 an hour and 20 a day per number, 3 wrong access codes lock a number for a day. See `docs/CAPS.md`.

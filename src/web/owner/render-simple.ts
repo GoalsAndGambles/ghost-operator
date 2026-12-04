@@ -1,4 +1,4 @@
-// The simple view of the owner desk (Requirements 37.3 to 37.7 and 38.1 to 38.5): a calm page for an older owner. A greeting,
+﻿// The simple view of the owner desk (Requirements 37.3 to 37.7 and 38.1 to 38.5): a calm page for an older owner. A greeting,
 // a banner with the ghost and one plain status line, seven big tiles, and a bottom bar. Every tile opens a feature that
 // already exists. There is no link to the full view on these pages; the switch is on the Profile page. Pure HTML; every
 // dynamic value is escaped, and every number comes from the server (data.desk), never counted here.
@@ -92,9 +92,9 @@ function renderHelpTop(t: TrustedPageView | undefined): string {
 
 // The demo desk only: plays a made-up call or text on the call screen. Drawn on the Recent calls page, the Profile page and
 // the full view Decision log (Requirement 38.9).
-export function renderIncoming(level: 2 | 3 = 3): string {
+export function renderIncoming(_level: 2 | 3 = 3): string {
   return (
-    '<details class="incoming" id="incoming" open><summary><h' + level + ' id="incoming-h">Try a made-up call</h' + level + '></summary>' +
+    '<details class="incoming" id="incoming" open><summary class="incoming-btn">' + icon('calls') + '<span>Try a made-up call</span></summary>' +
     '<p class="note">This plays a made-up call on the call screen: the page you open from an alert. It is not your phone\'s own call screen, and nothing is placed or saved.</p>' +
     '<p class="row"><button id="see-call" type="button" class="small primary">See an incoming call</button> <button id="see-text" type="button" class="small">See an incoming text</button></p></details>'
   );

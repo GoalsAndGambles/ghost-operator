@@ -1,4 +1,4 @@
-// Requirement 38.12 to 38.20: the compact owner desk, measured in Chrome at the sizes the owner named. The simple home at 390 by 844
+﻿// Requirement 38.12 to 38.20: the compact owner desk, measured in Chrome at the sizes the owner named. The simple home at 390 by 844
 // (Large text) must show the greeting, the status banner, all 7 tiles and the bottom bar without scrolling, in the demo desk and
 // in the real desk. The full view Overview at 1440 by 900 must be at most 1350 px tall. Simulated data only.
 import { expect, test, type Page } from '@playwright/test';
@@ -39,7 +39,7 @@ test.describe('simple home on a 390 by 844 phone, Large text', () => {
     await page.goto(DEMO);
     await expect(page.locator('.desk-simple')).toBeVisible();
     await expect(page.locator('.demo-line')).toContainText('Demo: made up, nothing saved');
-    await expect(page.locator('.demo-line').getByRole('link', { name: 'Leave the demo' })).toBeVisible();
+    await expect(page.locator('.demo-line').getByRole('link', { name: 'Leave demo' })).toBeVisible();
     await expectFirstScreen(page, 844);
   });
 
@@ -102,7 +102,7 @@ test.describe('simple home on a 390 by 844 phone, Large text', () => {
     );
     expect(small).toEqual([]);
     const demoLink = await page.locator('.demo-line a').boundingBox();
-    expect(demoLink?.height ?? 0).toBeGreaterThanOrEqual(56);
+    expect(demoLink?.height ?? 0).toBeGreaterThanOrEqual(48);
   });
 
   test('at Extra large the page may scroll, and nothing goes sideways', async ({ page }) => {

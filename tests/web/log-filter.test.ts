@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+﻿import { describe, expect, it } from 'vitest';
 import { renderLog } from '../../src/web/owner/render-dashboard.js';
 import type { LogEntry } from '../../src/owner/lists.js';
 import type { Claim } from '../../src/owner/claims.js';
@@ -55,19 +55,19 @@ describe('the decision log filter buttons', () => {
     expect(r0).toMatch(/Today \d{1,2}:\d{2} (AM|PM)/);
     expect(html).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     // An unknown caller is shown by number, a known claim by its label first.
-    expect(text(r1)).toContain('+14045550008');
+    expect(text(r1)).toContain('(404) 555-0008');
     expect(text(r0)).toContain('Bank');
     expect(text(r0)).not.toContain('+14045550007');
     expect(text(html)).not.toContain('Open card');
   });
 
-  it('keeps the filter as one row of chips, and never cuts a long reason into a paragraph', () => {
+  it('keeps the filter as one row of chips, and keeps a long reason whole (CSS clamps it past two lines, no ellipsis in the text)', () => {
     const long = { ...entry('9', 'bank'), headline: 'word '.repeat(60) };
     const html = renderLog([long]);
     expect(html).toContain('<div class="chips">');
     expect(html).not.toContain('<p class="row">');
     const why = /<span class="call-why">([^<]*)<\/span>/.exec(html)?.[1] ?? '';
-    expect(why.length).toBeLessThanOrEqual(90);
-    expect(why.endsWith('\u2026')).toBe(true);
+    expect(why).toBe(long.headline.trim());
+    expect(why).not.toContain('\u2026');
   });
 });

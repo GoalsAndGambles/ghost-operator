@@ -1,9 +1,10 @@
-// Pure HTML for the owner dashboard tabs. Every dynamic value is escaped.
+﻿// Pure HTML for the owner dashboard tabs. Every dynamic value is escaped.
 
 import { escapeHtml } from './render.js';
 import { relativeWhen } from './when.js';
 import { badge, icon, type IconName } from '../shared/icons.js';
 import { plainAction } from '../shared/labels.js';
+import { phoneHtml } from '../shared/phone.js';
 import { renderFamilyPhrase, type FamilyPhraseOptions, type FamilyPhrasePageView } from './render-phrase.js';
 import type { LogEntry, PublicCode } from '../../owner/lists.js';
 import { CLAIMS, CLAIM_LABEL, claimCounts, filterLog, type ClaimFilter } from '../../owner/claims.js';
@@ -85,9 +86,9 @@ const VERDICT_CHIP: Readonly<Record<string, { readonly word: string; readonly cl
   callback: { word: 'Callback', cls: 'chip-quiet', icon: 'calls' },
 };
 
-function oneLine(text: string, max = 90): string {
-  const t = text.replace(/\s+/g, ' ').trim();
-  return t.length <= max ? t : t.slice(0, max - 1).trimEnd() + '\u2026';
+// The whole why line, only with its spaces tidied. CSS clamps it past two lines; the full text stays in the row for a screen reader.
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
 }
 
 // What the old paragraph said and the row no longer shows: who decided, what the rules suggested, the code used and the reasons.
@@ -105,12 +106,13 @@ function fineText(e: LogEntry): string {
 function callRow(e: LogEntry, offsetMinutes: number | undefined, nowMs: number): string {
   const v = VERDICT_CHIP[e.action] ?? { word: plainAction(e.action), cls: 'chip-quiet', icon: 'calls' as IconName };
   const label = CLAIM_LABEL[e.claim] as string | undefined;
-  const who = label !== undefined && e.claim !== 'unknown' ? label : e.number;
+  const who = label !== undefined && e.claim !== 'unknown' ? escapeHtml(label) : phoneHtml(e.number);
   const when = relativeWhen(e.decidedAt, offsetMinutes, nowMs);
+  const filed = e.filed.ftc !== undefined || e.filed.dnc !== undefined;
   return (
     '<li class="call-item"><button type="button" class="call-row" data-open-card="' + escapeHtml(e.callId) + '">' +
     badge(v.icon) +
-    '<span class="call-main"><span class="call-top"><span class="call-who">' + escapeHtml(who) + '</span><span class="call-when">' + escapeHtml(when) + '</span></span>' +
+    '<span class="call-main"><span class="call-top"><span class="call-who">' + who + '</span><span class="call-when">' + escapeHtml(when) + '</span></span>' +
     '<span class="call-meta"><span class="chip-verdict ' + v.cls + '">' + icon(v.icon) + '<span>' + v.word + '</span></span>' +
     '</span>' +
     '<span class="call-why">' + escapeHtml(oneLine(e.headline)) + '</span>' +
@@ -118,7 +120,7 @@ function callRow(e: LogEntry, offsetMinutes: number | undefined, nowMs: number):
     '<span class="visually-hidden">' + fineText(e) + '</span></span></button>' +
     (e.warning ? '<p class="call-warning"><strong>A scam warning on this call is still waiting for you.</strong></p>' : '') +
     (e.reportReady
-      ? '<p class="call-report"><button type="button" class="small" data-open-report="' + escapeHtml(e.callId) + '">' + (e.filed.ftc !== undefined || e.filed.dnc !== undefined ? 'Report (marked filed)' : 'Report ready, tap to file') + '</button></p>'
+      ? '<p class="call-report"><button type="button" class="chip-report" data-open-report="' + escapeHtml(e.callId) + '" aria-label="' + (filed ? 'Report (marked filed)' : 'Report ready, tap to file') + '">' + icon('report') + '<span>' + (filed ? 'Marked filed' : 'Report ready') + '</span></button></p>'
       : '') +
     '</li>'
   );

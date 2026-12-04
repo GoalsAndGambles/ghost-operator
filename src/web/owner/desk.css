@@ -1,4 +1,4 @@
-/* The owner desk, two views (Requirements 37 and 38).
+﻿/* The owner desk, two views (Requirements 37 and 38).
    Simple view: light, high contrast (dark text on a light page, 7:1 or better), text 20 px or more, every control 56 px or
    taller, one column on a phone, colored rounded icon badges. Full view: the switchboard colors, a left menu on wide screens
    and a top menu on phones. Layout ideas came from the owner's two mockups; no name, number or picture is copied.
@@ -13,11 +13,13 @@ section.panel#dashboard.is-simple { background: transparent; border: 0; box-shad
   display: inline-block; margin: 0 0 8px; padding: 4px 12px; border: 2px dashed var(--brass); border-radius: 8px;
   color: var(--text); font-weight: bold;
 }
-/* The demo notice: one short line above the dashboard, a small chip and the Leave the demo link (Requirement 38.9, 38.14). */
-.demo-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0 0 6px; font-weight: bold; }
-.demo-line span { padding: 2px 10px; border: 2px solid var(--brass); border-radius: 999px; font-size: 1rem; }
-.demo-line a.btn-link { min-height: 56px; display: inline-flex; align-items: center; padding: 4px 10px; font-size: 1rem; }
-
+/* The demo notice (Requirement 45.15): one slim full width bar. The notice on the left, Leave demo on the right, navy on light amber (about 13:1). */
+.demo-line {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; box-sizing: border-box; width: 100%; min-height: 52px; margin: 0 0 8px; padding: 4px 8px 4px 14px;
+  background: #fff1c2; color: #14233f; border: 2px solid #e0b84a; border-radius: 14px; font-weight: bold; line-height: 1.2;
+}
+.demo-line span { padding: 0; border: 0; font-size: 1rem; }
+.demo-line a.btn-link { flex: none; min-height: 48px; display: inline-flex; align-items: center; padding: 4px 14px; font-size: 1rem; color: #14233f; background: #fff; border: 2px solid #14233f; border-radius: 12px; text-decoration: none; }
 /* The simple home on a phone: the page header is replaced by the top bar inside the desk, the desk comes first, and the other
    panels of the real owner page (Just looking, Call alerts, No call to review) come after it. A caller waiting, a live guard
    warning and an opened review link stay above (Requirement 38.14). */
@@ -262,12 +264,13 @@ a.big-link { display: inline-block; padding: 14px 20px; border: 3px solid #1d4ed
 .claim-filter .note { margin: 0 0 4px; }
 ul.call-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .desk-simple .call-list + .incoming { margin-top: 16px; }
-.call-item { margin: 0; padding: 0; border: 0; display: block; }
+.call-item { margin: 0; padding: 0; display: block; background: #fff; border: 2px solid #c9d6ee; border-radius: 18px; box-shadow: 0 2px 8px rgb(20 35 63 / 0.08); }
+.call-item:hover { border-color: #1d4ed8; }
 .call-row {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 72px; padding: 8px 10px; text-align: left; cursor: pointer;
-  font: inherit; font-size: 1rem; color: #14233f; background: #fff; border: 2px solid #c9d6ee; border-radius: 18px; box-shadow: 0 2px 8px rgb(20 35 63 / 0.08);
+  font: inherit; font-size: 1rem; color: #14233f; background: transparent; border: 0; border-radius: 16px;
 }
-.call-row:hover { border-color: #1d4ed8; background: #f1f6ff; }
+.call-row:hover { background: #f1f6ff; }
 .call-row .badge { width: 44px; height: 44px; border-radius: 13px; }
 .call-row .badge-svg { width: 28px; height: 28px; }
 .call-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
@@ -275,14 +278,17 @@ ul.call-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; fle
 .call-who { font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; min-width: 0; }
 .call-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
 .call-when { color: #33415a; white-space: nowrap; }
-.call-why { color: #33415a; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; line-clamp: 1; -webkit-box-orient: vertical; }
+.call-why { color: #33415a; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
 .chip-verdict { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border: 2px solid currentColor; border-radius: 999px; font-weight: 800; white-space: nowrap; background: #fff; }
 .chip-verdict .icon { width: 20px; height: 20px; flex: none; }
 .chip-ok { color: #15803d; }
 .chip-bad { color: #b4402f; }
 .chip-quiet { color: #33415a; }
-.call-warning { margin: 6px 0 0; padding: 6px 12px; border-left: 6px solid #b4402f; color: #7a2600; background: #fdece6; border-radius: 0 12px 12px 0; }
-.call-report { margin: 8px 0 0; }
+.call-warning { margin: 0 8px 8px; padding: 6px 12px; border-left: 6px solid #b4402f; color: #7a2600; background: #fdece6; border-radius: 0 12px 12px 0; }
+.call-report { margin: 0 12px 10px; }
+/* Report ready: a small chip button inside its row (Requirement 45.14). */
+.chip-report { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; font: inherit; font-weight: 800; color: #fff; background: #1d4ed8; border: 2px solid #1e3a8a; border-radius: 999px; cursor: pointer; }
+.chip-report .icon { width: 20px; height: 20px; flex: none; }
 
 /* Phones: rows use 18 px text and a smaller badge so the verdict chip and the time share a line. */
 @media (max-width: 480px) {
@@ -305,3 +311,13 @@ details.incoming > summary h2, details.incoming > summary h3 { display: inline; 
 details.incoming:not([open]) { padding-top: 0; padding-bottom: 0; }
 
 .call-bytext { color: #33415a; font-weight: bold; }
+
+/* Try a made-up call (Requirement 45.16): a full width secondary button with an icon, never a bare heading. */
+details.incoming > summary.incoming-btn {
+  display: flex; align-items: center; justify-content: center; gap: 10px; box-sizing: border-box; width: 100%; min-height: 56px; padding: 0 16px;
+  font-weight: 800; color: #14233f; background: #fff; border: 2px solid #1d4ed8; border-radius: 16px; list-style: none; cursor: pointer;
+}
+details.incoming > summary.incoming-btn::-webkit-details-marker { display: none; }
+details.incoming > summary.incoming-btn .icon { width: 28px; height: 28px; flex: none; color: #1d4ed8; }
+details.incoming[open] > summary.incoming-btn { margin-bottom: 10px; }
+.desk-simple details.incoming { padding: 0; background: transparent; border: 0; }

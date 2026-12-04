@@ -1,9 +1,11 @@
-// Pure HTML pieces for the judge simulator. Everything dynamic is escaped.
+﻿// Pure HTML pieces for the judge simulator. Everything dynamic is escaped.
 
 import { escapeHtml } from '../owner/render.js';
 import type { SimCallResult, SimStep, SimTextResult } from '../../server/simulator.js';
 import { ghostGuide, lampLabel } from '../shared/art.js';
 import { renderSummary } from '../shared/summary.js';
+import { phoneHtml } from '../shared/phone.js';
+import { icon, type IconName } from '../shared/icons.js';
 import { parseStallBank, pickStallLine, type StallLine } from '../../decoy/stall.js';
 import stallBankJson from '../../../config/stall-bank.json';
 
@@ -152,21 +154,36 @@ export function nextStepFor(result: SimCallResult): { readonly kind: NextStep; r
   return { kind: 'another', label: 'Play another caller' };
 }
 
-// The first phone screen of a result: the lamp, the verdict word, the ghost guide line, one line of why and one next step.
+const VERDICT_ICON: Readonly<Record<string, IconName>> = {
+  'verdict-connect': 'check',
+  'verdict-hold': 'ring',
+  'verdict-voicemail': 'voicemail',
+  'verdict-block': 'blocked',
+};
+
+// The first phone screen of a result (Requirement 45.12): the verdict word with its icon, one line of why, the caller as a
+// formatted number with where it is registered, the Simulated chip and one next step. The ghost line and the lamp come after.
 // Everything else is behind See the details (renderDetailsOpen in main.ts).
 export function renderResultTop(result: SimCallResult, scenarioId?: string): string {
   const v = verdictFor(result);
   const next = nextStepFor(result);
   const why = result.decision.reasons[0] ?? 'The rules ran on what was found.';
+  const clone = scenarioId === CLONE_ID && result.decision.action !== 'connect';
+  const area = result.signals.issuedIn;
   return (
     '<section class="panel verdict ' + v.css + '" aria-label="Verdict">' +
-    verdictHead(result, scenarioId) +
+    '<div class="verdict-line">' + icon(VERDICT_ICON[v.css] ?? 'check') +
+    '<p class="verdict-word" role="heading" aria-level="2" id="verdict-word">' + escapeHtml(v.word) + '</p></div>' +
     '<p class="why-line">' + escapeHtml(why) + '</p>' +
+    '<p class="who-line"><strong>Caller</strong> ' + phoneHtml(result.signals.from) +
+    (area === undefined || area === '' ? '' : '<span class="who-area">Number registered in ' + escapeHtml(area) + '</span>') + '</p>' +
+    '<p class="cs-meta"><span class="cs-chip banner-sim"><strong>Simulated</strong></span></p>' +
     '<p class="next-step"><button type="button" class="btn" data-next="' + next.kind + '">' + escapeHtml(next.label) + '</button></p>' +
+    ghostGuide(clone ? CLONE_GUIDE : guideLine(result)) +
+    '<div class="verdict-head">' + lampLabel(v.lamp, escapeHtml(v.lampText)) + '</div>' +
     '</section>'
   );
 }
-
 // The verdict details that sit inside See the details.
 export function renderVerdictDetails(result: SimCallResult, scenarioId?: string): string {
   return '<section class="panel" aria-label="Why this verdict">' + verdictBody(result, scenarioId, true) + '</section>';

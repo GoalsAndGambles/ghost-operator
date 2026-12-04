@@ -1,6 +1,7 @@
 ﻿// Owner page. The review card opens from a signed link (#review=<token>). The
 // dashboard (log, lists, callbacks, codes) opens with the owner key.
 import '../shared/switchboard.css';
+import '../shared/phone-display.js';
 import { masthead, cordSvg, pulledCordSvg } from '../shared/art.js';
 import type { ReviewCard } from '../../owner/card.js';
 import { renderReviewCard, escapeHtml } from './render.js';
@@ -146,7 +147,7 @@ function mountIncoming(): void {
 if (root && isDemoUrl(window.location.search)) {
   // The judge demo desk: fictional data in a sandbox, no owner key, no call alerts, no live calls.
   root.innerHTML = masthead('Owner desk (demo)', true) +
-    '<p class="demo-line" aria-label="Demo notice"><span>' + DEMO_NOTICE + '</span> <a class="btn-link" href="/owner.html">Leave the demo</a></p>' +
+    '<div class="demo-line" role="group" aria-label="Demo notice"><span>' + DEMO_NOTICE + '</span><a class="btn-link" href="/owner.html">Leave demo</a></div>' +
     '<div id="desk-phone" role="region" aria-live="off" aria-label="Call screen (simulated)" hidden></div>' +
     '<section class="panel" id="dashboard"></section>' +
     '<footer class="small-links"><a href="/privacy.html">Privacy</a> <a href="/practice.html">Spot the scam practice</a></footer>';  mountIncoming();

@@ -1,4 +1,4 @@
-// Pure HTML for the call screen (Requirement 28). One stage on screen at a time. Every dynamic value is
+﻿// Pure HTML for the call screen (Requirement 28). One stage on screen at a time. Every dynamic value is
 // escaped, nothing here touches the DOM, and no decision text is made here: the verdict, the why, the
 // timeout rule and the guard words come from the review card, the plain summary and labels.ts.
 //
@@ -10,6 +10,7 @@ import { CALL_BACK_ADVICE } from '../../engine/guard.js';
 import { escapeHtml as esc } from '../owner/render.js';
 import { END_LABEL, KNOWN_LABEL, NEVER_HANGS_UP } from '../owner/render-guard.js';
 import { ghostIcon, lampLabel } from '../shared/art.js';
+import { phoneHtml } from '../shared/phone.js';
 import { plainChoice, plainGuardLine, plainLamp, plainStatusFor, plainTextVerdict, plainTimeout, plainVerdict, verdictShape, type VerdictShape } from '../shared/labels.js';
 import questionsJson from '../../../config/questions.json';
 
@@ -104,7 +105,7 @@ function lampHtml(card: ReviewCard): string {
 function numberHtml(card: ReviewCard): string {
   const area = areaOf(card);
   return (
-    '<p class="cs-number"><span class="cs-label">Caller</span> <strong>' + esc(card.callerNumber) + '</strong></p>' +
+    '<p class="cs-number"><span class="cs-label">Caller</span> <strong>' + phoneHtml(card.callerNumber) + '</strong></p>' +
     (area === undefined ? '' : '<p class="cs-area">Number registered in ' + esc(area) + '</p>')
   );
 }
@@ -119,8 +120,9 @@ export function statusOf(lines: readonly ScreenLine[]): string {
   return plainStatusFor(last?.text, BANK);
 }
 
+// The strongest plain reason the engine already gives (Requirement 45.12), then the first found fact, then a plain fallback.
 function why(card: ReviewCard): string {
-  return card.summary.found[0]?.text ?? 'We could not read any facts for this call.';
+  return card.suggestion.reasons[0] ?? card.summary.found[0]?.text ?? 'We could not read any facts for this call.';
 }
 
 function btn(cls: string, attrs: string, label: string, disabled = false): string {
@@ -133,18 +135,29 @@ function detailsBlock(v: CallScreenView): string {
 
 function ghostBody(v: CallScreenView): string {
   return (
-    lampHtml(v.card) + numberHtml(v.card) +
+    numberHtml(v.card) + metaHtml(v.card, 'ghost') +
     '<p class="cs-status" role="status">' + esc(statusOf(v.lines)) + '</p>' +
     '<ol class="cs-lines" aria-label="What has been said so far">' + v.lines.map(renderLine).join('') + '</ol>' +
-    '<div class="cs-actions">' + btn('cs-btn-quiet', 'data-choice="voicemail"', 'Send to voicemail', v.busy === true) + '</div>'
+    '<div class="cs-actions">' + btn('cs-btn-quiet', 'data-choice="voicemail"', 'Send to voicemail', v.busy === true) + '</div>' +
+    lampHtml(v.card)
   );
 }
 
-function verdictHtml(card: ReviewCard): string {
+// The verdict is the heading (Requirement 45.12): its icon is the verdict shape, so a scam or a block never shows a check mark.
+function verdictHeading(card: ReviewCard): string {
   const risk = card.suggestion.risk;
   return (
-    '<p class="cs-verdict cs-verdict-' + esc(risk) + '">' + shape(verdictShape(risk)) + '<span class="cs-verdict-word">' + esc(plainVerdict(risk)) + '</span></p>' +
+    '<h2 class="cs-heading cs-verdict cs-verdict-' + esc(risk) + '" id="cs-heading" tabindex="-1">' + shape(verdictShape(risk)) +
+    '<span class="cs-verdict-word">' + esc(plainVerdict(risk)) + '</span></h2>' +
     '<p class="cs-why">' + esc(why(card)) + '</p>'
+  );
+}
+
+// One slim line under the caller: the stage name and, for a made-up call, the Simulated chip.
+function metaHtml(card: ReviewCard, stage: Exclude<CallStage, 'warning'>): string {
+  return (
+    '<p class="cs-meta">' + (stage === 'your_turn' || stage === 'after' ? '<span class="cs-stage">' + esc(STAGE_HEADING[stage]) + '</span>' : '') +
+    (card.simulated ? '<span class="cs-chip banner-sim"><strong>Simulated</strong></span>' : '') + '</p>'
   );
 }
 
@@ -152,7 +165,7 @@ function turnBody(v: CallScreenView): string {
   const card = v.card;
   if (v.confirming) {
     return (
-      verdictHtml(card) +
+      verdictHeading(card) +
       '<div class="cs-confirm" role="group" aria-labelledby="cs-confirm-title"><h3 id="cs-confirm-title" tabindex="-1">Block this number?</h3>' +
       '<p>Only block if you are sure. A real caller will not get through.</p>' +
       '<div class="cs-actions">' + btn('cs-btn-danger', 'data-confirm="yes"', 'Yes, block', v.busy === true) + btn('cs-btn-quiet', 'data-confirm="no"', 'No, go back') + '</div></div>'
@@ -160,32 +173,31 @@ function turnBody(v: CallScreenView): string {
   }
   const order = choiceOrder(card.suggestion.risk, card.suggestion.action);
   return (
-    lampHtml(card) + numberHtml(card) + verdictHtml(card) +
-    '<p class="cs-timer">' + esc(plainTimeout(card.timeoutAction, v.secondsLeft)) + '</p>' +
+    verdictHeading(card) + numberHtml(card) + metaHtml(card, 'your_turn') +
     '<div class="cs-actions">' +
     order.map((c, i) => btn((i === 0 ? 'cs-btn-main' : 'cs-btn-quiet') + (c === 'block' ? ' cs-btn-block' : ''), 'data-choice="' + c + '"', plainChoice(c), v.busy === true)).join('') +
-    '</div>' + detailsBlock(v)
+    '</div>' +
+    '<p class="cs-timer">' + esc(plainTimeout(card.timeoutAction, v.secondsLeft)) + '</p>' +
+    lampHtml(card) + detailsBlock(v)
   );
 }
 
 function talkingBody(v: CallScreenView): string {
   return (
-    lampHtml(v.card) + numberHtml(v.card) +
+    numberHtml(v.card) + metaHtml(v.card, 'talking') +
     '<p class="cs-guard">' + shape('ear') + '<span>' + esc(plainGuardLine(v.card.guard)) + '</span></p>' +
-    '<div class="cs-actions">' + btn('cs-btn-main', 'data-act="over"', 'The call is over') + '</div>' + detailsBlock(v)
+    '<div class="cs-actions">' + btn('cs-btn-main', 'data-act="over"', 'The call is over') + '</div>' + lampHtml(v.card) + detailsBlock(v)
   );
 }
 
 function afterBody(v: CallScreenView): string {
-  // Answer first (Requirement 45.5): the lamp, the verdict, one line of why and the buttons. The four part summary is in See the details.
+  // Answer first (Requirement 45.12): the verdict heading, one line of why, the caller, the buttons, then the lamp. The four part summary is in See the details.
   return (
-    lampHtml(v.card) + numberHtml(v.card) +
-    '<p class="cs-verdict cs-verdict-' + esc(v.card.suggestion.risk) + '">' + shape(verdictShape(v.card.suggestion.risk)) + '<span class="cs-verdict-word">' + esc(plainVerdict(v.card.suggestion.risk)) + '</span></p>' +
-    '<p class="cs-why">' + esc(why(v.card)) + '</p>' +
-    '<div class="cs-actions">' + btn('cs-btn-main', 'data-act="done"', 'Done') + '<a class="cs-btn cs-btn-quiet cs-link" href="/practice.html">Practice spotting scams</a></div>' + detailsBlock(v)
+    verdictHeading(v.card) + numberHtml(v.card) + metaHtml(v.card, 'after') +
+    '<div class="cs-actions">' + btn('cs-btn-main', 'data-act="done"', 'Done') + '<a class="cs-btn cs-btn-quiet cs-link" href="/practice.html">Practice spotting scams</a></div>' +
+    lampHtml(v.card) + detailsBlock(v)
   );
 }
-
 function warningDialog(w: PendingWarning): string {
   const whyText = w.why.split(CALL_BACK_ADVICE).join('').replace(/\s+/g, ' ').trim();
   const heard = w.kind === 'guard'
@@ -207,7 +219,7 @@ function warningDialog(w: PendingWarning): string {
 }
 
 function simBanner(sim: boolean): string {
-  return sim ? '<p class="banner-sim"><strong>Simulated.</strong> A made-up call. Nothing here is real.</p>' : '';
+  return sim ? '<p class="cs-meta"><span class="cs-chip banner-sim"><strong>Simulated</strong></span></p>' : '';
 }
 
 function toolsHtml(size: TextSize): string {
@@ -222,13 +234,14 @@ export function renderCallScreen(v: CallScreenView): string {
   const stage = callStage(v);
   const under = baseStage(v);
   const w = pendingWarning(v);
+  const heading = under === 'ghost' || under === 'talking'
+    ? '<h2 class="cs-heading" id="cs-heading" tabindex="-1">' + stageIcon(under) + '<span>' + esc(STAGE_HEADING[under]) + '</span></h2>'
+    : '';
   const body = under === 'ghost' ? ghostBody(v) : under === 'your_turn' ? turnBody(v) : under === 'talking' ? talkingBody(v) : afterBody(v);
   return (
     '<div class="cs cs-size-' + v.size + '" data-stage="' + stage + '" data-under="' + under + '" data-call-id="' + esc(v.card.callId) + '">' +
     '<div class="cs-main">' +
-    simBanner(v.card.simulated) +
-    '<h2 class="cs-heading" id="cs-heading" tabindex="-1">' + stageIcon(under) + '<span>' + esc(STAGE_HEADING[under]) + '</span></h2>' +
-    body + toolsHtml(v.size) +
+    heading + body + toolsHtml(v.size) +
     '</div>' +
     (w !== undefined ? warningDialog(w) : '') +
     '</div>'
@@ -264,10 +277,10 @@ export function renderTextScreen(v: TextScreenView): string {
     actions = '<div class="cs-actions">' + (email ? btn('cs-btn-block cs-btn-main', 'data-text="delete"', 'Delete it') : btn('cs-btn-block cs-btn-main', 'data-text="block"', 'Block this sender')) + btn('cs-btn-quiet', 'data-text="fine"', 'It is fine') + '</div>';
   }
   return (
-    '<div class="cs cs-size-' + v.size + '" data-stage="text"><div class="cs-main">' + simBanner(v.simulated) +
+    '<div class="cs cs-size-' + v.size + '" data-stage="text"><div class="cs-main">' +
     '<h2 class="cs-heading" id="cs-heading" tabindex="-1">' + shape('envelope') + '<span>' + (email ? 'An email arrived' : 'A text arrived') + '</span></h2>' +
     '<p class="cs-verdict cs-verdict-' + risk + '">' + shape(v.suspicious ? 'triangle' : 'question') + '<span class="cs-verdict-word">' + esc(plainTextVerdict(v.suspicious)) + '</span></p>' +
-    '<p class="cs-why">We did not open the link.</p>' + flags + linksHtml(v.links) + actions + toolsHtml(v.size) +
+    '<p class="cs-why">We did not open the link.</p>' + simBanner(v.simulated) + flags + linksHtml(v.links) + actions + toolsHtml(v.size) +
     '</div></div>'
   );
 }

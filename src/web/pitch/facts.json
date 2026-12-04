@@ -45,10 +45,10 @@
       }
     },
     "tasks": {
-      "done": 126,
-      "total": 127,
-      "subDone": 238,
-      "subTotal": 238
+      "done": 132,
+      "total": 133,
+      "subDone": 244,
+      "subTotal": 244
     },
     "steering": {
       "count": 6,
@@ -116,8 +116,8 @@
       "publish_watchlist"
     ],
     "tests": {
-      "testFiles": 193,
-      "propertyAsserts": 223
+      "testFiles": 195,
+      "propertyAsserts": 225
     },
     "bugfixSpecs": 2,
     "propertyCaught": {

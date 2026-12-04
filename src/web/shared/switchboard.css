@@ -340,3 +340,28 @@ details.see-details > .see-details-body { padding: 0 12px 4px; }
 #privacy-app section.panel ul { margin: 0; padding-left: 22px; }
 
 section.panel, article.card, details.see-details { overflow-wrap: anywhere; }
+
+/* A phone number never breaks across lines (Requirement 45.13). */
+.phone-num { white-space: nowrap; }
+
+/* The simulator result, answer first (Requirement 45.12): icon and verdict word on one line, then why, then the caller. */
+.verdict-line { display: flex; align-items: center; gap: 12px; }
+.verdict-line .icon { width: 44px; height: 44px; flex: none; }
+.verdict-connect .verdict-line .icon { color: var(--green-bright); }
+.verdict-hold .verdict-line .icon { color: var(--amber); }
+.verdict-voicemail .verdict-line .icon { color: var(--brass); }
+.verdict-block .verdict-line .icon { color: var(--scam); }
+.who-line { margin: 4px 0 8px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+.who-line .who-area { color: #33415a; }
+.cs-meta { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
+.cs-chip.banner-sim { display: inline-block; margin: 0; padding: 1px 12px; border-width: 2px; border-radius: 999px; line-height: 1.3; white-space: nowrap; }
+
+/* Privacy (Requirement 45.17): the short version first, the full text in closed sections. */
+#privacy-app .short-version { border: 2px solid #1d4ed8; }
+#privacy-app .short-version ul { padding-left: 22px; }
+#privacy-app .short-version li { margin: 0 0 8px; }
+#privacy-app details.privacy-section { padding: 0 16px; margin-bottom: 12px; }
+#privacy-app details.privacy-section > summary { display: flex; align-items: center; min-height: 56px; cursor: pointer; }
+#privacy-app details.privacy-section > summary h2 { margin: 0; font-size: 1.4rem; }
+#privacy-app details.privacy-section[open] > summary { border-bottom: 2px solid #c9d6ee; margin-bottom: 10px; }
+#privacy-app details.privacy-section ul { margin: 0 0 10px; padding-left: 22px; }
