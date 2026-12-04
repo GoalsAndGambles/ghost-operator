@@ -1,0 +1,16 @@
+Pre-deadline audit, read-only. You are the security-reviewer. Do not edit, create or delete any file. The owner asked: is everything we claim tested and working, and are there any false positive claims? Be strict: a claim is only VERIFIED if a file in this repo proves it (code plus a test that exercises it, or a dated record of a real-line run). Prefer NOT VERIFIED over guessing.
+
+Part 1. Claims audit. Read README.md (the "For judges: call it" and "Status" sections), docs/JUDGES.md and docs/DEVPOST-SUBMITTED.md (the public Devpost story). For every factual claim (a feature works, a number, a limit, a count, a test result, a date, "tested on the real phone line", "never", "always", "0 real callers blocked"), check it against the code, tests, spec (.kiro/specs/ghost-operator), evals (evals/results.json, evals/DECISIONS.md), docs/LIVE-CALLS.md, docs/CAPS.md and docs/KIRO-LOG.md. Output one table row per claim: file, the claim (short quote), VERIFIED / NOT VERIFIED / FALSE, and the evidence (file:line) or what is missing. Pay special attention to:
+- anything that says or implies it was tested on a real phone or the live line, versus tested in simulation only
+- numbers: requirement and task counts, test counts (2,296 unit and 232 end-to-end), session counts in KIRO-LOG, eval numbers (scams caught, real callers blocked), caps (60 an hour, 10 an hour and 20 a day per number, 3 wrong codes, 3 minute decoy, 403 on unsigned webhooks)
+- the simulator tile names and desk buttons that docs/JUDGES.md tells judges to tap (they must exist with those exact visible names in src/web)
+- the text commands (BLOCK, ALLOW, VOICEMAIL, CONNECT, CODE) and the claim that only the owner's number with a live reference counts
+- the MCP server tool names and the run command
+- the disclosure that all application code and tests were written by Kiro
+- dates: nothing may be dated after 2026-12-04
+
+Part 2. Diff review. The last three commits (git log --oneline -n 20) changed only presentation (the light senior-first look, answer-first results, number formatting) plus docs. Run git show HEAD and read src/web/shared/phone.ts, src/web/shared/phone-display.ts, src/server/link-routes.ts and src/server/trusted-routes.ts. Check your usual list (secrets, signature checks, links never fetched, access codes never shown, em dashes, .skip or .only) and that the number formatter never changes a number used for a call, a link, an API request or stored data.
+
+Run npm run gate once and report the exit code and test count.
+
+Finish with: the FALSE and NOT VERIFIED claims first, each with the smallest wording change that would make it true; then the diff findings by severity with file and line; then REVIEW: PASS or REVIEW: FAIL.

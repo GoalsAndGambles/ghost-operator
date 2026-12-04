@@ -13,7 +13,7 @@ Every feature below can be seen in under a minute. No login, no key. Live site: 
 | **The link guard** | Links in texts are read, never opened. Lookalikes and short links can never be approved. | Simulator tile: "Tap a lookalike link". |
 | **Built for a grandparent** | Light, large type, big tiles, one verdict word, the answer on the first screen. | Desk demo on a phone, or any page at phone width. |
 | **Practice spotting scams** | 8 rounds of real or scam, with the engine's answer and the honest note when it misses. | https://ghost-operator-rk7r.onrender.com/practice.html |
-| **Text the line to act** | Reply BLOCK, ALLOW, VOICEMAIL, CONNECT or CODE with the alert's 5 letter reference. Only the owner's number with a live reference counts. | Requirement 41 in `.kiro/specs/ghost-operator/requirements.md`; tests in `tests/server`. |
+| **Text the line to act** | Reply BLOCK, ALLOW, VOICEMAIL, CONNECT or CODE with the alert's 5 letter reference. A text command needs the alert's 5 letter reference and must come from the owner's number. | Requirement 41 in `.kiro/specs/ghost-operator/requirements.md`; tests in `tests/server`. |
 | **Safe to call, safe to run** | Caps on calls per hour and per number, call and decoy length, alerts, and a spend alarm. Unsigned webhooks get a 403. | `docs/CAPS.md` |
 | **A shared scam network with an MCP server** | Installs share small signals; any MCP client (Kiro included) can query them. | `EXCHANGE_URL=http://localhost:3000 npm run mcp` (README, "Scam Exchange"). |
 | **The 2 minute pitch, run by the real engine** | A self-playing tour whose numbers are built from the repo. | https://ghost-operator-rk7r.onrender.com/pitch.html |

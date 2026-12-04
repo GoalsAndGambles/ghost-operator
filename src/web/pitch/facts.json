@@ -141,7 +141,7 @@
       "In your own voice, if you choose"
     ],
     "notBuilt": [
-      "Task 0 (the real-phone spike) has not been run."
+      "Task 0 (the real-phone spike) is still open for `HOLD_KEYPRESS` and whether `StirVerstat` and `ForwardedFrom` arrive on forwarded calls."
     ],
     "noRealCall": null,
     "next": "Scam Watch: an agent that reads FTC and FCC scam alerts and proposes rules the owner approves; not built yet."
