@@ -741,3 +741,17 @@ Tasks 97 to 103 cover Requirement 39 (owner alerts, formatted and short, 2026-12
 - [x] 116. Close out
   - [x] 116.1 gate, e2e, eval unchanged, KIRO-LOG line
     - _Requirements: 43.15_
+
+- [x] 117. Record a live test call: spec
+  - [x] 117.1 Requirement 44, design section, these tasks
+    - _Requirements: 44.1_
+
+- [x] 118. Record a live test call: tests first
+  - [x] 118.1 tests/scripts/live-calls-record.test.ts: Record parameters only with the flag, repository path refused, mp3 saved, recording deleted after download and kept when the download fails, no secret printed, dry run, signed scenarios
+    - _Requirements: 44.1 to 44.6_
+
+- [x] 119. Record a live test call: build and close out
+  - [x] 119.1 scripts/live-calls.ts (--record, LIVE_RECORD_DIR) and docs/LIVE-CALLS.md
+    - _Requirements: 44.1 to 44.7_
+  - [x] 119.2 gate, e2e, eval unchanged, KIRO-LOG line
+    - _Requirements: 44.8_

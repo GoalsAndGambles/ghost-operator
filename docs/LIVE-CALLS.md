@@ -93,12 +93,30 @@ These post to the live webhooks the way Twilio does. The script signs each reque
 
 If the owner has set a family phrase, a code call answers the "What is the call about?" question with a plain sentence. It never says the phrase. If the flow still asks the phrase, the call goes to voicemail and good-code reports FAIL with that cause.
 
+## Recording a test call for the demo video (`--record`)
+
+```
+LIVE_RECORD_DIR=C:\demo-audio npm run live-calls -- scam-caller --record
+```
+
+- Twilio records the scripted test call on both channels (`Record=true`, `RecordingChannels=dual`): the scripted caller on one, Ghost Operator on the other. Without `--record` nothing is recorded and those two settings are not sent.
+- `LIVE_RECORD_DIR` is required with `--record`. It must be a folder **outside the repository**; a folder inside it (or the repository itself) is refused before any call is placed, so a recording cannot be committed by accident. The folder is created if it is missing.
+- After the call ends the script waits up to 3 minutes for Twilio to finish the recording, downloads the mp3 with the same Twilio credentials, and saves it as `{scenario}-{date}.mp3` (date is the UTC day, `YYYY-MM-DD`). A file that exists is never overwritten: the new one is named `{scenario}-{date}-2.mp3`, then `-3`. It prints the saved path and the recording length in seconds.
+- Only after the file is saved does the script delete the recording from Twilio, so no copy of the call stays in the cloud. If the download or save fails, it does not delete, and it says the recording is still in Twilio so you can delete it in the Twilio console. If the delete fails it says that too. None of this changes PASS, FAIL or NOT VERIFIED.
+- It never prints the recording id, the account SID or the token.
+- The signed scenarios (text-scam, text-command, calls-per-hour, global-pause) place no call, so nothing is recorded for them.
+- `--dry-run --record` shows the two settings and the folder, and writes nothing.
+
+**Only scripted test callers are recorded, never a real person.** The only call recorded is the one the script places from `LIVE_TEST_FROM`, playing its own scripted lines. The owner's phone is not recorded. Do not point `LIVE_TEST_FROM` at a number a real person answers or calls from. Ghost Operator already tells every caller "This call is screened by an automated assistant and may be recorded."
+
+**Cost:** Twilio charges a small amount for each recorded minute (see Twilio's current voice pricing). Deleting the recording straight away means no storage charge builds up. A scripted call lasts about a minute or two, so recording adds only a small amount per run.
+
 ## What it changes, and what it keeps
 
 - It changes no owner setting. It only makes temporary codes (`POST /api/owner/codes/temporary`) and revokes them (`POST /api/owner/codes/revoke`), and, for text-command, takes the one 555 test number it blocked off the block list again (`POST /api/owner/lists`). There is no delete route: a revoked code stays in the list as "revoked" with its `live-test-xxxxxx` name and no value. A code that could not be revoked is reported by name, and expires within 1 hour anyway.
 - The signed scenarios leave records in the owner file that the script cannot remove: the screened scam text and the other-number text on the Texts tab, the held call and its blocked decision in the log, and the calls per hour and global-pause calls. All carry 555 test numbers. The retention job removes them with everything else when RETENTION_DAYS is set.
 - The one-time and good-code values are sent to Twilio inside the call's TwiML, so Twilio's own call log can hold them. They are dead within seconds of the call ending (revoked), and no longer than an hour at worst.
-- It prints no secret, no code, no token and no phone number except the last 4 digits. All printed text and all error text pass through one redactor. It writes no file.
+- It prints no secret, no code, no token and no phone number except the last 4 digits. All printed text and all error text pass through one redactor. It writes no file, except the mp3 of a recorded test call when you use `--record` (see the section above).
 - It never uses a real phone number in its tests, samples or this page. Tests use 555 numbers.
 
 ## If a scenario fails

@@ -727,3 +727,19 @@ Acceptance criteria
 15. THE changes SHALL leave evals/results.json unchanged.
 
 Honest limits: Twilio bills a call or a text that reaches Twilio before this server can refuse it, so the busy line limits what each extra call costs (a few seconds) and does not stop the call being made. The counters are in memory, so a restart resets every window and the summary count. Twilio has no total duration limit for the inbound leg of a call, so screening, hold and decoy are limited by this server at every Twilio callback (each prompt is at most about 10 seconds), not by Twilio itself. Render and Resend plan limits, Twilio recordings kept by Twilio and the size of the owner file are not capped here.
+
+## Requirement 44: Record a live test call for the demo video (--record)
+
+**User story:** As the owner I want the live call script to record a scripted test call, both sides, onto my own computer, so I can use the audio in the demo video without keeping a copy of the call in the cloud.
+
+Acceptance criteria
+1. WITH `--record`, THE call the script places to the Ghost Operator number SHALL be created with `Record=true` and `RecordingChannels=dual`. WITHOUT the flag, those two parameters SHALL NOT be sent. The flag changes nothing else about the call.
+2. `--record` SHALL need LIVE_RECORD_DIR. Without it, or with a path inside the repository (the folder that holds `scripts/`, after resolving the path), the script SHALL refuse before it places any call or calls any API, say why in plain words, and exit 2. A dry run SHALL apply the same check, print that Record and RecordingChannels would be set, and write nothing.
+3. AFTER a recorded call has ended, THE script SHALL wait for Twilio to report the recording as completed (polling, with a time limit), download the mp3 with the same Twilio credentials into LIVE_RECORD_DIR (created if missing), name it `{scenario}-{date}.mp3` where date is the UTC day as YYYY-MM-DD, and print the saved path and the recording's length in seconds. A file that already exists SHALL never be overwritten: the name gets `-2`, `-3` and so on before `.mp3` (one-time-code places two calls).
+4. ONLY AFTER the file has been written, THE script SHALL delete the recording from Twilio and say so. If the download or the write fails, it SHALL NOT delete the recording, and SHALL say that the recording is still in Twilio and must be deleted in the Twilio console. If the delete fails, it SHALL say that too. None of these failures changes a scenario's PASS, FAIL or NOT VERIFIED.
+5. THE script SHALL never print the recording SID, the account SID or the auth token, in any line, error or dry run. The recording SID SHALL go through the same redactor as the other secrets.
+6. THE signed scenarios place no call, so `--record` SHALL record nothing for them and the script SHALL say so. No real person is ever recorded: only the scripted caller calls the Ghost Operator number from LIVE_TEST_FROM.
+7. docs/LIVE-CALLS.md SHALL describe `--record` and LIVE_RECORD_DIR, say that only scripted test callers are recorded (never a real person; the owner's own phone is not recorded, although the owner leg of a connect is a separate call), and that Twilio charges a small amount per recorded minute. The line "It writes no file" in the script header and the doc SHALL be corrected to say it writes a file only with `--record`.
+8. THE change SHALL leave evals/results.json unchanged.
+
+Honest limits: the stub tests prove the requests the script sends and what it prints. They do not prove that Twilio records both channels, that the recording is ready within the time limit, or the sound quality. Nothing was recorded on a real call by the run that built this.

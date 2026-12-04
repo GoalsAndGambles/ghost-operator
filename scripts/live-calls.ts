@@ -1,6 +1,9 @@
 // Live call test script (Requirements 40 and 42). Run by the owner from the Render Shell of the live service:
 //
-//   npm run live-calls -- <scenario|all> [--dry-run] [--include-global-pause]
+//   npm run live-calls -- <scenario|all> [--dry-run] [--include-global-pause] [--record]
+//
+// With --record (Requirement 44) the scripted test call is recorded by Twilio on both channels, downloaded as an mp3 into
+// LIVE_RECORD_DIR (a folder outside the repository) and then deleted from Twilio. Only the scripted caller is recorded.
 //
 // It places real calls into the live Ghost Operator number through the Twilio REST Calls API (plain fetch), plays a
 // scripted caller with inline TwiML, then reads what the server recorded through the owner API and what Twilio
@@ -11,14 +14,15 @@
 //
 // Rules this file keeps:
 //   - Secrets (account SID, auth token, owner key), code values, text command references and phone numbers are never printed.
-//     Every printed line goes through one redactor. Phone numbers show their last 4 digits only. Nothing is written to a file.
+//     Every printed line goes through one redactor. Phone numbers show their last 4 digits only. A file is
+//     written only with --record: the mp3 of the scripted test call, in LIVE_RECORD_DIR. The recording id is never printed.
 //   - The only owner data it changes is the temporary codes it makes and revokes, and the 555 number text-command blocks (it
 //     takes that number off the block list again; it revokes them even on failure).
 //   - What it cannot see is NOT VERIFIED, never PASS.
 //   - All sample numbers are 555 test numbers.
 import { randomBytes, randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { normalizeNumber } from '../src/owner/lists.js';
 import { GLOBAL_CODE_PAUSE_STEPS_MS } from '../src/engine/code-guard.js';
@@ -40,11 +44,12 @@ export type TwilioName = (typeof TWILIO_ORDER)[number];
 export type ScenarioName = (typeof ALL_ORDER)[number] | typeof GLOBAL_PAUSE;
 
 export type ParsedArgs =
-  | { readonly ok: true; readonly names: ScenarioName[]; readonly dryRun: boolean }
+  | { readonly ok: true; readonly names: ScenarioName[]; readonly dryRun: boolean; readonly record?: true }
   | { readonly ok: false; readonly error: string };
 
 export const USAGE = [
-  'Usage: npm run live-calls -- <scenario|all> [--dry-run] [--include-global-pause]',
+  'Usage: npm run live-calls -- <scenario|all> [--dry-run] [--include-global-pause] [--record]',
+  '--record records the scripted test call (both sides), saves the mp3 into LIVE_RECORD_DIR (outside the repository, required) and deletes it from Twilio.',
   'Scenarios: ' + ALL_ORDER.join(', ') + '. "all" runs them in that order (wrong-codes last).',
   'global-pause pauses code entry for everyone, so it runs only with --include-global-pause (alone or with "all", after the rest).',
   'text-scam, text-command, calls-per-hour and global-pause place no Twilio call: they post signed requests from 555 numbers.',
@@ -60,7 +65,8 @@ const isTwilio = (n: ScenarioName): n is TwilioName => (TWILIO_ORDER as readonly
 export function parseArgs(argv: readonly string[]): ParsedArgs {
   const dryRun = argv.includes('--dry-run');
   const includeGlobalPause = argv.includes('--include-global-pause');
-  const words = argv.filter((a) => a !== '--dry-run' && a !== '--include-global-pause');
+  const record = argv.includes('--record');
+  const words = argv.filter((a) => a !== '--dry-run' && a !== '--include-global-pause' && a !== '--record');
   const unknownFlag = words.find((a) => a.startsWith('-'));
   if (unknownFlag !== undefined) return { ok: false, error: 'Unknown option ' + unknownFlag + '.' };
   if (words.length === 0) return { ok: false, error: 'Name a scenario or "all".' };
@@ -77,7 +83,19 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
     } else return { ok: false, error: 'Unknown scenario "' + w.slice(0, 40) + '".' };
   }
   // wrong-codes locks the From number for 24 hours and global-pause pauses code entry for everyone, so they run last.
-  return { ok: true, names: [...ALL_ORDER, GLOBAL_PAUSE].filter((n) => picked.has(n)), dryRun };
+  return { ok: true, names: [...ALL_ORDER, GLOBAL_PAUSE].filter((n) => picked.has(n)), dryRun, ...(record ? { record: true as const } : {}) };
+}
+
+// The folder a recording may be saved to: not empty, and never the repository or anything inside it, so a call recording
+// cannot be committed by accident. Pure: the repository root is passed in.
+export function checkRecordDir(dir: string, repoRoot: string): { readonly ok: true; readonly dir: string } | { readonly ok: false; readonly error: string } {
+  if (dir.trim() === '') return { ok: false, error: '--record needs LIVE_RECORD_DIR, the folder for the mp3 files. Choose one outside the repository.' };
+  const target = resolve(dir.trim());
+  const rel = relative(resolve(repoRoot), target);
+  if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))) {
+    return { ok: false, error: 'LIVE_RECORD_DIR is inside the repository (' + target + '). Choose a folder outside it so a recording is never committed.' };
+  }
+  return { ok: true, dir: target };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -684,6 +702,9 @@ const POLL_MS = 3000;
 const SETTLE_MS = 60_000;
 const DEFAULT_PAUSE_BETWEEN_MS = 20_000;
 const TERMINAL: ReadonlySet<string> = new Set(['completed', 'busy', 'failed', 'no-answer', 'canceled']);
+const RECORDING_WAIT_MS = 180_000;
+const RECORDING_BUSY: ReadonlySet<string> = new Set(['in-progress', 'processing', 'paused']);
+const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const REFUSED_FROM_CODES: ReadonlySet<number> = new Set([21210, 21212]);
 
 class Interrupted extends Error {}
@@ -700,14 +721,25 @@ function blank(v: string | undefined): string | undefined {
   return v === undefined || v.trim() === '' ? undefined : v.trim();
 }
 
-export async function runLive(deps: Deps, args: { readonly names: readonly ScenarioName[]; readonly dryRun: boolean }): Promise<RunResult> {
+export async function runLive(deps: Deps, args: { readonly names: readonly ScenarioName[]; readonly dryRun: boolean; readonly record?: boolean }): Promise<RunResult> {
   const env = deps.env;
   const secrets: string[] = [blank(env['TWILIO_ACCOUNT_SID']), blank(env['TWILIO_AUTH_TOKEN']), blank(env['OWNER_KEY'])].filter((s): s is string => s !== undefined);
   const print = (line: string): void => deps.print(makeRedactor(secrets)(line));
   const results: ScenarioResult[] = [];
 
+  // --- recording folder (Requirement 44): checked before anything is sent, in a dry run too ---
+  let recordDir: string | undefined;
+  if (args.record === true) {
+    const checked = checkRecordDir(blank(env['LIVE_RECORD_DIR']) ?? '', REPO_ROOT);
+    if (!checked.ok) {
+      print(checked.error);
+      return { exitCode: 2, results };
+    }
+    recordDir = checked.dir;
+  }
+
   if (args.dryRun) {
-    printDryRun(print, env, args.names);
+    printDryRun(print, env, args.names, recordDir);
     return { exitCode: 0, results };
   }
 
@@ -783,7 +815,7 @@ export async function runLive(deps: Deps, args: { readonly names: readonly Scena
       super(message);
     }
   }
-  async function twilio(method: 'GET' | 'POST', path: string, form?: Record<string, string>): Promise<Json> {
+  async function twilio(method: 'GET' | 'POST' | 'DELETE', path: string, form?: Record<string, string>): Promise<Json> {
     const res = await deps.fetch(TWILIO_HOST + path, {
       method,
       headers: {
@@ -806,6 +838,77 @@ export async function runLive(deps: Deps, args: { readonly names: readonly Scena
     return json;
   }
   const callsPath = '/2010-04-01/Accounts/' + sid + '/Calls.json';
+
+  // --- the recording of a scripted test call (Requirement 44) ---
+  let currentScenario: string = 'call';
+  const takenNames = new Set<string>();
+  function recordingFile(dir: string, scenario: string): string {
+    const day = new Date(deps.now()).toISOString().slice(0, 10);
+    for (let n = 1; ; n += 1) {
+      const name = scenario + '-' + day + (n === 1 ? '' : '-' + String(n)) + '.mp3';
+      const file = join(dir, name);
+      if (!takenNames.has(file) && !existsSync(file)) {
+        takenNames.add(file);
+        return file;
+      }
+    }
+  }
+  async function collectRecording(callSid: string, dir: string, scenario: string): Promise<void> {
+    const stillThere = 'It is still in Twilio: delete it in the Twilio console.';
+    try {
+      const deadline = deps.now() + RECORDING_WAIT_MS;
+      let ready: Json[] = [];
+      for (;;) {
+        const list = arr(obj(await twilio('GET', '/2010-04-01/Accounts/' + sid + '/Calls/' + callSid + '/Recordings.json'))['recordings']).map(obj);
+        for (const r of list) {
+          const id = str(r['sid']);
+          if (id !== undefined) secrets.push(id);
+        }
+        if (list.length > 0 && !list.some((r) => RECORDING_BUSY.has(str(r['status']) ?? ''))) {
+          ready = list.filter((r) => str(r['status']) === 'completed');
+          break;
+        }
+        if (deps.now() >= deadline) {
+          print('The recording of ' + scenario + ' was not ready after 3 minutes, so nothing was saved or deleted. If it shows up later, ' + stillThere.toLowerCase());
+          return;
+        }
+        await deps.sleep(POLL_MS);
+      }
+      if (ready.length === 0) {
+        print('Twilio made no completed recording of ' + scenario + ', so nothing was saved.');
+        return;
+      }
+      for (const r of ready) {
+        const recSid = str(r['sid']) ?? '';
+        if (!/^RE[0-9a-f]{32}$/i.test(recSid)) continue;
+        const seconds = Number(str(r['duration']) ?? '');
+        let file: string;
+        try {
+          const res = await deps.fetch(TWILIO_HOST + '/2010-04-01/Accounts/' + sid + '/Recordings/' + recSid + '.mp3', {
+            method: 'GET',
+            headers: { authorization: 'Basic ' + Buffer.from(sid + ':' + token).toString('base64') },
+          });
+          if (!res.ok) throw new ApiError('download refused');
+          const bytes = new Uint8Array(await res.arrayBuffer());
+          mkdirSync(dir, { recursive: true });
+          file = recordingFile(dir, scenario);
+          writeFileSync(file, bytes, { flag: 'wx' });
+        } catch {
+          print('Could not save the recording of ' + scenario + '. ' + stillThere);
+          continue;
+        }
+        print('Recording saved: ' + file + ' (duration ' + (Number.isFinite(seconds) ? String(seconds) : 'unknown') + ' seconds).');
+        try {
+          await twilio('DELETE', '/2010-04-01/Accounts/' + sid + '/Recordings/' + recSid + '.json');
+          print('Recording deleted from Twilio.');
+        } catch {
+          print('The recording was saved but could not be deleted from Twilio. ' + stillThere);
+        }
+      }
+    } catch {
+      print('Could not read the recording of ' + scenario + ' from Twilio. ' + stillThere);
+    }
+  }
 
   // --- temporary codes ---
   async function makeCode(oneUse: boolean): Promise<TempCode> {
@@ -867,7 +970,7 @@ export async function runLive(deps: Deps, args: { readonly names: readonly Scena
     const twiml = renderTwiml(plan.steps);
     let callSid: string | undefined;
     try {
-      const made = await twilio('POST', callsPath, { To: ghost ?? '', From: from ?? '', Twiml: twiml, Timeout: '30' });
+      const made = await twilio('POST', callsPath, { To: ghost ?? '', From: from ?? '', Twiml: twiml, Timeout: '30', ...(recordDir === undefined ? {} : { Record: 'true', RecordingChannels: 'dual' }) });
       callSid = str(made['sid']);
       if (callSid === undefined) throw new ApiError('Twilio did not return a call id.');
       let entry: LogView | undefined;
@@ -925,6 +1028,7 @@ export async function runLive(deps: Deps, args: { readonly names: readonly Scena
         } catch {
           // Nothing more to do: the script's own Hangup ends the call.
         }
+        if (recordDir !== undefined && deps.signal?.aborted !== true) await collectRecording(callSid, recordDir, currentScenario);
       }
     }
   }
@@ -1158,6 +1262,8 @@ export async function runLive(deps: Deps, args: { readonly names: readonly Scena
         await sleep(deps.pauseBetweenMs ?? DEFAULT_PAUSE_BETWEEN_MS);
       }
       if (isTwilio(name)) placedBefore = true;
+      currentScenario = name;
+      if (recordDir !== undefined && !isTwilio(name)) print('Nothing is recorded for ' + name + ': it places no Twilio call.');
       const mark = created.length;
       let r: ScenarioResult;
       try {
@@ -1194,11 +1300,12 @@ export async function runLive(deps: Deps, args: { readonly names: readonly Scena
 // ---------------------------------------------------------------------------------------------------------------
 // Dry run: shows what would be sent, sends nothing
 
-function printDryRun(print: (line: string) => void, env: Readonly<Record<string, string | undefined>>, names: readonly ScenarioName[]): void {
+function printDryRun(print: (line: string) => void, env: Readonly<Record<string, string | undefined>>, names: readonly ScenarioName[], recordDir?: string): void {
   const ghost = maskNumber(blank(env['GHOST_OPERATOR_NUMBER']) ?? '');
   const from = maskNumber(blank(env['LIVE_TEST_FROM']) ?? '');
   const placeholderCode = '000000';
   print('DRY RUN: nothing is sent to Twilio or the owner API. Code digits are hidden below.');
+  if (recordDir !== undefined) print('Recording is on: each Twilio call below also sends Record=true and RecordingChannels=dual. Afterwards the mp3 is saved into ' + recordDir + ' as <scenario>-<date>.mp3 and deleted from Twilio. Nothing is written in a dry run.');
   print('Assumes no family phrase is set. With one set, a code call also answers "What is the call about?" with a plain sentence.');
   const twilioCall = (label: string, steps: readonly Step[]): void => {
     print('  Twilio: POST /2010-04-01/Accounts/<ACCOUNT_SID>/Calls.json  To=<Ghost Operator number ' + ghost + '>  From=<LIVE_TEST_FROM ' + from + '>  Timeout=30  Twiml=<inline TwiML, ' + label + '>');
