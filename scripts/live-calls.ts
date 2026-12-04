@@ -1,15 +1,19 @@
-// Live call test script (Requirement 40). Run by the owner from the Render Shell of the live service:
+// Live call test script (Requirements 40 and 42). Run by the owner from the Render Shell of the live service:
 //
-//   npm run live-calls -- <scenario|all> [--dry-run]
+//   npm run live-calls -- <scenario|all> [--dry-run] [--include-global-pause]
 //
 // It places real calls into the live Ghost Operator number through the Twilio REST Calls API (plain fetch), plays a
 // scripted caller with inline TwiML, then reads what the server recorded through the owner API and what Twilio
 // recorded for the call. It prints one line per scenario: PASS, FAIL or NOT VERIFIED, with the evidence.
 //
+// Four more scenarios (text-scam, text-command, calls-per-hour, global-pause) place no Twilio call. They post to the live
+// webhooks the way Twilio does, signed with computeTwilioSignature and TWILIO_AUTH_TOKEN, from 555 test numbers.
+//
 // Rules this file keeps:
-//   - Secrets (account SID, auth token, owner key), code values and phone numbers are never printed. Every printed line
-//     goes through one redactor. Phone numbers show their last 4 digits only. Nothing is written to a file.
-//   - The only owner setting it changes is the temporary codes it makes and revokes (and it revokes them even on failure).
+//   - Secrets (account SID, auth token, owner key), code values, text command references and phone numbers are never printed.
+//     Every printed line goes through one redactor. Phone numbers show their last 4 digits only. Nothing is written to a file.
+//   - The only owner data it changes is the temporary codes it makes and revokes, and the 555 number text-command blocks (it
+//     takes that number off the block list again; it revokes them even on failure).
 //   - What it cannot see is NOT VERIFIED, never PASS.
 //   - All sample numbers are 555 test numbers.
 import { randomBytes, randomInt } from 'node:crypto';
@@ -17,6 +21,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { normalizeNumber } from '../src/owner/lists.js';
+import { GLOBAL_CODE_PAUSE_STEPS_MS } from '../src/engine/code-guard.js';
+import { computeTwilioSignature } from '../src/server/twilio-signature.js';
 import { NAME_OR_CODE_PROMPT, PURPOSE_PROMPT, RECORDING_NOTICE } from '../src/telephony/flow.js';
 import { estimatePromptSeconds } from '../src/telephony/bot-live.js';
 import { escapeXml } from '../src/telephony/twiml.js';
@@ -24,37 +30,54 @@ import { escapeXml } from '../src/telephony/twiml.js';
 // ---------------------------------------------------------------------------------------------------------------
 // Scenarios and arguments
 
-export const ALL_ORDER = ['good-code', 'one-time-code', 'scam-caller', 'held-caller', 'wrong-codes'] as const;
-export type ScenarioName = (typeof ALL_ORDER)[number];
+export const TWILIO_ORDER = ['good-code', 'one-time-code', 'scam-caller', 'held-caller', 'wrong-codes'] as const;
+export const SIGNED_ORDER = ['text-scam', 'text-command', 'calls-per-hour'] as const;
+// "all": text-command needs a held caller, so it comes after held-caller. wrong-codes locks LIVE_TEST_FROM, so it is last.
+export const ALL_ORDER = ['good-code', 'one-time-code', 'scam-caller', 'held-caller', 'text-scam', 'text-command', 'calls-per-hour', 'wrong-codes'] as const;
+// Pauses code entry for everyone, so it is never part of "all" without --include-global-pause.
+export const GLOBAL_PAUSE = 'global-pause' as const;
+export type TwilioName = (typeof TWILIO_ORDER)[number];
+export type ScenarioName = (typeof ALL_ORDER)[number] | typeof GLOBAL_PAUSE;
 
 export type ParsedArgs =
   | { readonly ok: true; readonly names: ScenarioName[]; readonly dryRun: boolean }
   | { readonly ok: false; readonly error: string };
 
 export const USAGE = [
-  'Usage: npm run live-calls -- <scenario|all> [--dry-run]',
+  'Usage: npm run live-calls -- <scenario|all> [--dry-run] [--include-global-pause]',
   'Scenarios: ' + ALL_ORDER.join(', ') + '. "all" runs them in that order (wrong-codes last).',
+  'global-pause pauses code entry for everyone, so it runs only with --include-global-pause (alone or with "all", after the rest).',
+  'text-scam, text-command, calls-per-hour and global-pause place no Twilio call: they post signed requests from 555 numbers.',
   '--dry-run prints the TwiML and the API calls and calls neither Twilio nor the owner API.',
 ].join('\n');
 
 function isScenario(value: string): value is ScenarioName {
-  return (ALL_ORDER as readonly string[]).includes(value);
+  return (ALL_ORDER as readonly string[]).includes(value) || value === GLOBAL_PAUSE;
 }
+
+const isTwilio = (n: ScenarioName): n is TwilioName => (TWILIO_ORDER as readonly string[]).includes(n);
 
 export function parseArgs(argv: readonly string[]): ParsedArgs {
   const dryRun = argv.includes('--dry-run');
-  const words = argv.filter((a) => a !== '--dry-run');
+  const includeGlobalPause = argv.includes('--include-global-pause');
+  const words = argv.filter((a) => a !== '--dry-run' && a !== '--include-global-pause');
   const unknownFlag = words.find((a) => a.startsWith('-'));
   if (unknownFlag !== undefined) return { ok: false, error: 'Unknown option ' + unknownFlag + '.' };
   if (words.length === 0) return { ok: false, error: 'Name a scenario or "all".' };
   const picked = new Set<ScenarioName>();
   for (const w of words) {
-    if (w === 'all') ALL_ORDER.forEach((n) => picked.add(n));
-    else if (isScenario(w)) picked.add(w);
-    else return { ok: false, error: 'Unknown scenario "' + w.slice(0, 40) + '".' };
+    if (w === 'all') {
+      ALL_ORDER.forEach((n) => picked.add(n));
+      if (includeGlobalPause) picked.add(GLOBAL_PAUSE);
+    } else if (isScenario(w)) {
+      if (w === GLOBAL_PAUSE && !includeGlobalPause) {
+        return { ok: false, error: 'global-pause pauses code entry for everyone. Add --include-global-pause to run it.' };
+      }
+      picked.add(w);
+    } else return { ok: false, error: 'Unknown scenario "' + w.slice(0, 40) + '".' };
   }
-  // wrong-codes locks the From number for 24 hours, so it always runs last.
-  return { ok: true, names: ALL_ORDER.filter((n) => picked.has(n)), dryRun };
+  // wrong-codes locks the From number for 24 hours and global-pause pauses code entry for everyone, so they run last.
+  return { ok: true, names: [...ALL_ORDER, GLOBAL_PAUSE].filter((n) => picked.has(n)), dryRun };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -229,6 +252,8 @@ export interface LogView {
   readonly reasons: readonly string[];
   readonly codeName?: string;
   readonly note?: string;
+  // "Decided by text" or "Number blocked by text", when a text command did it (Requirement 41.10).
+  readonly byText?: string;
 }
 export interface CodeView {
   readonly id: string;
@@ -236,9 +261,17 @@ export interface CodeView {
   readonly status: string;
   readonly used: boolean;
 }
+export interface TextView {
+  readonly id: string;
+  readonly from: string;
+  readonly suspicious: boolean;
+  readonly domains: readonly string[];
+}
 export interface StateView {
   readonly log: readonly LogView[];
-  readonly waiting: readonly { readonly id: string }[];
+  // ref is the text command reference of a waiting caller. It is never printed.
+  readonly waiting: readonly { readonly id: string; readonly ref?: string }[];
+  readonly texts: readonly TextView[];
   readonly codes: readonly CodeView[];
   readonly allow: readonly string[];
   readonly block: readonly string[];
@@ -283,11 +316,21 @@ export function parseState(json: unknown): StateView {
         reasons: arr(e['reasons']).filter((r): r is string => typeof r === 'string'),
         ...(str(e['codeName']) === undefined ? {} : { codeName: str(e['codeName']) }),
         ...(str(e['note']) === undefined ? {} : { note: str(e['note']) }),
+        ...(str(e['byText']) === undefined ? {} : { byText: str(e['byText']) }),
       };
     }),
     waiting: arr(j['waiting']).flatMap((raw) => {
-      const id = str(obj(raw)['id']);
-      return id === undefined ? [] : [{ id }];
+      const w = obj(raw);
+      const id = str(w['id']);
+      const ref = str(w['ref']);
+      return id === undefined ? [] : [{ id, ...(ref === undefined ? {} : { ref }) }];
+    }),
+    texts: arr(j['texts']).flatMap((raw) => {
+      const t = obj(raw);
+      const id = str(t['id']);
+      const from = str(t['from']);
+      if (id === undefined || from === undefined) return [];
+      return [{ id, from, suspicious: t['suspicious'] === true, domains: arr(obj(t['review'])['domains']).filter((d): d is string => typeof d === 'string') }];
     }),
     codes: arr(j['codes']).map((raw) => {
       const c = obj(raw);
@@ -325,7 +368,7 @@ export function preflight(input: { readonly from: string; readonly ownerNumber?:
   const { from, state } = input;
   const warnings: string[] = [];
   const skip: Partial<Record<ScenarioName, string>> = {};
-  const skipAll = (why: string): void => ALL_ORDER.forEach((n) => (skip[n] ??= why));
+  const skipAll = (why: string): void => TWILIO_ORDER.forEach((n) => (skip[n] ??= why));
   const tag = 'LIVE_TEST_FROM (' + maskNumber(from) + ')';
   const owner = input.ownerNumber === undefined ? undefined : normalizeNumber(input.ownerNumber) ?? undefined;
   const onList = (list: readonly string[]): boolean => list.some((n) => (normalizeNumber(n) ?? n) === from);
@@ -412,7 +455,7 @@ function codeCallVerdict(label: string, o: CallObservation): Classification | un
   return result('FAIL', label + callText(o) + '; the server recorded no call from this number' + (o.waiting === undefined ? '' : ' except one on hold') + '. ' + CODE_HINT);
 }
 
-export function classify(name: ScenarioName, obs: readonly CallObservation[], extra: ClassifyExtra): Classification {
+export function classify(name: TwilioName, obs: readonly CallObservation[], extra: ClassifyExtra): Classification {
   const first = obs[0];
   if (first === undefined) return result('FAIL', 'no call was placed');
   switch (name) {
@@ -472,6 +515,145 @@ export function classify(name: ScenarioName, obs: readonly CallObservation[], ex
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Signed scenarios (Requirement 42): no Twilio call. Requests are posted to the live webhooks the way Twilio does.
+
+// The signature Twilio puts in X-Twilio-Signature: the same function the server checks with.
+export function signRequest(authToken: string, url: string, fields: Readonly<Record<string, string>>): string {
+  return computeTwilioSignature(authToken, url, fields);
+}
+
+const SIGNED_AREA_CODES: readonly string[] = ['404', '212', '312', '415', '206', '617', '303'];
+
+// A 555-01xx test number from the range reserved for fiction, with a random area code. Never a number already used this run.
+export function pickSignedNumber(random: (max: number) => number, used: ReadonlySet<string> = new Set()): string {
+  for (let tries = 0; tries < 1000; tries++) {
+    const area = SIGNED_AREA_CODES[random(SIGNED_AREA_CODES.length)] ?? '404';
+    const n = '+1' + area + '55501' + String(random(100)).padStart(2, '0');
+    if (!used.has(n)) return n;
+  }
+  throw new Error('Could not pick an unused test number.');
+}
+
+// The path and query of the first action="..." in a TwiML document (where Twilio would post the caller's next answer).
+export function actionPath(twiml: string): string | undefined {
+  const m = /\baction="([^"]+)"/.exec(twiml);
+  if (m === null || m[1] === undefined) return undefined;
+  const raw = m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+  if (raw.startsWith('/')) return raw;
+  try {
+    const u = new URL(raw);
+    return u.pathname + u.search;
+  } catch {
+    return undefined;
+  }
+}
+
+export const SCAM_TEXT =
+  'USPS: your package could not be delivered. Pay a $1.99 fee within 24 hours at http://usps-redelivery.example.test/pay or it will be returned. Reply with your card number.';
+
+const refused = (status: number): string =>
+  'the server refused the signed request (status ' + String(status) + '). Check TWILIO_AUTH_TOKEN and PUBLIC_BASE_URL: the signed address must match the one the server was given.';
+const badStatus = (statuses: readonly number[]): number | undefined => statuses.find((s) => s !== 200);
+
+export interface TextScamObservation {
+  readonly status: number;
+  readonly stored?: { readonly suspicious: boolean; readonly domains: readonly string[] };
+}
+
+export function classifyTextScam(o: TextScamObservation): Classification {
+  if (o.status !== 200) return result('FAIL', refused(o.status));
+  if (o.stored === undefined) return result('FAIL', 'the server answered 200 but stored no text from the test number');
+  const link = o.stored.domains.length === 0 ? '' : ' (link domain: ' + o.stored.domains.join(', ') + ')';
+  if (!o.stored.suspicious) return result('FAIL', 'the text was stored but not flagged as suspicious' + link);
+  return result(
+    'PASS',
+    'the text was stored and flagged as suspicious' + link + '. The link was posted as plain text and was never opened by this script. That the server did not fetch it cannot be seen from outside; the route has no fetch and a unit test proves it.',
+  );
+}
+
+export interface TextCommandObservation {
+  // A call from the test number was seen on hold.
+  readonly held: boolean;
+  // The held call had a text command reference.
+  readonly hasRef: boolean;
+  // The status of the three signed texts, in the order they were sent.
+  readonly statuses: readonly number[];
+  readonly wrongRef: { readonly blocked: boolean; readonly byText: boolean };
+  readonly otherNumber: { readonly blocked: boolean; readonly byText: boolean };
+  readonly owner: { readonly blocked: boolean; readonly byText: boolean };
+}
+
+export function classifyTextCommand(o: TextCommandObservation): Classification {
+  if (!o.held) return result('FAIL', 'the signed call was not held for the owner, so there was no reference to test');
+  if (!o.hasRef) return result('NOT VERIFIED', 'the call was held but the server made no reference for it (no alert channel is set up, so nothing carries one); no command was sent');
+  const bad = badStatus(o.statuses);
+  if (bad !== undefined) return result('FAIL', refused(bad));
+  if (o.wrongRef.blocked || o.wrongRef.byText) return result('FAIL', 'a wrong reference from the owner number changed something');
+  if (o.otherNumber.blocked || o.otherNumber.byText) return result('FAIL', 'a valid reference texted from a different number ran a command');
+  if (!o.owner.blocked) return result('FAIL', 'the valid reference from the owner number did not block the number');
+  if (!o.owner.byText) return result('FAIL', 'the number was blocked, but the decision log does not say "by text"');
+  return result(
+    'PASS',
+    'a wrong reference from the owner number and a valid reference from another number changed nothing; the valid reference from the owner number blocked the number and the log says by text. The result email to the owner is not seen by this script: check the inbox.',
+  );
+}
+
+export interface CallsPerHourObservation {
+  readonly statuses: readonly number[];
+  // How many of the 11 calls were answered with the code prompt (and so not already sent to voicemail).
+  readonly codePrompts: number;
+  // The log entries for the test number.
+  readonly entries: readonly LogView[];
+}
+
+export function classifyCallsPerHour(o: CallsPerHourObservation): Classification {
+  const bad = badStatus(o.statuses);
+  if (bad !== undefined) return result('FAIL', refused(bad));
+  if (o.codePrompts < 11) return result('FAIL', 'only ' + String(o.codePrompts) + ' of the 11 calls were given the code prompt: one of the first 10 was sent to voicemail early');
+  const last = o.entries[o.entries.length - 1];
+  if (last === undefined) return result('FAIL', 'the server recorded no call from the test number');
+  if (last.action !== 'voicemail') return result('FAIL', 'the 11th call was recorded as ' + last.action + ' by ' + last.decidedBy + ', not voicemail');
+  if (last.decidedBy !== 'rules' || last.note === undefined || !/more than \d+ times in an hour/.test(last.note)) {
+    return result('FAIL', 'the 11th call went to voicemail (' + last.decidedBy + ') but not with the calls per hour reason');
+  }
+  return result('PASS', '11 signed calls from one test number inside the hour: the first 10 were given the code prompt, and the 11th went to voicemail by the rules with the reason "' + last.note + '"');
+}
+
+export interface GlobalPauseObservation {
+  readonly statuses: readonly number[];
+  readonly wrongDelta: number;
+  readonly pauseDelta: number;
+  // Pauses the desk counted in the 7 days before this run.
+  readonly priorPauses: number;
+}
+
+function hoursWords(ms: number): string {
+  const h = Math.round(ms / 3_600_000);
+  return h === 1 ? '1 hour' : String(h) + ' hours';
+}
+
+// The flow's pause for the next trip: 1 hour, 4 hours, then 24 hours, by the pauses of the last 7 days.
+export function expectedPauseWords(priorPauses: number): string {
+  const step = GLOBAL_CODE_PAUSE_STEPS_MS[Math.min(Math.max(priorPauses, 0), GLOBAL_CODE_PAUSE_STEPS_MS.length - 1)] ?? GLOBAL_CODE_PAUSE_STEPS_MS[0] ?? 3_600_000;
+  return hoursWords(step);
+}
+
+export function classifyGlobalPause(o: GlobalPauseObservation): Classification {
+  const bad = badStatus(o.statuses);
+  if (bad !== undefined) return result('FAIL', refused(bad));
+  if (o.wrongDelta >= 10 && o.pauseDelta === 0) return result('FAIL', 'the desk counted ' + String(o.wrongDelta) + ' wrong entries from ten numbers but no code entry pause started');
+  if (o.pauseDelta === 0) {
+    return result('NOT VERIFIED', 'the desk counted ' + String(o.wrongDelta) + ' of the 10 wrong entries and no pause started (code entry may already have been paused, or codes are switched off)');
+  }
+  const length = expectedPauseWords(o.priorPauses);
+  const counted = o.wrongDelta >= 10 ? '10 wrong entries from ten numbers were counted and' : 'a pause started, with ' + String(o.wrongDelta) + ' of the 10 entries counted (another wrong entry may have tripped it), and';
+  return result(
+    'NOT VERIFIED',
+    counted + ' code entry is paused for everyone. The pause is ' + length + ' by the flow\'s rule (earlier pauses in the last 7 days: ' + String(o.priorPauses) + '); the owner API does not show the end time. There is no way to end the pause early: the flow has no switch for it, so it ends by itself. The codes paused alert is not verified: the owner API records no sent alert, so check the email or push.',
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // The runner
 
 export interface Deps {
@@ -495,6 +677,8 @@ export interface RunResult {
 }
 
 const REQUIRED_ENV = ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'OWNER_KEY', 'GHOST_OPERATOR_NUMBER', 'PUBLIC_BASE_URL', 'LIVE_TEST_FROM'] as const;
+// The signed scenarios place no Twilio call, so they need no account SID and no LIVE_TEST_FROM.
+const SIGNED_ENV = ['TWILIO_AUTH_TOKEN', 'OWNER_KEY', 'GHOST_OPERATOR_NUMBER', 'PUBLIC_BASE_URL'] as const;
 const TWILIO_HOST = 'https://api.twilio.com';
 const POLL_MS = 3000;
 const SETTLE_MS = 60_000;
@@ -528,16 +712,17 @@ export async function runLive(deps: Deps, args: { readonly names: readonly Scena
   }
 
   // --- configuration ---
-  const missing = REQUIRED_ENV.filter((k) => blank(env[k]) === undefined);
+  const needsTwilio = args.names.some(isTwilio);
+  const missing = (needsTwilio ? REQUIRED_ENV : SIGNED_ENV).filter((k) => blank(env[k]) === undefined);
   if (missing.length > 0) {
-    print('Missing environment variables: ' + missing.join(', ') + '. Set them (LIVE_TEST_FROM is yours to choose) and run again.');
+    print('Missing environment variables: ' + missing.join(', ') + '. Set them' + (needsTwilio ? ' (LIVE_TEST_FROM is yours to choose)' : '') + ' and run again.');
     return { exitCode: 2, results };
   }
   const sid = blank(env['TWILIO_ACCOUNT_SID']) ?? '';
   const token = blank(env['TWILIO_AUTH_TOKEN']) ?? '';
   const ownerKey = blank(env['OWNER_KEY']) ?? '';
   const ghost = normalizeNumber(blank(env['GHOST_OPERATOR_NUMBER']) ?? '');
-  const from = normalizeNumber(blank(env['LIVE_TEST_FROM']) ?? '');
+  const from = needsTwilio ? normalizeNumber(blank(env['LIVE_TEST_FROM']) ?? '') : '';
   const ownerPhone = blank(env['OWNER_PHONE_NUMBER']);
   let base: string;
   try {
@@ -753,13 +938,171 @@ export async function runLive(deps: Deps, args: { readonly names: readonly Scena
     print('Could not read the owner API: ' + (e instanceof Error ? e.message : 'unknown error') + ' Check OWNER_KEY and PUBLIC_BASE_URL.');
     return { exitCode: 2, results };
   }
-  pre = preflight({ from, ownerNumber: ownerPhone, state: startState });
+  pre = needsTwilio ? preflight({ from, ownerNumber: ownerPhone, state: startState }) : { warnings: [], skip: {} };
   pre.warnings.forEach((w) => print('WARNING: ' + w));
   const familyPhraseOn = startState.settings.familyPhraseOn && startState.familyPhraseSet;
   const emailAlertOn = startState.channels.email;
   let priorWrong = 0;
 
+  // --- signed requests: no Twilio call, from 555 test numbers ---
+  const usedNumbers = new Set<string>();
+  const newCaller = (): string => {
+    const n = pickSignedNumber((m) => randomInt(m), usedNumbers);
+    usedNumbers.add(n);
+    return n;
+  };
+  interface SignedReply {
+    readonly status: number;
+    readonly text: string;
+  }
+  async function signedPost(target: string, fields: Record<string, string>): Promise<SignedReply> {
+    const url = base + target;
+    const res = await deps.fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-twilio-signature': signRequest(token, url, fields) },
+      body: new URLSearchParams(fields).toString(),
+    });
+    return { status: res.status, text: await res.text() };
+  }
+  const smsFields = (fromNumber: string, body: string): Record<string, string> => ({
+    MessageSid: 'SM' + randomBytes(16).toString('hex'), From: fromNumber, To: ghost, Body: body, NumMedia: '0',
+  });
+  const voiceFields = (callSid: string, fromNumber: string, extra: Record<string, string> = {}): Record<string, string> => ({
+    CallSid: callSid, From: fromNumber, To: ghost, Direction: 'inbound', CallStatus: 'ringing', ...extra,
+  });
+  const newCallSid = (): string => 'CA' + randomBytes(16).toString('hex');
+  const removeFromBlockList = async (number: string): Promise<void> => {
+    try {
+      await ownerApi('POST', '/api/owner/lists', { list: 'block', op: 'remove', number });
+    } catch {
+      print('Could not take the test number ' + maskNumber(number) + ' off the block list. Remove it on the Allow and block tab of the owner desk.');
+    }
+  };
+
+  // A held caller by signed voice webhooks: the code prompt answered with a name, then the four answers of the polite pitch.
+  async function holdSignedCall(caller: string): Promise<readonly number[]> {
+    const p = PITCHES.polite;
+    const callSid = newCallSid();
+    const first = await signedPost('/voice/incoming', voiceFields(callSid, caller));
+    const statuses = [first.status];
+    let next = actionPath(first.text);
+    const answers: Record<string, string>[] = [
+      { SpeechResult: p.name }, { SpeechResult: p.target }, { SpeechResult: p.reason }, { SpeechResult: p.source }, { Digits: p.callback.replace(/w/g, '') },
+    ];
+    for (const a of answers) {
+      if (next === undefined) break;
+      const r = await signedPost(next, voiceFields(callSid, caller, a));
+      statuses.push(r.status);
+      next = actionPath(r.text);
+    }
+    return statuses;
+  }
+
+  async function findWaiting(known: ReadonlySet<string>, caller: string): Promise<{ id: string; ref?: string } | undefined> {
+    for (let i = 0; i < 6; i++) {
+      const s = await readState();
+      for (const w of s.waiting) {
+        if (known.has(w.id)) continue;
+        const card = obj(obj(await ownerApi('GET', '/api/owner/card?id=' + encodeURIComponent(w.id)))['card']);
+        if ((normalizeNumber(str(card['callerNumber']) ?? '') ?? '') === caller) return { id: w.id, ...(w.ref === undefined ? {} : { ref: w.ref }) };
+      }
+      await sleep(1000);
+    }
+    return undefined;
+  }
+
+  async function runSigned(name: Exclude<ScenarioName, TwilioName>): Promise<Omit<ScenarioResult, 'name'>> {
+    switch (name) {
+      case 'text-scam': {
+        const caller = newCaller();
+        const r = await signedPost('/sms/incoming', smsFields(caller, SCAM_TEXT));
+        const s = await readState();
+        const stored = s.texts.find((t) => t.from === caller);
+        return { ...classifyTextScam({ status: r.status, ...(stored === undefined ? {} : { stored: { suspicious: stored.suspicious, domains: stored.domains } }) }), calls: 0 };
+      }
+      case 'text-command': {
+        const owner = ownerPhone === undefined ? null : normalizeNumber(ownerPhone);
+        if (owner === null) {
+          return { verdict: 'NOT VERIFIED', evidence: 'OWNER_PHONE_NUMBER is not set (or is not a phone number) in this shell, and a text command only counts from the owner number. No request was sent.', calls: 0 };
+        }
+        const caller = newCaller();
+        const before = await readState();
+        const known = new Set([...before.log.map((e) => e.callId), ...before.waiting.map((w) => w.id)]);
+        try {
+          const heldStatuses = await holdSignedCall(caller);
+          if (badStatus(heldStatuses) !== undefined) return { ...classifyTextCommand({ held: true, hasRef: true, statuses: heldStatuses, wrongRef: { blocked: false, byText: false }, otherNumber: { blocked: false, byText: false }, owner: { blocked: false, byText: false } }), calls: 0 };
+          const held = await findWaiting(known, caller);
+          const none = { blocked: false, byText: false };
+          if (held === undefined || held.ref === undefined) {
+            return { ...classifyTextCommand({ held: held !== undefined, hasRef: false, statuses: [], wrongRef: none, otherNumber: none, owner: none }), calls: 0 };
+          }
+          secrets.push(held.ref);
+          const observe = async (): Promise<{ blocked: boolean; byText: boolean }> => {
+            const s = await readState();
+            return { blocked: s.block.includes(caller), byText: s.log.some((e) => e.number === caller && e.byText !== undefined) };
+          };
+          const wrong = held.ref === 'ZZZZZ' ? 'YYYYY' : 'ZZZZZ';
+          const a = await signedPost('/sms/incoming', smsFields(owner, 'BLOCK ' + wrong));
+          const afterWrong = await observe();
+          const b = await signedPost('/sms/incoming', smsFields(newCaller(), 'BLOCK ' + held.ref));
+          const afterOther = await observe();
+          const c = await signedPost('/sms/incoming', smsFields(owner, 'BLOCK ' + held.ref));
+          const afterOwner = await observe();
+          return {
+            ...classifyTextCommand({ held: true, hasRef: true, statuses: [a.status, b.status, c.status], wrongRef: afterWrong, otherNumber: afterOther, owner: afterOwner }),
+            calls: 0,
+          };
+        } finally {
+          // The test number is taken off the block list again, whatever happened.
+          await removeFromBlockList(caller);
+        }
+      }
+      case 'calls-per-hour': {
+        const caller = newCaller();
+        const statuses: number[] = [];
+        let codePrompts = 0;
+        let last: SignedReply | undefined;
+        let lastSid = '';
+        for (let i = 0; i < 11; i++) {
+          lastSid = newCallSid();
+          last = await signedPost('/voice/incoming', voiceFields(lastSid, caller));
+          statuses.push(last.status);
+          if (/\/voice\/code\?/.test(last.text)) codePrompts += 1;
+        }
+        // The 11th call answers the code prompt with a name, so the flow records where it sent the caller.
+        const next = last === undefined ? undefined : actionPath(last.text);
+        if (next !== undefined) statuses.push((await signedPost(next, voiceFields(lastSid, caller, { SpeechResult: 'Sam Lee' }))).status);
+        const s = await readState();
+        return { ...classifyCallsPerHour({ statuses, codePrompts, entries: s.log.filter((e) => e.number === caller) }), calls: 0 };
+      }
+      case 'global-pause': {
+        print('WARNING: global-pause makes ten wrong code tries inside an hour. Code entry is paused for everyone (every caller, including people with a good code) until the pause ends by itself, and the owner gets a codes paused alert. Nothing here can end it early.');
+        if (!startState.settings.codesOn) {
+          return { verdict: 'NOT VERIFIED', evidence: 'Access codes are switched off in the owner settings, so no wrong code is counted. No request was sent.', calls: 0 };
+        }
+        const before = await readState();
+        const statuses: number[] = [];
+        for (let i = 0; i < 10; i++) {
+          const caller = newCaller();
+          const callSid = newCallSid();
+          const wrong = String(randomInt(100000, 1000000));
+          secrets.push(wrong);
+          const r1 = await signedPost('/voice/incoming', voiceFields(callSid, caller));
+          statuses.push(r1.status);
+          const next = actionPath(r1.text);
+          if (next !== undefined) statuses.push((await signedPost(next, voiceFields(callSid, caller, { Digits: wrong }))).status);
+        }
+        const after = await readState();
+        return {
+          ...classifyGlobalPause({ statuses, wrongDelta: after.wrongEntries - before.wrongEntries, pauseDelta: after.codePauses - before.codePauses, priorPauses: before.codePauses }),
+          calls: 0,
+        };
+      }
+    }
+  }
+
   async function runScenario(name: ScenarioName): Promise<Omit<ScenarioResult, 'name'>> {
+    if (!isTwilio(name)) return runSigned(name);
     switch (name) {
       case 'good-code': {
         const code = await makeCode(false);
@@ -810,11 +1153,11 @@ export async function runLive(deps: Deps, args: { readonly names: readonly Scena
         print('[' + r.verdict + '] ' + r.name + ': ' + r.evidence);
         continue;
       }
-      if (placedBefore) {
+      if (placedBefore && isTwilio(name)) {
         print('Waiting ' + String(Math.round((deps.pauseBetweenMs ?? DEFAULT_PAUSE_BETWEEN_MS) / 1000)) + ' seconds before the next call.');
         await sleep(deps.pauseBetweenMs ?? DEFAULT_PAUSE_BETWEEN_MS);
       }
-      placedBefore = true;
+      if (isTwilio(name)) placedBefore = true;
       const mark = created.length;
       let r: ScenarioResult;
       try {
@@ -862,6 +1205,9 @@ function printDryRun(print: (line: string) => void, env: Readonly<Record<string,
     print('  TwiML (' + label + '):');
     print('    ' + renderTwiml(steps, { mask: true }));
   };
+  const signedPost = (what: string, detail: string): void => {
+    print('  Signed ' + what + '  ' + detail + '  X-Twilio-Signature=<computed from TWILIO_AUTH_TOKEN with computeTwilioSignature>  (no Twilio call)');
+  };
   const watch = (): void => {
     print('  Owner API: GET /api/owner/state  (before the call, every 3 seconds during it, and after)');
     print('  Owner API: GET /api/owner/card?id=<call id>  (only for a call seen on hold)');
@@ -897,6 +1243,28 @@ function printDryRun(print: (line: string) => void, env: Readonly<Record<string,
         print('  Locks code entry for the From number for 24 hours (3 wrong entries). No owner setting changes.');
         twilioCall('call 1', wrongCodesSteps([placeholderCode, placeholderCode, placeholderCode]));
         watch();
+        break;
+      case 'text-scam':
+        signedPost('POST /sms/incoming', 'From=<random 555 test number>  Body=<a scam text, its link shown as plain text>');
+        print('  Owner API: GET /api/owner/state  (the stored text is looked up by its sender). The link is never fetched or opened.');
+        break;
+      case 'text-command':
+        print('  Needs OWNER_PHONE_NUMBER in the shell. No Twilio call.');
+        signedPost('POST /voice/incoming, then /voice/code and /voice/answer', 'From=<random 555 test number>  (the polite pitch, answered one question at a time, until the call is held)');
+        print('  Owner API: GET /api/owner/state and GET /api/owner/card?id=<call id>  (the held call and its text command reference)');
+        signedPost('POST /sms/incoming (1 of 3)', 'From=<OWNER_PHONE_NUMBER ' + maskNumber(blank(env['OWNER_PHONE_NUMBER']) ?? '') + '>  Body=BLOCK <a wrong reference>   (expect: nothing changes)');
+        signedPost('POST /sms/incoming (2 of 3)', 'From=<another random 555 test number>  Body=BLOCK <the right reference>   (expect: nothing changes)');
+        signedPost('POST /sms/incoming (3 of 3)', 'From=<OWNER_PHONE_NUMBER>  Body=BLOCK <the right reference>   (expect: the test number is blocked, log says by text)');
+        print('  Owner API: POST /api/owner/lists  {"list":"block","op":"remove","number":"<the test number>"}  (cleanup)');
+        break;
+      case 'calls-per-hour':
+        signedPost('POST /voice/incoming x 11', 'From=<one random 555 test number>  then POST /voice/code with a spoken name for the 11th');
+        print('  Owner API: GET /api/owner/state  (the 11th call should be voicemail by the rules, "more than 10 times in an hour")');
+        break;
+      case 'global-pause':
+        print('  WARNING: pauses code entry for everyone. There is no way to end the pause early.');
+        signedPost('POST /voice/incoming then /voice/code x 10', 'From=<ten different random 555 test numbers>  Digits=<a random wrong 6 digit code, hidden>');
+        print('  Owner API: GET /api/owner/state  (before and after: wrong code entries and code entry pauses)');
         break;
     }
   }

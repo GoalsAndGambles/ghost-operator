@@ -19,6 +19,7 @@ import type { SmsReplyConfig } from '../owner/sms-reply.js';
 import type { StallBank } from '../decoy/stall.js';
 import type { VoiceStore } from './voice-store.js';
 import type { TrustedService } from './trusted-routes.js';
+import type { SafetyRow } from './abuse-limits.js';
 
 export interface OwnerDeps {
   readonly store: OwnerStore;
@@ -61,6 +62,8 @@ export interface OwnerDeps {
   readonly callerTextMissing?: string;
   // OWNER_NAME, for the greeting on the simple view.
   readonly ownerName?: string;
+  // The caps and what has been used (Requirement 43.13). Absent in the demo desk.
+  readonly safety?: () => readonly SafetyRow[];
 }
 
 // Returns true when the request was handled here.

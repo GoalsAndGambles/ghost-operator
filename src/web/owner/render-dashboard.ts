@@ -1,4 +1,4 @@
-﻿// Pure HTML for the owner dashboard tabs. Every dynamic value is escaped.
+// Pure HTML for the owner dashboard tabs. Every dynamic value is escaped.
 
 import { escapeHtml } from './render.js';
 import { whenOwner } from './when.js';
@@ -13,6 +13,7 @@ import type { GuardedLinkView } from '../shared/link-href.js';
 import type { MonthReport } from '../../owner/month-report.js';
 import { renderGuardedLinks, type ApprovedSiteView } from './render-links.js';
 import { renderSwitches, type SwitchNote } from './render-switches.js';
+import { renderSafetyLimits, type SafetyRowView } from './render-safety.js';
 import type { DeskView, SwitchState } from '../../owner/desk-stats.js';
 import type { BooleanSettingKey, OwnerSettings } from '../../owner/settings.js';
 
@@ -39,6 +40,8 @@ export interface DashboardData {
   readonly settingsPanel?: Readonly<Record<BooleanSettingKey, SwitchState>>;
   readonly allSettings?: OwnerSettings;
   readonly ownerName?: string;
+  // Each cap and what has been used, in plain words (Requirement 43.13). Absent in the demo desk.
+  readonly safety?: readonly SafetyRowView[];
   readonly linksReviewed?: readonly { readonly domain: string; readonly verdict: 'safe' | 'unsure' | 'scam'; readonly at: number; readonly approved: boolean }[];
 }
 
@@ -95,6 +98,7 @@ export function renderLog(all: readonly LogEntry[], filter: ClaimFilter = 'all',
           (e.decidedBy === 'owner' ? 'you decided' : e.decidedBy === 'rules' ? 'decided right away by the rules' : e.decidedBy === 'caller' ? 'chosen by the caller' : 'decided by the 45 second rule') +
           '. Suggested: ' + escapeHtml(plainAction(e.recommended)) + ' (risk ' + escapeHtml(e.risk) + ').' +
           (e.codeName ? ' Access code used: ' + escapeHtml(e.codeName) + '.' : '') +
+          (e.byText === undefined ? '' : ' ' + escapeHtml(e.byText) + '.') +
           ' Says they are: ' + CLAIM_LABEL[e.claim] + '.' +
           '</span><br><span class="note">' + e.reasons.map(escapeHtml).join(' ') + '</span>' +
           (e.warning ? '<br><strong>A scam warning on this call is still waiting for you.</strong>' : '') + '</div>' +
@@ -317,7 +321,8 @@ export function renderSettings(data: DashboardData, phraseOpts: FamilyPhraseOpti
       : 'Off. Nothing listens to your calls.') +
     '</p><p id="guard-error" class="error" role="alert"></p><p class="switch-status" id="sw-liveGuard-status" role="status">' + (note?.key === 'liveGuard' ? escapeHtml(note.text) : '') + '</p></section>' +
     renderTrusted(data.trusted ?? { emailReady: false }) +
-    renderFamilyPhrase(data.familyPhrase ?? { set: false }, phraseOpts)
+    renderFamilyPhrase(data.familyPhrase ?? { set: false }, phraseOpts) +
+    renderSafetyLimits(data.safety)
   );
 }
 

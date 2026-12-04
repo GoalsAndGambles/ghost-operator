@@ -16,11 +16,13 @@ import type { Brand } from '../engine/sms-flags.js';
 import { lookupNumber, type LookupSet } from '../lookup/index.js';
 import { buildCodesPausedAlert, type Alerter } from '../owner/alerts.js';
 import { listMatchFor, normalizeNumber } from '../owner/lists.js';
+import type { CommandRunner } from '../owner/command-runner.js';
 import { dispatchReply, type SmsReplyConfig, type SmsSender } from '../owner/sms-reply.js';
 import { ingestText, MAX_LOOKUP_NUMBERS_IN_TEXT, recordReplyOutcome, redactCode } from '../owner/texts.js';
 import type { TextLookup } from '../owner/texts.js';
 import { clientKey, readFormBody, sendJson } from './http-util.js';
 import type { RateLimiter } from './rate-limit.js';
+import type { Meter } from './meter.js';
 import type { OwnerStore } from './store.js';
 import { isValidTwilioSignature } from './twilio-signature.js';
 
@@ -41,6 +43,11 @@ export interface SmsRouteDeps {
   readonly alerter?: Alerter;
   readonly badDomains?: ReadonlySet<string>;
   readonly brands?: readonly Brand[];
+  // Owner text commands (Requirement 41). A text From this number goes to the runner instead of being screened.
+  readonly ownerNumber?: string;
+  readonly commands?: CommandRunner;
+  // Texts an hour for one sender (Requirement 43.9). Absent means no limit.
+  readonly senderMeter?: Meter;
 }
 
 const EMPTY_TWIML = '<?xml version="1.0" encoding="UTF-8"?><Response></Response>';
@@ -86,6 +93,23 @@ export function createSmsRoutes(deps: SmsRouteDeps) {
     }
     const from = normalizeNumber(rawFrom) ?? rawFrom.slice(0, 20);
     const now = deps.now();
+
+    // Requirement 41.1: a signed text from the owner's own number is a possible command, not a text to screen. The number can
+    // be faked, so it only reaches the runner; the runner needs a live reference before it changes anything.
+    if (deps.ownerNumber !== undefined && deps.commands !== undefined && from === deps.ownerNumber) {
+      await deps.commands.run(sid, body);
+      res.writeHead(200, { 'content-type': 'text/xml; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(EMPTY_TWIML);
+      return true;
+    }
+
+    // Requirement 43.9: one sender is limited to a number of texts an hour. Past it the text is answered with the empty document
+    // and nothing else: no lookup, no stored text, no alert. A repeated delivery of a stored text is not counted.
+    if (deps.senderMeter !== undefined && deps.store.get().texts[sid] === undefined && !deps.senderMeter.take('from:' + from, now)) {
+      res.writeHead(200, { 'content-type': 'text/xml; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(EMPTY_TWIML);
+      return true;
+    }
 
     // Look up the sender and the numbers in the text, unless the text will not
     // be screened (STOP, block list, already stored). Facts missing is fine.

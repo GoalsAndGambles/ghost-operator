@@ -28,6 +28,7 @@ import { getSettings } from "../owner/settings.js";
 import { notifyOwnerBySms, ownerSmsConfigFromEnv, ownerSmsGap, type OwnerSmsConfig, type OwnerSmsSender } from "../owner/owner-sms.js";
 import type { Alerter } from "../owner/alerts.js";
 import { createCapTracker, limitsFromEnv, type CapTracker } from "./caps.js";
+import { abuseLimitsFromEnv, createSafetyMeters, DEFAULT_ABUSE_LIMITS, safetyRows, type AbuseLimits, type SafetyMeters } from "./abuse-limits.js";
 import { createVoiceRoutes } from "./voice-route.js";
 import { createCallFlow } from "../telephony/flow.js";
 import { mimicOnFromEnv, telephonyConfigFromEnv, type TelephonyConfig } from "../telephony/config.js";
@@ -35,6 +36,7 @@ import type { SpoofConfig } from "../telephony/lookups.js";
 import { createTwilioRest, type TwilioRest } from "../telephony/rest.js";
 import { loadCarrierTags, loadNanpaTable, loadSpoofWatchList } from "../lookup/spoof-config.js";
 import { normalizeNumber } from "../owner/lists.js";
+import { createCommandRunner, MAX_COMMANDS_PER_HOUR, COMMAND_WINDOW_MS, type OwnerMailer } from "../owner/command-runner.js";
 import { loadStallBank } from "../decoy/stall-load.js";
 import type { StallBank } from "../decoy/stall.js";
 import type { NetworkSource } from "../lookup/network.js";
@@ -42,6 +44,7 @@ import { alertChannelsFromEnv, buildAlerterFromEnv, createMailSender, type MailS
 import { createTrustedRoutes, createTrustedService } from "./trusted-routes.js";
 import { createShortLinker } from "../owner/short-links.js";
 import { createShortLinkRoute, SHORT_LINK_LIMIT_PER_MINUTE } from "./short-link-routes.js";
+import { createUsageAlertRoute, USAGE_ALERT_PATH } from "./usage-alert-route.js";
 import { createMemoryVoiceStore, createFileVoiceStore, type VoiceStore } from "./voice-store.js";
 import { createClipRoute, createMimicClipUrl, CLIP_PREFIX } from "./clip-url.js";
 import { createExchange, createExchangeStore, parseInstallKeys, seedSimulated, type Exchange, type ExchangeStore } from "./exchange.js";
@@ -148,6 +151,9 @@ export interface AppOptions {
   readonly telephony?: Partial<Pick<TelephonyConfig, 'holdKeypress' | 'decoyOn' | 'ownerNumber' | 'holdMusicUrl'>>;
   readonly rest?: TwilioRest;
   readonly caps?: CapTracker;
+  // Abuse and spend caps (Requirement 43): the limits and the counters that hold the counts. With none, the defaults and new counters.
+  readonly limits?: AbuseLimits;
+  readonly meters?: SafetyMeters;
   readonly spoof?: SpoofConfig;
   readonly networkSource?: NetworkSource;
   readonly lookupTimeoutMs?: number;
@@ -165,6 +171,10 @@ export interface AppOptions {
   readonly liveGuardEnv?: string;
   // Sends the trusted contact's emails (task 22) over the alert email channel. Absent means none can be sent.
   readonly mailSender?: MailSender;
+  // The mail channel for the spend alarm only (Requirement 43.10), outside the alert email count. Defaults to mailSender.
+  readonly usageMail?: MailSender;
+  // The owner's own email address (ALERT_EMAIL_TO). With the mail sender it carries the result of a text command (Requirement 41.9).
+  readonly ownerEmail?: string;
   // Judge demo desk limits (sessions, lifetime, sizes, request rate). The defaults suit a public host.
   readonly demoDesk?: DemoDeskLimits;
   // Extra route handlers (the judge simulator registers here). Return true when handled.
@@ -194,6 +204,8 @@ export function createRequestHandler(options: AppOptions = {}) {
   const linkSecret = options.linkSecret ?? randomBytes(32).toString("hex");
   const exchange = options.exchange ?? defaultExchange(now, options.ownerKey);
   const caps = options.caps ?? createCapTracker();
+  const limits = options.limits ?? DEFAULT_ABUSE_LIMITS;
+  const meters = options.meters ?? createSafetyMeters(limits);
   const telephony: TelephonyConfig = {
     authToken: options.twilioAuthToken,
     publicBaseUrl: options.publicBaseUrl,
@@ -217,6 +229,8 @@ export function createRequestHandler(options: AppOptions = {}) {
     store: ownerStore,
     now,
     caps,
+    limits,
+    meters,
     linkSecret,
     lookups: options.lookups,
     // The Scam Exchange is asked in this process, so there is no network hop (Requirement 15.3).
@@ -242,7 +256,7 @@ export function createRequestHandler(options: AppOptions = {}) {
           !getSettings(ownerStore.get()).ownerSmsAlerts
             ? undefined
             : void notifyOwnerBySms(
-              { config: options.ownerSms as OwnerSmsConfig, sender: options.ownerSmsSender, store: ownerStore, linkSecret, baseUrl: options.publicBaseUrl ?? "", now, shortLinks },
+              { config: options.ownerSms as OwnerSmsConfig, sender: options.ownerSmsSender, store: ownerStore, linkSecret, baseUrl: options.publicBaseUrl ?? "", now, shortLinks, textTo: telephony.ghostNumber },
               call,
             ).catch(() => undefined),
   });
@@ -271,13 +285,46 @@ export function createRequestHandler(options: AppOptions = {}) {
     ownerSmsMissing: options.ownerSms === undefined ? 'It needs OWNER_SMS_ALERTS=true.' : ownerSmsGap(options.ownerSms, options.ownerSmsSender !== undefined),
     callerTextMissing: options.callerText === undefined ? 'It needs CALLER_TEXT_CHECK=true.' : callerTextGap(options.callerText.config, options.callerText.sender !== undefined),
     ownerName: options.ownerName,
+    safety: () => safetyRows(meters, caps, limits, now()),
   };
   const staticDir = options.staticDir ?? DEFAULT_STATIC_DIR;
   // The judge simulator is always on and needs no environment variable.
+  // Owner text commands (Requirement 41). Inbound only: the result goes to the owner by email, behind the Email alerts switch.
+  // With no owner number set, no text is a command.
+  const ownerNumber = options.telephony?.ownerNumber === undefined ? undefined : (normalizeNumber(options.telephony.ownerNumber) ?? undefined);
+  const ownerEmail = options.ownerEmail?.trim();
+  const ownerMail: OwnerMailer | undefined =
+    options.mailSender === undefined || ownerEmail === undefined || ownerEmail === ""
+      ? undefined
+      : {
+        available: () => getSettings(ownerStore.get()).emailAlerts,
+        async send(subject, text) {
+          if (!getSettings(ownerStore.get()).emailAlerts) return false;
+          await options.mailSender?.send(ownerEmail, { subject, text });
+          return true;
+        },
+      };
+  const commands =
+    ownerNumber === undefined
+      ? undefined
+      : createCommandRunner({
+        store: ownerStore,
+        now,
+        onDecision: (callId, action) => callFlow.onOwnerDecision(callId, action),
+        mail: ownerMail,
+        limiter: createRateLimiter(MAX_COMMANDS_PER_HOUR, COMMAND_WINDOW_MS),
+        replyConfig: options.smsConfig ?? NO_REPLIES,
+        sender: options.smsSender,
+        ghostNumber: telephony.ghostNumber,
+        ownerNumber,
+      });
   const smsRoutes = createSmsRoutes({
+    ownerNumber,
+    commands,
     store: deps.store,
     now,
     limiter: createRateLimiter(120, 60_000),
+    senderMeter: meters.textsHour,
     authToken: options.twilioAuthToken,
     publicBaseUrl: options.publicBaseUrl,
     replyConfig: options.smsConfig ?? NO_REPLIES,
@@ -305,7 +352,21 @@ export function createRequestHandler(options: AppOptions = {}) {
     limiter: createRateLimiter(60, 60_000),
     serveCheckPage: (res) => serveStatic(staticRoot, "/check.html", res),
   });
-  const extra = [createSimRoutes(createRateLimiter(30, 60_000), now), createPracticeRoutes(createRateLimiter(30, 60_000), now), createSetupRoutes(options.ghostNumber), demoRoutes, ...(options.extraRoutes ?? [])];
+  const usageRoute = createUsageAlertRoute({
+    now,
+    limiter: createRateLimiter(30, 60_000),
+    authToken: options.twilioAuthToken,
+    publicBaseUrl: options.publicBaseUrl,
+    mail: options.usageMail ?? options.mailSender,
+    ownerEmail: options.ownerEmail,
+  });
+  // Routes that had no limit of their own share one per-address limit (Requirement 43.12).
+  const publicOk = (req: IncomingMessage, res: ServerResponse): boolean => {
+    if (meters.publicMinute.take(clientKey(req), now())) return true;
+    sendJson(res, 429, { ok: false, error: "too many requests" });
+    return false;
+  };
+  const extra = [createSimRoutes(createRateLimiter(30, 60_000), now), createPracticeRoutes(createRateLimiter(30, 60_000), now), createSetupRoutes(options.ghostNumber, publicOk), demoRoutes, ...(options.extraRoutes ?? [])];
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     try {
@@ -314,8 +375,12 @@ export function createRequestHandler(options: AppOptions = {}) {
       for (const [name, value] of Object.entries(securityHeaders(options.publicBaseUrl))) res.setHeader(name, value);
       const path = new URL(req.url ?? "/", "http://localhost").pathname;
       if (req.method === "GET" && path === HEALTH_PATH) {
+        if (!publicOk(req, res)) return;
         handleHealth(res);
         return;
+      }
+      if (path === USAGE_ALERT_PATH) {
+        if (await usageRoute(req, res, path)) return;
       }
       if (path.startsWith("/exchange/")) {
         if (await exchange.handle(req, res, path)) return;
@@ -354,9 +419,11 @@ export function createRequestHandler(options: AppOptions = {}) {
         for (const route of extra) {
           if (await route(req, res, path)) return;
         }
+        if (!publicOk(req, res)) return;
         sendJson(res, 404, { ok: false, error: "not found" });
         return;
       }
+      if (!publicOk(req, res)) return;
       if (req.method === "GET" && serveStatic(staticDir, path, res)) return;
       if (req.method === "GET" && serveNotFoundPage(staticDir, req.headers.accept, res)) return;
       res.writeHead(404, { "content-type": "application/json" });
@@ -418,6 +485,9 @@ const entry = argv[1];
 if (entry && import.meta.url === pathToFileURL(entry).href) {
   const env = process.env;
   const caps = createCapTracker(limitsFromEnv(env));
+  // Abuse and spend caps (Requirement 43): one set of limits and counters, shared by the call flow, the alerts, texts and the desk.
+  const limits = abuseLimitsFromEnv(env);
+  const meters = createSafetyMeters(limits);
   const badDomains = loadBadDomains();
   const exchangeFile = envValue(env, "EXCHANGE_DATA_FILE");
   const exchangeStore = createExchangeStore(exchangeFile);
@@ -448,8 +518,10 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
   });
   const ownerStore = createOwnerStore(envValue(env, "OWNER_DATA_FILE") ?? "data/owner.json");
   // Push first, then email. With no keys set there is no alerter and nothing is sent.
-  const alerter = buildAlerterFromEnv(env, ownerStore);
+  const alerter = buildAlerterFromEnv(env, ownerStore, { budget: { meters } });
   void startServer(Number(env["PORT"] ?? 3000), {
+    limits,
+    meters,
     store: ownerStore,
     alerter,
     alertChannels: alertChannelsFromEnv(env),
@@ -481,7 +553,9 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     mimicOn: mimicOnFromEnv(env["MIMIC_MODE"]),
     ownerName: ownerNameFromEnv(env),
     liveGuardEnv: env["LIVE_GUARD"],
-    mailSender: createMailSender(env),
+    mailSender: createMailSender(env, { budget: { meters } }),
+    usageMail: createMailSender(env),
+    ownerEmail: envValue(env, "ALERT_EMAIL_TO"),
     trustProxy: trustProxyFromEnv(env["TRUST_PROXY"]),
     retentionDays: retentionDaysFromEnv(env["RETENTION_DAYS"]),
     telephony: {

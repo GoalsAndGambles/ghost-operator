@@ -19,7 +19,7 @@ export type AlertChannel = 'push' | 'email';
 
 export interface Alert {
   // 'guard' is the live call guard warning (Requirement 22). Absent means a caller on hold.
-  readonly kind?: 'guard' | 'phrase' | 'codes';
+  readonly kind?: 'guard' | 'phrase' | 'codes' | 'summary';
   // The push title and body (docs/ALERT-COPY.md section 3).
   readonly title: string;
   readonly body: string;
@@ -33,6 +33,10 @@ export interface Alert {
   readonly phraseWhy?: 'failed' | 'error';
   // Family phrase: this call used up the code's 5 failed tries for the day.
   readonly codeMayHaveLeaked?: boolean;
+  // Held caller and scam alerts: the reference for owner text commands (Requirement 41.3), and the Ghost Operator number to
+  // text it to. Never in a link. Absent when no reference could be made.
+  readonly ref?: string;
+  readonly textTo?: string;
 }
 
 export interface AlertProvider {
@@ -116,6 +120,16 @@ function reviewLink(params: { callId: string; baseUrl: string; secret: string; n
   return shortUrl(params.baseUrl, params.shortLinks.shorten(params.callId, params.now + REVIEW_LINK_TTL_MS));
 }
 
+// The text command reference of the call (Requirement 41.3). It lives as long as the review link of this alert. Undefined when
+// the linker cannot make one, so the alert reads as it did before.
+function referenceFor(params: { callId: string; now: number; shortLinks?: ShortLinker }): string | undefined {
+  return params.shortLinks?.reference?.(params.callId, params.now + REVIEW_LINK_TTL_MS);
+}
+
+function refFields(ref: string | undefined, textTo: string | undefined): { ref?: string; textTo?: string } {
+  return { ...(ref === undefined ? {} : { ref }), ...(textTo === undefined ? {} : { textTo }) };
+}
+
 // Join sentences, leaving out any that are empty, and cut the last ones until the body fits. A body is never cut mid-sentence.
 function fit(parts: readonly string[], max: number): string {
   const kept = parts.filter((p) => p !== '');
@@ -136,18 +150,22 @@ export function buildAlert(params: {
   now: number;
   facts?: AlertFacts;
   shortLinks?: ShortLinker;
+  textTo?: string;
 }): Alert {
   const number = numberOf(params.facts);
   const risk = params.facts?.risk;
+  const url = reviewLink(params);
+  const ref = referenceFor(params);
   const body = fit(
-    [number === undefined ? '' : number + '.', risk === undefined ? '' : verdictWordsFor(risk) + ', ' + riskWord(risk) + ' risk.', 'Tap to choose.', 'Voicemail in 45 seconds if you do nothing.'],
+    [number === undefined ? '' : number + '.', risk === undefined ? '' : verdictWordsFor(risk) + ', ' + riskWord(risk) + ' risk.', 'Tap to choose.', ref === undefined ? '' : 'Ref ' + ref + '.', 'Voicemail in 45 seconds if you do nothing.'],
     PUSH_BODY_MAX,
   );
   return {
     title: HOLD_ALERT_TITLE,
     body,
-    url: reviewLink(params),
+    url,
     ...(params.facts === undefined ? {} : { facts: params.facts }),
+    ...refFields(ref, params.textTo),
   };
 }
 
@@ -161,18 +179,22 @@ export function buildGuardAlert(params: {
   now: number;
   facts?: AlertFacts;
   shortLinks?: ShortLinker;
+  textTo?: string;
 }): Alert {
   const number = numberOf(params.facts);
+  const url = reviewLink(params);
+  const ref = referenceFor(params);
   const body = fit(
-    ['Our guard heard a scam trick on your call' + (number === undefined ? '.' : ' with ' + number + '.'), "It won't hang up for you.", 'Hang up if unsure.'],
+    ['Our guard heard a scam trick on your call' + (number === undefined ? '.' : ' with ' + number + '.'), ref === undefined ? '' : 'Ref ' + ref + '.', "It won't hang up for you.", 'Hang up if unsure.'],
     PUSH_BODY_MAX,
   );
   return {
     kind: 'guard',
     title: GUARD_ALERT_TITLE,
     body,
-    url: reviewLink(params),
+    url,
     ...(params.facts === undefined ? {} : { facts: params.facts }),
+    ...refFields(ref, params.textTo),
   };
 }
 

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { callerTextConfigFromEnv, createRecordingCallerTextSender, type RecordingCallerTextSender } from '../../src/owner/caller-text-check.js';
 import { setConfirmedRingThrough } from '../../src/owner/settings.js';
 import { START, Phone, find, spoken, startHarness, type Harness } from '../helpers/voice-sim.js';
+import { DEFAULT_ABUSE_LIMITS } from '../../src/server/abuse-limits.js';
 
 const HOUR = 60 * 60 * 1000;
 const ENV = {
@@ -33,6 +34,8 @@ async function boot(env: Record<string, string | undefined> = ENV, withSender = 
   const sender = createRecordingCallerTextSender();
   const h = await startHarness({
     codes: [{ name: 'Dana', value: GOOD }],
+    // The texted code lasts 10 minutes, longer than the 5 minute screening limit (Requirement 43.5, still in force), so a long limit is used to test its expiry.
+    limits: { ...DEFAULT_ABUSE_LIMITS, callSeconds: 3600 },
     callerText: { config: callerTextConfigFromEnv(env), ...(withSender ? { sender } : {}) },
   });
   harnesses.push(h);

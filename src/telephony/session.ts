@@ -83,6 +83,8 @@ export interface CallSession {
   holdStartedAt?: number;
   // Set when a cap or a limit means this caller is screened by rules only and goes straight to voicemail.
   voicemailOnlyWhy?: string;
+  // The line was over a cap when this call came in (Requirement 43.3): only a valid access code typed on the keypad goes on.
+  busy?: boolean;
   decoyStartedAt?: number;
   cancelTimer?: () => void;
   callbackNumber?: string;

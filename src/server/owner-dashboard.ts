@@ -24,6 +24,7 @@ import {
   revokeAccessCode,
 } from '../owner/lists.js';
 import { decideCall, type OwnerState } from '../owner/state.js';
+import { liveRefOf } from '../owner/command-refs.js';
 import { isOwnerAction } from '../owner/calls.js';
 import { addSubscription, checkSubscription } from '../owner/push.js';
 import { isReportKind, markReportFiled } from '../owner/reports.js';
@@ -41,6 +42,7 @@ import { assessLink, guardedLinksIn, verifyLinkToken } from '../owner/link-check
 import { reviewEmail } from '../engine/email.js';
 import { buildMonthReport } from '../owner/month-report.js';
 import { approveSite, approvedSites, removeApproved } from '../owner/approved-sites.js';
+import type { SafetyRow } from './abuse-limits.js';
 
 export const MAX_TEXTS_SHOWN = 50;
 // A call still undecided after this long is left over from a restart, not a caller waiting.
@@ -49,13 +51,15 @@ export const WAITING_MAX_AGE_MS = 120_000;
 export interface WaitingCall {
   readonly id: string;
   readonly holdStartedAt: number;
+  // The text command reference of this caller, shown to the owner key only (Requirement 41.3). The live call script reads it.
+  readonly ref?: string;
 }
 
 // Real calls on hold with no decision yet, newest first. The owner page polls this.
 export function waitingCalls(state: OwnerState, now: number): WaitingCall[] {
   return Object.values(state.calls)
     .filter((c) => !c.simulated && c.status === 'on_hold' && c.decided === undefined && now - c.holdStartedAt < WAITING_MAX_AGE_MS)
-    .map((c) => ({ id: c.id, holdStartedAt: c.holdStartedAt }))
+    .map((c) => ({ id: c.id, holdStartedAt: c.holdStartedAt, ...(liveRefOf(state, c.id, now) === undefined ? {} : { ref: liveRefOf(state, c.id, now) }) }))
     .sort((a, b) => b.holdStartedAt - a.holdStartedAt);
 }
 
@@ -77,6 +81,8 @@ export interface DeskContext {
   readonly env: DeskEnv;
   readonly tzOffsetMinutes: number;
   readonly ownerName?: string;
+  // The caps and what has been used (Requirement 43.13). Absent in the demo desk.
+  readonly safety?: readonly SafetyRow[];
 }
 
 const NO_DESK: DeskContext = { env: { push: false, email: false, liveGuardAvailable: false }, tzOffsetMinutes: 0 };
@@ -104,6 +110,8 @@ export function dashboardView(state: OwnerState, now: number, smsConfig: SmsRepl
     desk: buildDesk(state, now, desk.tzOffsetMinutes, { ...desk.env, liveGuardAvailable: liveGuardEnv === 'true' }),
     settingsPanel: switchStates(state, { ...desk.env, liveGuardAvailable: liveGuardEnv === 'true' }),
     ownerName: desk.ownerName,
+    // Each cap and what has been used, in plain words (Requirement 43.13). Absent in the demo desk.
+    safety: desk.safety,
     // Links the owner or the ghost checked, newest first: the site, the verdict, and whether it is approved. Never the address.
     linksReviewed: [...(state.linkChecks ?? [])].reverse().slice(0, MAX_LINKS_REVIEWED).map((l) => ({ domain: l.domain, verdict: l.verdict, at: l.at, approved: isApproved(state, l.domain) })),
     trusted: trustedView(state, trustedEmailReady, demo),
@@ -179,6 +187,7 @@ export async function handleDashboard(
     env: { push: deps.alertChannels?.push === true, email: deps.alertChannels?.email === true, liveGuardAvailable: false, ownerSmsMissing: deps.ownerSmsMissing, callerTextMissing: deps.callerTextMissing },
     tzOffsetMinutes: clampOffset(typeof tzHeader === 'string' ? Number(tzHeader) : 0),
     ownerName: deps.ownerName,
+    ...(deps.safety === undefined ? {} : { safety: deps.safety() }),
   };
   const view = (s: OwnerState) => dashboardView(s, now, deps.smsConfig, deps.liveGuardEnv, deps.trusted?.emailReady === true, deps.demo === true, deps.linkSecret, deskCtx);
 

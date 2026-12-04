@@ -28,6 +28,14 @@ export interface RecordedDecision {
   readonly action: OwnerAction;
   readonly at: number;
   readonly source: DecisionSource;
+  // The owner decided by a text command (Requirement 41.10). The source stays 'owner'.
+  readonly viaText?: true;
+}
+
+// A number put on the allow or block list by a text command after, or without, a decision (Requirement 41.5, 41.10).
+export interface TextAction {
+  readonly command: 'block' | 'allow';
+  readonly at: number;
 }
 
 // What Twilio sent about a real call (Requirement 1.2). Optional parts are left
@@ -122,6 +130,8 @@ export interface CallRecord {
   readonly liveNote?: string;
   // The live call guard record (Requirement 22). Absent when the guard was never asked for.
   readonly guard?: GuardRecord;
+  // Numbers a text command put on a list for this call (Requirement 41.10). Absent means none.
+  readonly textActions?: readonly TextAction[];
 }
 
 export function isOwnerAction(value: unknown): value is OwnerAction {
@@ -155,11 +165,12 @@ export function applyDecision(
   action: OwnerAction,
   now: number,
   source: DecisionSource = 'owner',
+  viaText = false,
 ): ApplyResult {
   if (call.status === 'decided') return { ok: false, reason: 'already_decided' };
   return {
     ok: true,
-    call: { ...call, status: 'decided', decided: { action, at: now, source } },
+    call: { ...call, status: 'decided', decided: { action, at: now, source, ...(viaText ? { viaText: true as const } : {}) } },
   };
 }
 

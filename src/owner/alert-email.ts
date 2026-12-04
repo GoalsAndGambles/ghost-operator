@@ -152,6 +152,14 @@ function whoRows(f: AlertFacts | undefined, said: boolean): [string, string][] {
   return rows;
 }
 
+// The reference lines of a held caller or scam card (Requirement 41.12), under the button. The "Or text" line needs the Ghost
+// Operator number. An alert with no reference has neither.
+function refNotes(alert: Alert): string[] {
+  if (alert.ref === undefined || alert.ref === '') return [];
+  const to = alert.textTo === undefined || alert.textTo === '' ? undefined : formatUsNumber(alert.textTo);
+  return ['Reference: ' + alert.ref, ...(to === undefined ? [] : ['Or text BLOCK ' + alert.ref + ' to ' + to])];
+}
+
 function placeField(f: AlertFacts | undefined): Pick<Model, 'place'> | Record<string, never> {
   const place = placeOfFacts(f);
   return place === undefined ? {} : { place };
@@ -181,7 +189,7 @@ function holdModel(alert: Alert): Model {
     advice: [],
     buttonLabel: 'Choose now',
     textLinkLead: 'Choose now:',
-    notes: ['If you do nothing, the caller goes to voicemail in 45 seconds.', 'This link works for 15 minutes.'],
+    notes: ['If you do nothing, the caller goes to voicemail in 45 seconds.', 'This link works for 15 minutes.', ...refNotes(alert)],
   };
 }
 
@@ -206,7 +214,7 @@ function guardModel(alert: Alert): Model {
     ],
     buttonLabel: 'See this call',
     textLinkLead: 'See this call:',
-    notes: [],
+    notes: refNotes(alert),
   };
 }
 
@@ -249,8 +257,23 @@ function codesModel(alert: Alert): Model {
     notes: [],
   };
 }
+function summaryModel(alert: Alert): Model {
+  return {
+    subject: 'More calls were screened',
+    preheader: alert.body,
+    status: alert.body,
+    tag: { words: 'Summary', tone: 'green' },
+    rows: [],
+    checks: [],
+    advice: ['Alerts are limited so a burst of calls cannot fill your inbox. The calls are all on your owner desk.'],
+    buttonLabel: 'Open my owner desk',
+    textLinkLead: 'Open my owner desk:',
+    notes: [],
+  };
+}
+
 function modelFor(alert: Alert): Model {
-  return alert.kind === 'guard' ? guardModel(alert) : alert.kind === 'phrase' ? phraseModel(alert) : alert.kind === 'codes' ? codesModel(alert) : holdModel(alert);
+  return alert.kind === 'guard' ? guardModel(alert) : alert.kind === 'phrase' ? phraseModel(alert) : alert.kind === 'codes' ? codesModel(alert) : alert.kind === 'summary' ? summaryModel(alert) : holdModel(alert);
 }
 
 // "Questions? Email {EMAIL} or call {PHONE}." / "Questions? Email {EMAIL}." / nothing. A phone with no email is left out.

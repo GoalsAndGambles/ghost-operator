@@ -4,6 +4,7 @@ import { decoyCheck, MAX_DECOY_WORDS } from '../../src/decoy/check.js';
 import { loadStallBank } from '../../src/decoy/stall-load.js';
 import { intentForTurn, parseStallBank, pickEndLine, pickStallLine } from '../../src/decoy/stall.js';
 import { createCapTracker, DEFAULT_LIMITS } from '../../src/server/caps.js';
+import { DEFAULT_ABUSE_LIMITS } from '../../src/server/abuse-limits.js';
 import { buildReviewCard } from '../../src/owner/card.js';
 import { decisionLog } from '../../src/owner/lists.js';
 import { buildReport } from '../../src/report/draft.js';
@@ -242,7 +243,7 @@ describe('12.2 what the decoy says (Requirement 13.4 and 13.5)', () => {
 });
 
 describe('12.2 limits and recording (Requirements 13.6, 13.7 and 11.2)', () => {
-  it('ends politely at the 10 minute limit and saves duration and transcript', async () => {
+  it('ends politely at the 3 minute limit and saves duration and transcript', async () => {
     const { phone } = await engaged();
     hh().clock.now += DECOY_SOFT_STOP_MS;
     const xml = await phone.step('decoy-turn', { SpeechResult: 'still here' });
@@ -251,13 +252,14 @@ describe('12.2 limits and recording (Requirements 13.6, 13.7 and 11.2)', () => {
     const rec = hh().store.get().calls[phone.callId];
     expect(rec?.decoy?.endReason).toBe('time_limit');
     expect(rec?.decoy?.durationSec).toBe(Math.round(DECOY_SOFT_STOP_MS / 1000));
-    expect(rec?.decoy?.durationSec).toBeLessThanOrEqual(600);
+    expect(rec?.decoy?.durationSec).toBeLessThanOrEqual(180);
     // The call is over: a late webhook gets a plain hangup.
     expect(verbs(await phone.step('decoy-turn', { SpeechResult: 'hello' }))).toEqual(['Hangup']);
   });
 
-  it('a hard stop timer at exactly 10 minutes moves the call to the goodbye by REST', async () => {
+  it('a hard stop timer at exactly 3 minutes moves the call to the goodbye by REST (Requirement 43.5)', async () => {
     const { phone } = await engaged();
+    expect(DECOY_MAX_MS).toBe(180_000);
     expect(hh().timers.scheduled.map((t) => t.ms)).toContain(DECOY_MAX_MS);
     await hh().timers.fire();
     const redirect = hh().restCalls.find((c) => c.form['Url']?.includes('stop=time_limit'));
@@ -267,7 +269,14 @@ describe('12.2 limits and recording (Requirements 13.6, 13.7 and 11.2)', () => {
     expect(hh().store.get().calls[phone.callId]?.decoy?.endReason).toBe('time_limit');
   });
 
-  it('property: no turn is ever answered with another line once 10 minutes have passed', async () => {
+  it('a decoy never runs past the call limit: with a 60 second call limit its timer is 60 seconds', async () => {
+    await engaged({ limits: { ...DEFAULT_ABUSE_LIMITS, callSeconds: 60 } });
+    const ms = hh().timers.scheduled.map((t) => t.ms);
+    expect(ms).toContain(60_000);
+    expect(ms).not.toContain(DECOY_MAX_MS);
+  });
+
+  it('property: no turn is ever answered with another line once 3 minutes have passed', async () => {
     const { phone } = await engaged();
     await fc.assert(
       fc.asyncProperty(fc.integer({ min: 0, max: 60 * 60 * 1000 }), async (extra) => {

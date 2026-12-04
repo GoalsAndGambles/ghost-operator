@@ -29,6 +29,8 @@ HTML layout (simple cards, 2026-12-04, for seniors and people who are not techni
   - Our screener thinks: {VERDICT WORDS}. Risk: {RISK WORD}.
 - Card 3, "Where the number is listed" (only when the city or the state is known): "The phone company lists this number in {CITY}, {STATE}. The caller may be somewhere else." and a button-style link "See it on a map" to https://www.google.com/maps/search/?api=1&query={CITY},{STATE} (each part URL-encoded; city and state only, never the number or the name). No map image and no map API key in this build, because email clients block scripts and most embeds. A static map image could be added later with a keyed service.
 - Card 4, "What you can do". Held caller: three lines with a check mark, "Let it ring through", "Send to voicemail", "Block this number"; then ONE big button "Choose now" to the short link; then "If you do nothing, the caller goes to voicemail in 45 seconds." and "This link works for 15 minutes." There are no separate action links, because email scanners open links automatically and a link must never perform an action by itself. Other kinds: their advice lines and button from section 2. Under every button, small: "Or copy this link: {SHORT_URL}"
+
+Text command reference (Requirement 41, 2026-12-06). Held caller and scam warning cards, and only those, add two small lines under the notes when a reference was made: "Reference: {REF}" and, when the Ghost Operator number is known, "Or text BLOCK {REF} to {GHOST NUMBER}". The reference is 5 characters without look-alikes, works for the 15 minutes of the link, and is never part of a link. A card with no reference shows neither line.
 - Card 5, "How to know this is really us" (a box with a shield icon): "Ghost Operator never asks for a password, a code, money or gift cards. If you are not sure, skip the link and open your owner desk from your own bookmark or app."- G. Footer:
   - "Questions? Email {SUPPORT_EMAIL} or call {SUPPORT_PHONE}." With no phone set: "Questions? Email {SUPPORT_EMAIL}." With neither set, leave the line out. In the html part the email is a link (`mailto:{SUPPORT_EMAIL}`, the address itself is the link text) and the phone is a link (`tel:` with digits and a leading + only, the phone as written is the link text). In the plain text part both stay plain text. Only a single plain address is accepted (one @, no space, quote, angle bracket, ? or &, no newline) and only a plain phone (digits, spaces, dashes, dots, parentheses and a leading +). A value that fails is left out: a bad email leaves the whole line out, a bad phone leaves the email line without the phone.
   - "You got this email because email alerts are on for your Ghost Operator line."
@@ -73,11 +75,16 @@ Code entry paused
 ## 3. Push notifications
 | Kind | Title (40 max) | Body (120 max) |
 |---|---|---|
-| Held caller | Caller on hold: decide now | {NUMBER}. {VERDICT}, {RISK} risk. Tap to choose. Voicemail in 45 seconds if you do nothing. |
-| Call guard | Scam warning on your call | Our guard heard a scam trick on your call with {NUMBER}. It won't hang up for you. Hang up if unsure. |
+| Held caller | Caller on hold: decide now | {NUMBER}. {VERDICT}, {RISK} risk. Tap to choose. Ref {REF}. Voicemail in 45 seconds if you do nothing. |
+| Call guard | Scam warning on your call | Our guard heard a scam trick on your call with {NUMBER}. Ref {REF}. It won't hang up for you. Hang up if unsure. |
 | Family phrase failed | Right code, wrong family phrase | {NUMBER} used your access code but missed the family phrase. Someone may know your code. Tap to check. |
 | Family phrase not checked | Family phrase not checked | {NUMBER} used your access code, but the family phrase check did not run. Tap to see the call. |
 | Codes paused | Code entry paused | Too many wrong codes were tried. Code entry is paused for {PAUSE_LENGTH}. Tap to open your desk. |
 
 ## 4. Owner text (built, not sending in this build)
 "Ghost Operator: {NUMBER} is on hold. {VERDICT}, {RISK} risk. Decide: {SHORT_URL} Voicemail in 45s." At most 160 characters.
+
+With a text command reference: "Ghost Operator: {NUMBER} is on hold. {VERDICT}, {RISK} risk. Decide: {SHORT_URL} Ref {REF}. Or text BLOCK {REF} to {GHOST NUMBER}". Still at most 160 characters. The "Voicemail in 45s." tail goes first. When the full reference line does not fit, it is cut to "Ref {REF}.", and the link is never cut.
+
+## 5. Text command replies (inbound commands, built reply stays off)
+The result of a command reaches the owner by email, because no text is sent in this build. Subjects and first lines: "Done: blocked {NUMBER}", "Done: allowed {NUMBER}", "Done: sent to voicemail {NUMBER}", "Done: connecting {NUMBER}", "Nothing was done" with the plain reason, "Too many text commands" once an hour, and "Your Ghost Operator access code" for CODE, which is the only message that holds a code value. No result holds a reference or a family phrase.

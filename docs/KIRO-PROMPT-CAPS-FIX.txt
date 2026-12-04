@@ -1,0 +1,7 @@
+Fix to the abuse caps just added (not committed). The 5 minute CAP_CALL_SECONDS now also cuts off a real connected conversation between a caller and the owner (the owner Dial paths and the Connect call). That is wrong: a family member who rang through must be able to talk as long as they like. Change it so:
+- CAP_CALL_SECONDS (default 300) covers only the time Ghost Operator itself spends with the caller: screening, questions, hold, and the voicemail recording.
+- CAP_DECOY_SECONDS (180) stays for the decoy.
+- Once the owner is connected, the conversation gets a separate cap CAP_CONNECTED_SECONDS, default 14400 (4 hours, Twilio's maximum timeLimit), so only a forgotten open line is ever cut.
+- Undo the texted-code expiry test change that worked around the 5 minute cut, if it is no longer needed, or keep it if it still tests something real; say which.
+- Update docs/CAPS.md, docs/THREAT-MODEL.md and the spec criteria to match.
+Tests first: a connected owner call carries timeLimit 14400 (or the env value), screening and hold still end at 300 seconds, decoy at 180. Run npm run gate (exit code, count) and npm run e2e (count); evals/results.json must not change. No em dashes, edit with file tools only (no PowerShell replace), no byte order marks, add a clause to today's caps line in docs/KIRO-LOG.md. Stop and summarize.

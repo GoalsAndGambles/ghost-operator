@@ -1,4 +1,4 @@
-﻿# Implementation plan: Ghost Operator (first draft)
+# Implementation plan: Ghost Operator (first draft)
 
 Draft written outside Kiro on Nov 22, 2026. After approving requirements and design in Kiro, use Sync Files so Kiro rewrites this list. Kiro executes every task.
 
@@ -687,3 +687,57 @@ Tasks 97 to 103 cover Requirement 39 (owner alerts, formatted and short, 2026-12
 - [x] 107. Close out
   - [x] 107.1 gate, e2e, eval unchanged, KIRO-LOG line
     - _Requirements: 40.1 to 40.11_
+
+- [x] 108. Owner text commands: tests first
+  - [x] 108.1 tests/owner/command-refs.test.ts and tests/owner/text-commands.test.ts: reference alphabet and shape, one live reference per call, expiry, parser (case, spacing, bad shapes), each command, no state change without a live reference, no code value or family phrase in any output (fast-check)
+    - _Requirements: 41.2 to 41.7_
+  - [x] 108.2 tests/server/sms-commands.test.ts: owner number plus valid reference acts; other number, missing, expired or wrong reference does nothing; rate limit; unsigned refused; no sender called; no code in any email subject or log
+    - _Requirements: 41.1, 41.4, 41.8, 41.9, 41.11, 41.14_
+  - [x] 108.3 Alert, email, push, owner text template, decision log and help tests for the reference lines and "by text"
+    - _Requirements: 41.3, 41.10, 41.12, 41.13_
+
+- [x] 109. Owner text commands: build
+  - [x] 109.1 command-refs, text-commands, command-runner, sms-route branch, alert and email lines, log label, help text, waiting ref for the owner key
+    - _Requirements: 41.1 to 41.14_
+  - [x] 109.2 docs/ALERT-COPY.md
+    - _Requirements: 41.12_
+
+- [x] 110. Signed live scenarios: tests first
+  - [x] 110.1 tests/scripts/live-calls.test.ts: signature built as Twilio does, classifiers for text-scam, text-command, calls-per-hour and global-pause, flag parsing, dry run, no secret in output
+    - _Requirements: 42.1 to 42.6_
+
+- [x] 111. Signed live scenarios: build and docs
+  - [x] 111.1 scripts/live-calls.ts and docs/LIVE-CALLS.md
+    - _Requirements: 42.1 to 42.7_
+
+- [x] 112. Close out
+  - [x] 112.1 gate, e2e, eval unchanged, KIRO-LOG line
+    - _Requirements: 41.1 to 42.7_
+
+- [x] 113. Abuse and spend caps: spec
+  - [x] 113.1 Requirement 43, design section (inventory and caps), these tasks
+    - _Requirements: 43.1_
+
+- [x] 114. Abuse and spend caps: tests first
+  - [x] 114.1 meter and limits: tests/server/meter.test.ts (meter and abuse limits together)
+    - _Requirements: 43.2_
+  - [x] 114.2 tests/telephony/line-caps.test.ts: line hour and day, busy line, valid code at the cap, allow and block lists, number day, call length, silent caller bounded, decoy 3 minutes
+    - _Requirements: 43.3 to 43.6_
+  - [x] 114.3 alert budget, usage alert route, usage-trigger script, text sender cap, public limit, lookup cap, desk render
+    - _Requirements: 43.7 to 43.13_
+
+- [x] 115. Abuse and spend caps: build
+  - [x] 115.1 meter, abuse-limits, flow changes, rest TimeLimit, alert budget wiring, sms cap, public limiter
+    - _Requirements: 43.2 to 43.9, 43.12_
+  - [x] 115.4 Connected cap: CAP_CONNECTED_SECONDS (default 14400) on the owner Dial and the Connect call; CAP_CALL_SECONDS only for screening, hold and voicemail
+    - _Requirements: 43.5_
+  - [x] 115.2 usage-alert route and scripts/usage-trigger.ts
+    - _Requirements: 43.10, 43.11_
+  - [x] 115.3 desk counters
+    - _Requirements: 43.13_
+  - [x] 115.4 docs/CAPS.md, threat model, .env.example, render.yaml
+    - _Requirements: 43.14_
+
+- [x] 116. Close out
+  - [x] 116.1 gate, e2e, eval unchanged, KIRO-LOG line
+    - _Requirements: 43.15_

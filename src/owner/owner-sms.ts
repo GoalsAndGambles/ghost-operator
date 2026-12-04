@@ -106,18 +106,30 @@ export interface OwnerSmsLink {
   readonly secret: string;
   readonly baseUrl: string;
   readonly shortLinks?: ShortLinker;
+  // The Ghost Operator number, for the "Or text BLOCK {REF} to {GHOST NUMBER}" line (Requirement 41.12).
+  readonly textTo?: string;
 }
 
 // "Ghost Operator: {NUMBER} is on hold. {VERDICT}, {RISK} risk. Decide: {SHORT_URL} Voicemail in 45s." At most 160 characters:
-// when a long number or address would pass that, the "Voicemail in 45s." tail goes and the link is kept whole.
+// when a long number or address would pass that, the "Voicemail in 45s." tail goes and the link is kept whole. With a text
+// command reference the reference line comes before the tail: "Ref {REF}. Or text BLOCK {REF} to {GHOST NUMBER}", or just
+// "Ref {REF}." when the longer line does not fit.
 export function buildHeldOwnerText(call: CallRecord, link: OwnerSmsLink, now: number): string {
   const base = link.baseUrl.replace(/\/+$/, '');
   const token = signReviewToken(call.id, link.secret, now);
   const url = link.shortLinks === undefined ? buildReviewUrl(base, token) : shortUrl(base, link.shortLinks.shorten(call.id, now + REVIEW_LINK_TTL_MS));
+  const ref = link.shortLinks?.reference?.(call.id, now + REVIEW_LINK_TTL_MS);
   const risk = call.recommendation.risk;
   const head = 'Ghost Operator: ' + formatUsNumber(call.signals.from) + ' is on hold. ' + verdictWordsFor(risk) + ', ' + riskWord(risk) + ' risk. Decide: ' + url;
-  const full = head + ' Voicemail in 45s.';
-  return (full.length <= OWNER_TEXT_MAX ? full : head).replace(/[\u2014\u2013]/g, ' ');
+  let text = head;
+  if (ref !== undefined) {
+    const to = link.textTo === undefined || link.textTo === '' ? undefined : formatUsNumber(link.textTo);
+    const options = [...(to === undefined ? [] : [' Ref ' + ref + '. Or text BLOCK ' + ref + ' to ' + to]), ' Ref ' + ref + '.'];
+    const fits = options.find((o) => (head + o).length <= OWNER_TEXT_MAX);
+    if (fits !== undefined) text = head + fits;
+  }
+  const full = text + ' Voicemail in 45s.';
+  return (full.length <= OWNER_TEXT_MAX ? full : text).replace(/[\u2014\u2013]/g, ' ');
 }
 
 export function buildOwnerSmsBody(call: CallRecord, link: OwnerSmsLink, now: number): string {
@@ -200,6 +212,7 @@ export interface OwnerSmsDeps {
   readonly linkSecret: string;
   readonly baseUrl: string;
   readonly shortLinks?: ShortLinker;
+  readonly textTo?: string;
   readonly now: () => number;
 }
 
@@ -207,7 +220,7 @@ export interface OwnerSmsDeps {
 // calls at once cannot both pass the daily limit.
 export async function notifyOwnerBySms(deps: OwnerSmsDeps, call: CallRecord): Promise<DispatchStatus> {
   const now = deps.now();
-  const decision = decideOwnerSms(deps.config, call, deps.store.get(), now, { secret: deps.linkSecret, baseUrl: deps.baseUrl, ...(deps.shortLinks === undefined ? {} : { shortLinks: deps.shortLinks }) });
+  const decision = decideOwnerSms(deps.config, call, deps.store.get(), now, { secret: deps.linkSecret, baseUrl: deps.baseUrl, ...(deps.shortLinks === undefined ? {} : { shortLinks: deps.shortLinks }), ...(deps.textTo === undefined ? {} : { textTo: deps.textTo }) });
   if (!decision.send || deps.sender === undefined) return dispatchOwnerSms(deps.sender, decision);
   deps.store.set({ ...deps.store.get(), ownerSms: decision.next });
   const status = await dispatchOwnerSms(deps.sender, decision);

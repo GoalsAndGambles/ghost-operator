@@ -260,7 +260,7 @@ export function mountDashboard(host: HTMLElement, options: { demo?: boolean } = 
       case 'check':
         return renderLinksTab(d.approvedSites ?? []) + renderEmailTab();
       case 'help':
-        return renderHelp(d.trusted);
+        return renderHelp(d.trusted, d.safety);
       default:
         return renderSimpleHome(d, { size: textSize, demo: inDemo() });
     }

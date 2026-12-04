@@ -1,0 +1,19 @@
+Abuse and spend caps (add a requirement, design and tasks to the spec first). The owner is about to publish the live number for contest judges to call. Read .kiro/steering (all), src/telephony (call flow, speech gathers, hold, decoy, calls-per-hour and wrong-code limits, global code pause), src/server (webhook routes, rate limits, short links, demo sandbox caps, link check), src/owner (alerts, FTC and carrier lookups), docs/THREAT-MODEL.md, render.yaml, .env.example.
+
+Goal: no single person, bot or burst can run up the Twilio, Resend, lookup or Render bill, flood the owner with alerts, or make the line useless for real callers. Each cap has a default in code, an optional env override, a plain counter on the owner desk (Safety settings or the help screen, plain words), and a test.
+
+C1. Inventory first. List in the design every place that costs money or sends something: each Twilio feature used (inbound minutes, speech recognition per gather, text to speech, lookups, decoy and hold minutes, recording, outbound dials to the owner), Resend emails, push, FTC or other lookups, link checks, short links, the demo sandbox. For each: what caps it today and the gap.
+
+C2. Caps to add where missing (keep existing ones; pick the cheapest safe behavior when a cap is hit):
+- Line-wide calls: at most 60 screened calls an hour and 300 a day by default. Past the cap, answer with one short Say ("Ghost Operator is busy. Please call back later.") and hang up, with no speech gather, no lookup, no hold and no alert. Real callers with a valid code still get through.
+- Per-number calls: keep the existing per hour limit; add a per day limit (default 20).
+- Call length: hard Twilio time limit on every leg Ghost Operator controls (screening, hold, decoy, owner dial), default 5 minutes total per call; decoy at most 3 minutes.
+- Speech: at most the screening questions plus one retry per question; no unbounded loops.
+- Owner alerts: at most 20 emails an hour and 100 a day; past that, one summary email per hour ("12 more calls were screened; open your desk"). Push the same.
+- Lookups (carrier, FTC, any paid API): cache per number for 24 hours and cap per day (default 200).
+- Owner text commands and signed webhooks from one source: keep or add per hour caps.
+- Every public HTTP route without a cap gets one (per IP, per minute), sized not to break e2e.
+C3. Spend alarm: an endpoint POST /twilio/usage-alert that verifies the Twilio signature and sends the owner one email ("Twilio spend passed {VALUE} today. Open the Twilio console."), at most once per day; plus scripts/usage-trigger.ts (npm run usage-trigger) that the owner runs in their own terminal with secrets from the environment to create a Twilio Usage Trigger (UsageCategory totalprice, Recurring daily, TriggerBy price, TriggerValue from USAGE_ALERT_DOLLARS default 10, CallbackUrl PUBLIC_BASE_URL/twilio/usage-alert), with --dry-run and --list, never printing secrets. Document in docs/LIVE-CALLS.md or a new docs/CAPS.md.
+C4. docs/THREAT-MODEL.md: add the abuse and spend section with each cap and its default, and what is still not capped.
+
+Checks: tests first (each cap: below passes, at cap the cheap path, the counter resets; valid code still connects at the line cap; the usage alert endpoint rejects unsigned requests and sends at most one email a day). Run npm run gate (exit code, count) and npm run e2e (count); evals/results.json must not change. No em dashes, edit with file tools (not PowerShell bulk replace), no byte order marks, add a line to docs/KIRO-LOG.md. Stop and summarize with every cap and its default, and what is not done and not verified.

@@ -11,6 +11,7 @@ import { createCode, hashCode, constantTimeHashEqual, markCodeUsed, revokeCode }
 import type { CodeRecord, ListMatch } from '../engine/types.js';
 import type { DecisionSource, OwnerAction } from './calls.js';
 import type { OwnerState } from './state.js';
+import type { CallRecord } from './calls.js';
 import { isReportWorthy } from '../report/draft.js';
 import type { ReportKind } from '../report/draft.js';
 import { buildCallSummary, summaryContextFor } from './summary.js';
@@ -223,6 +224,16 @@ export interface LogEntry {
   readonly claim: Claim;
   // A live call guard warning on this call is still unanswered. The log filter never hides such a call.
   readonly warning: boolean;
+  // Set when a text command decided the call, or put its number on a list (Requirement 41.10). Plain words, no reference.
+  readonly byText?: string;
+}
+
+// "Decided by text" and "Number blocked by text", joined when both happened.
+function byTextWords(call: CallRecord): string | undefined {
+  const parts: string[] = [];
+  if (call.decided?.viaText === true) parts.push('Decided by text');
+  for (const a of call.textActions ?? []) parts.push('Number ' + (a.command === 'block' ? 'blocked' : 'allowed') + ' by text');
+  return parts.length === 0 ? undefined : parts.join('. ');
 }
 
 // Newest first. Calls still on hold are not in the log yet.
@@ -230,6 +241,7 @@ export function decisionLog(state: OwnerState): LogEntry[] {
   const entries: LogEntry[] = [];
   for (const call of Object.values(state.calls)) {
     if (call.simulated || call.decided === undefined) continue;
+    const byText = byTextWords(call);
     entries.push({
       callId: call.id,
       number: call.signals.from,
@@ -247,6 +259,7 @@ export function decisionLog(state: OwnerState): LogEntry[] {
       claim: claimOfCall(call),
       warning: call.guard !== undefined && unansweredHits(call.guard).length > 0,
       ...(call.liveNote === undefined ? {} : { note: call.liveNote }),
+      ...(byText === undefined ? {} : { byText }),
     });
   }
   return entries.sort((a, b) => b.decidedAt - a.decidedAt);

@@ -27,7 +27,8 @@
     "audit": "node scripts/audit.mjs",
     "mascot-png": "tsx scripts/mascot-png.ts",
     "alert-samples": "tsx scripts/alert-samples.ts",
-    "live-calls": "tsx scripts/live-calls.ts"
+    "live-calls": "tsx scripts/live-calls.ts",
+    "usage-trigger": "tsx scripts/usage-trigger.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

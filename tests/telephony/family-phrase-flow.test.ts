@@ -1,4 +1,4 @@
-﻿// The family phrase on the phone flow (Requirement 27, task 41). Real server, real engine, signed Twilio webhooks
+// The family phrase on the phone flow (Requirement 27, task 41). Real server, real engine, signed Twilio webhooks
 // through the voice harness. No phone, no Twilio, no real speech recognition: SpeechResult is what Twilio would send.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
@@ -61,7 +61,7 @@ describe('no phrase set: the flow is what it is today, byte for byte', () => {
       '<?xml version="1.0" encoding="UTF-8"?><Response><Say>This call is screened by an automated assistant and may be recorded.</Say><Gather method="POST" input="dtmf speech" finishOnKey="#" timeout="6" speechTimeout="auto" action="https://ghost.example.test/voice/code?callId=CALLID"><Say>Thanks for calling. May I have your name, or your access code?</Say></Gather><Redirect method="POST">https://ghost.example.test/voice/code?callId=CALLID&amp;silent=1</Redirect></Response>',
     );
     expect(norm(code)).toBe(
-      '<?xml version="1.0" encoding="UTF-8"?><Response><Say>Connecting you now.</Say><Dial method="POST" callerId="+14045550199" timeout="20" action="https://ghost.example.test/voice/dial-done?callId=CALLID"><Number method="POST" url="https://ghost.example.test/voice/owner-whisper?callId=CALLID&amp;mode=direct">+14045550111</Number></Dial></Response>',
+      '<?xml version="1.0" encoding="UTF-8"?><Response><Say>Connecting you now.</Say><Dial method="POST" callerId="+14045550199" timeout="20" timeLimit="14400" action="https://ghost.example.test/voice/dial-done?callId=CALLID"><Number method="POST" url="https://ghost.example.test/voice/owner-whisper?callId=CALLID&amp;mode=direct">+14045550111</Number></Dial></Response>',
     );
     expect(stored(h as Harness, phone.callId)?.decided).toMatchObject({ action: 'connect', source: 'rules' });
   });

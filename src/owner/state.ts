@@ -18,6 +18,7 @@ import type { TrustedContact } from './trusted.js';
 import type { StoredFamilyPhrase } from './family-phrase.js';
 import type { ApprovedSite, LinkCheckRecord } from './approved-sites.js';
 import type { ShortLinkRecord } from './short-links.js';
+import type { CommandRefRecord } from './command-refs.js';
 
 export interface CallbackEntry {
   readonly id: string;
@@ -62,6 +63,8 @@ export interface OwnerState {
   readonly callerCheck?: CallerCheckState;
   // Short review links (Requirement 39.9): a code, the call it opens and when it stops. Absent means none.
   readonly shortLinks?: readonly ShortLinkRecord[];
+  // References for owner text commands (Requirement 41.3): a reference, the call it is for and when it stops. Absent means none.
+  readonly commandRefs?: readonly CommandRefRecord[];
 }
 
 export interface CallerCheckState {
@@ -108,11 +111,12 @@ export function decideCall(
   action: OwnerAction,
   now: number,
   source: DecisionSource = 'owner',
+  viaText = false,
 ): DecideResult {
   const call = state.calls[callId];
   if (call === undefined) return { ok: false, reason: 'not_found' };
   if (call.simulated) return { ok: false, reason: 'simulated' };
-  const applied = applyDecision(call, action, now, source);
+  const applied = applyDecision(call, action, now, source, viaText);
   if (!applied.ok) return { ok: false, reason: 'already_decided' };
 
   const callbacks =

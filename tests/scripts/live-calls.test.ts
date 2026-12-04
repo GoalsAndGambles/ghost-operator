@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   ALL_ORDER,
+  TWILIO_ORDER,
   classify,
   codeCallSteps,
   estimateSeconds,
@@ -255,12 +256,12 @@ describe('preflight', () => {
     expect(r.warnings.join(' ')).toMatch(/allow list/);
     expect(r.warnings.join(' ')).toContain('0142');
     expect(r.warnings.join(' ')).not.toContain('404555');
-    expect(Object.keys(r.skip).sort()).toEqual([...ALL_ORDER].sort());
+    expect(Object.keys(r.skip).sort()).toEqual([...TWILIO_ORDER].sort());
   });
   it('block list: warns and skips every scenario', () => {
     const r = pf({ block: [FROM] });
     expect(r.warnings.join(' ')).toMatch(/block list/);
-    expect(Object.keys(r.skip)).toHaveLength(ALL_ORDER.length);
+    expect(Object.keys(r.skip)).toHaveLength(TWILIO_ORDER.length);
   });
   it('the owner number, or its exchange: skips the screening scenarios only', () => {
     const same = pf({}, FROM);

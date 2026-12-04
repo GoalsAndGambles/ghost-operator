@@ -18,7 +18,7 @@ import { listMatchFor, markCodeSpent, normalizeNumber } from '../owner/lists.js'
 import { addCall, decideCall, setCallbackNumber } from '../owner/state.js';
 import type { OwnerStore } from '../server/store.js';
 import type { CapTracker } from '../server/caps.js';
-import { createRateLimiter, type RateLimiter } from '../server/rate-limit.js';
+import { createSafetyMeters, DEFAULT_ABUSE_LIMITS, LINE_KEY, type AbuseLimits, type SafetyMeters } from '../server/abuse-limits.js';
 import type { LookupSet } from '../lookup/index.js';
 import type { NetworkSource } from '../lookup/network.js';
 import { buildAlert, buildCodesPausedAlert, buildGuardAlert, buildPhraseAlert, type Alerter } from '../owner/alerts.js';
@@ -38,7 +38,7 @@ import { codeInputFromDigits, codeInputFromSpeech } from './code-input.js';
 import type { TelephonyConfig } from './config.js';
 import { parseInbound } from './inbound.js';
 import { allAnswerText, answersBySlot, callbackNumberFrom, recordAnswer } from './interview.js';
-import { boundedBundle, liveSignals, startLookups, type SpoofConfig } from './lookups.js';
+import { boundedBundle, EMPTY_BUNDLE, liveSignals, startLookups, type SpoofConfig } from './lookups.js';
 import type { TwilioRest } from './rest.js';
 import { createSessionStore, isCallId, type CallSession, type SessionStore } from './session.js';
 import { whisperText } from './whisper.js';
@@ -65,12 +65,18 @@ export const HOLD_MENU = HOLD_OPTIONS + ' Or stay on the line.';
 export const HOLD_LOOP_SECONDS = 10;
 export const MENU_SECONDS = 5;
 
-// Requirement 13.6: a decoy call lasts at most 10 minutes. A timer ends it at exactly 10
-// minutes (by REST), and each turn ends it a little early so the goodbye is spoken in time.
-export const DECOY_MAX_MS = 10 * 60 * 1000;
+// Requirement 13.6 and 43.5: a decoy call lasts at most 3 minutes (it was 10), and never past the call's own limit. A timer
+// ends it at the limit (by REST), and each turn ends it a little early so the goodbye is spoken in time.
+export const DECOY_MAX_MS = DEFAULT_ABUSE_LIMITS.decoySeconds * 1000;
 export const DECOY_SOFT_STOP_MS = DECOY_MAX_MS - 20_000;
 export const DECOY_LISTEN_SECONDS = 8;
 export const DECOY_MAX_SILENT_TURNS = 3;
+
+// Requirement 43.3: what a caller hears when the line is over its cap, and when a call runs out of time.
+export const BUSY_LINE = 'Ghost Operator is busy. Please call back later.';
+export const TIME_UP_LINE = 'Sorry, we have run out of time for this call. Goodbye.';
+// The routes where a call past its length limit is ended. A bridged caller is on the owner's Dial, which has its own limit.
+const LIMITED_ROUTES: ReadonlySet<string> = new Set(['code', 'purpose', 'phrase', 'textcode', 'answer', 'challenge', 'hold-wait', 'hold-key', 'after-queue', 'route', 'callback-confirm']);
 
 export const VOICE_ROUTES = [
   'decoy-turn',
@@ -123,8 +129,9 @@ export interface FlowDeps {
   readonly alerter?: Alerter;
   // Makes the short link codes for owner alerts (Requirement 39.10). Absent means alerts carry the long signed link.
   readonly shortLinks?: ShortLinker;
-  // How many calls one number may make per hour before it goes straight to voicemail.
-  readonly callLimiter?: RateLimiter;
+  // The caps on calls (Requirement 43). With none given the defaults apply and the counters are private to this flow.
+  readonly limits?: AbuseLimits;
+  readonly meters?: SafetyMeters;
   readonly sessions?: SessionStore;
   // The approved decoy lines. With none, decoy mode cannot start.
   readonly stallBank?: StallBank;
@@ -179,7 +186,10 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
   const base = (cfg.publicBaseUrl ?? '').replace(/\/+$/, '');
   const sessions = deps.sessions ?? createSessionStore(deps.now);
   const schedule = deps.schedule ?? realSchedule;
-  const callLimiter = deps.callLimiter ?? createRateLimiter(CALLS_PER_HOUR, 60 * 60 * 1000);
+  const limits = deps.limits ?? DEFAULT_ABUSE_LIMITS;
+  const meters = deps.meters ?? createSafetyMeters(limits);
+  const callMaxMs = limits.callSeconds * 1000;
+  const decoyMaxMs = Math.min(limits.decoySeconds * 1000, callMaxMs);
   const allowLookup = deps.allowLookup ?? ((): boolean => deps.caps.tryConsume('lookups', 1, deps.now()));
   // If the exempt list cannot be read, the check runs with no exempt numbers. The spoken
   // relay announcement still exempts a caller (the engine reads it from the answers).
@@ -279,6 +289,23 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     }
   }
 
+  // --- Call length (Requirement 43.5) ---
+
+  const timeLeftMs = (s: CallSession): number => callMaxMs - (deps.now() - s.startedAt);
+  // Seconds for a Dial or a Connect call to the owner. This is the cap on the connected conversation, which is not part of the
+  // time Ghost Operator spends with the caller, so it does not shrink as the screening time is used.
+  const dialSeconds = (): number => limits.connectedSeconds;
+  const callExpired = (s: CallSession): boolean => s.phase !== 'bridged' && timeLeftMs(s) <= 0;
+  // A decoy ends at its own limit or the call's, whichever comes first.
+  const decoyDeadline = (s: CallSession): number => Math.min((s.decoyStartedAt ?? s.startedAt) + decoyMaxMs, s.startedAt + callMaxMs);
+
+  function timeUpVerbs(s: CallSession): string {
+    s.phase = 'ended';
+    s.cancelTimer?.();
+    s.cancelTimer = undefined;
+    return say(s, TIME_UP_LINE) + tw.hangup();
+  }
+
   // --- Spoken pieces (each returns TwiML verbs, not a whole document) ---
 
   function goodbyeBlocked(s: CallSession): string {
@@ -289,10 +316,13 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
   // Voicemail: up to 2 minutes (Requirement 7.1). Only a caller who is sent
   // here is recorded, and the notice at the start of the call covered it.
   function voicemailVerbs(callId: string | undefined, lead?: string): string {
+    // The recording is cut to the time left in the call, but never under 10 seconds (Requirement 43.5).
+    const session = callId === undefined ? undefined : sessions.get(callId);
+    const maxLength = session === undefined ? 120 : Math.min(120, Math.max(10, Math.floor(timeLeftMs(session) / 1000)));
     return (
       tw.say((lead === undefined ? '' : lead + ' ') + 'Please leave your message after the tone. You have up to two minutes. Press pound when you are done.') +
       tw.record({
-        maxLength: 120,
+        maxLength,
         finishOnKey: '#',
         playBeep: 'true',
         action: url('voicemail-done', callId === undefined ? {} : { callId }),
@@ -313,13 +343,15 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     return (
       say(s, 'Connecting you now.') +
       tw.dial(
-        { callerId: cfg.ghostNumber, timeout: OWNER_RING_SECONDS, action: url('dial-done', { callId: s.callId }) },
+        { callerId: cfg.ghostNumber, timeout: OWNER_RING_SECONDS, timeLimit: dialSeconds(), action: url('dial-done', { callId: s.callId }) },
         tw.number(cfg.ownerNumber, { url: url('owner-whisper', { callId: s.callId, mode: 'direct' }) }),
       )
     );
   }
 
   function codePromptVerbs(s: CallSession, lead?: string): string {
+    // A caller turned away as busy never hears a question (Requirement 43.3).
+    if (s.busy === true) return busyEndVerbs();
     const text = lead ?? (getSettings(deps.store.get()).codesOn ? NAME_OR_CODE_PROMPT : NAME_ONLY_PROMPT);
     s.transcript.push({ speaker: 'operator', text });
     return (
@@ -328,6 +360,18 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
         tw.say(text),
       ) + tw.redirect(url('code', { callId: s.callId, silent: '1' }))
     );
+  }
+
+  // The busy line (Requirement 43.3): one Say inside a keypad-only gather, so a caller who knows an access code can still type it,
+  // then a hang up. No speech recognition, no lookup, no hold, no stored call and no alert.
+  function busyVerbs(s: CallSession, now: number): string {
+    s.busy = true;
+    meters.busy.take('busy', now);
+    return tw.gather({ input: 'dtmf', finishOnKey: '#', timeout: 5, action: url('code', { callId: s.callId, busy: '1' }) }, tw.say(BUSY_LINE)) + tw.hangup();
+  }
+
+  function busyEndVerbs(): string {
+    return tw.say(BUSY_LINE) + tw.hangup();
   }
 
   // --- 5.1 Incoming call ---
@@ -347,11 +391,8 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
       fromCity: c.fromCity,
       fromState: c.fromState,
       startedAt: now,
-      lookup: startLookups(
-        { lookups: deps.lookups, networkSource: deps.networkSource, allowLookup, timeoutMs: deps.lookupTimeoutMs },
-        c.from,
-        now,
-      ),
+      // Lookups cost money, so they start only after the line and number caps below let the call in.
+      lookup: Promise.resolve(EMPTY_BUNDLE),
     });
     // Requirement 1.4: every caller hears the notice before any question.
     const notice = say(s, RECORDING_NOTICE);
@@ -377,10 +418,24 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
       recordImmediate(s, listSignals, 'connect', decide(listSignals), 'This number was confirmed by text before, and you chose to ring confirmed numbers through.');
       return notice + connectNowVerbs(s);
     }
+    // Requirement 43.3 and 43.4: past the line's hour or day limit, or this number's day limit, the call hears the busy line.
+    // The number's day limit is checked first and the three counts are taken together, so one number cannot use up the line.
+    const numberKey = 'from:' + c.from;
+    if (!meters.numberDay.would(numberKey, now) || !meters.lineHour.would(LINE_KEY, now) || !meters.lineDay.would(LINE_KEY, now)) {
+      return busyVerbs(s, now);
+    }
+    meters.numberDay.take(numberKey, now);
+    meters.lineHour.take(LINE_KEY, now);
+    meters.lineDay.take(LINE_KEY, now);
+    s.lookup = startLookups(
+      { lookups: deps.lookups, networkSource: deps.networkSource, allowLookup, timeoutMs: deps.lookupTimeoutMs },
+      c.from,
+      now,
+    );
     // Requirement 11.1: a spent minutes cap, or a number that keeps calling, means no interview and no hold.
     // The code prompt stays, so a valid access code still connects (grounding rule 2).
     if (deps.caps.isHit('minutes', now)) s.voicemailOnlyWhy = 'The daily minutes cap was reached, so the caller went straight to voicemail.';
-    else if (!callLimiter.take('from:' + c.from, now)) s.voicemailOnlyWhy = 'This number called more than ' + CALLS_PER_HOUR + ' times in an hour, so the caller went straight to voicemail.';
+    else if (!meters.numberHour.take(numberKey, now)) s.voicemailOnlyWhy = 'This number called more than ' + limits.numberCallsPerHour + ' times in an hour, so the caller went straight to voicemail.';
     return notice + codePromptVerbs(s);
   }
 
@@ -393,7 +448,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     consumeMinutes(s);
     if (s.phase !== 'code') return voicemailVerbs(s.callId);
     const digits = (fields['Digits'] ?? '').trim();
-    const speech = (fields['SpeechResult'] ?? '').trim();
+    const speech = s.busy === true ? '' : (fields['SpeechResult'] ?? '').trim();
     const input = digits !== '' ? codeInputFromDigits(digits) : speech !== '' ? codeInputFromSpeech(speech) : null;
 
     // Requirement 37.15: with access codes switched off nothing typed or said is checked or counted as a code.
@@ -549,6 +604,8 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     const outcome = result.outcome;
     if (outcome.outcome !== 'valid') return voicemailVerbs(s.callId);
     s.codeResult = 'valid';
+    // A valid code lets a caller through even when the line was busy (Requirement 43.3).
+    s.busy = false;
     // Requirement 35.12: a one-time code is spent now, before anything else can happen, so a second call cannot use it.
     deps.store.set(markCodeSpent(deps.store.get(), outcome.codeId, deps.now()));
     s.accessCodeName = outcome.name;
@@ -766,6 +823,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
   }
 
   async function startInterview(s: CallSession, lead?: string, firstAnswer?: string): Promise<string> {
+    if (s.busy === true) return busyEndVerbs();
     s.phase = 'interview';
     if (s.voicemailOnlyWhy !== undefined) return finishInterview(s);
     s.interviewStartedAt = deps.now();
@@ -948,7 +1006,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     try {
       // The facts are for the email and the push number: the stored call record, with no transcript and no access code value.
       const facts = alertFactsOf(s.callId, s.from);
-      const alert = buildAlert({ callId: s.callId, baseUrl: base, secret: deps.linkSecret, now: deps.now(), facts, shortLinks: deps.shortLinks });
+      const alert = buildAlert({ callId: s.callId, baseUrl: base, secret: deps.linkSecret, now: deps.now(), facts, shortLinks: deps.shortLinks, textTo: cfg.ghostNumber });
       void deps.alerter.alert(alert).catch(() => undefined);
     } catch {
       // A link secret that is too short cannot sign a link. The call still holds.
@@ -1106,7 +1164,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
         patchCall(s.callId, (c) => (c.decoy === undefined ? c : { ...c, decoy: { ...c.decoy, recording: 'failed' } }));
       });
       // Hard stop at 10 minutes even if the caller never stops talking.
-      s.cancelTimer = schedule(DECOY_MAX_MS, () => {
+      s.cancelTimer = schedule(Math.max(0, decoyDeadline(s) - now), () => {
         if (s.phase !== 'decoy' || deps.rest === undefined) return;
         deps.rest.redirectCall(s.callSid, url('decoy-turn', { callId: s.callId, stop: 'time_limit' })).catch(() => undefined);
       });
@@ -1180,7 +1238,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     s.decoySilent = said === '' ? s.decoySilent + 1 : 0;
     // Requirement 13.6: the daily cap and the 10 minute limit end the call politely.
     if (!consumeMinutes(s)) return endDecoy(s, 'daily_cap');
-    if (deps.now() - (s.decoyStartedAt ?? s.startedAt) >= DECOY_SOFT_STOP_MS) return endDecoy(s, 'time_limit');
+    if (deps.now() >= decoyDeadline(s) - (DECOY_MAX_MS - DECOY_SOFT_STOP_MS)) return endDecoy(s, 'time_limit');
     if (s.decoySilent >= DECOY_MAX_SILENT_TURNS) return endDecoy(s, 'caller_silent');
     const verbs = decoyLineVerbs(s);
     // Saved after the line is chosen, so the stored turn count and transcript are current.
@@ -1291,6 +1349,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
         url: url('owner-whisper', { callId: s.callId, mode: 'queue' }),
         statusCallback: url('owner-status', { callId: s.callId }),
         timeoutSec: OWNER_RING_SECONDS,
+        timeLimitSec: dialSeconds(),
       });
     } catch {
       await connectFailed(s, 'Connect could not reach your phone, so the caller was sent to voicemail.');
@@ -1380,7 +1439,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     try {
       const from = deps.store.get().calls[callId]?.signals.from ?? '';
       const facts = alertFactsOf(callId, from, { tactic });
-      void deps.alerter.alert(buildGuardAlert({ callId, baseUrl: base, secret: deps.linkSecret, now: deps.now(), facts, shortLinks: deps.shortLinks })).catch(() => undefined);
+      void deps.alerter.alert(buildGuardAlert({ callId, baseUrl: base, secret: deps.linkSecret, now: deps.now(), facts, shortLinks: deps.shortLinks, textTo: cfg.ghostNumber })).catch(() => undefined);
     } catch {
       // A link secret that is too short cannot sign a link. The warning is still on the owner page.
     }
@@ -1482,7 +1541,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     // The live call guard (off by default) starts here, once the owner has accepted the call.
     const guardVerbs = guardStartVerbs(s);
     // Queue mode pulls the waiting caller out of the queue. Direct mode lets the bridge continue.
-    return guardVerbs + (mode === 'queue' ? tw.dial({}, tw.queue(s.callId)) : '');
+    return guardVerbs + (mode === 'queue' ? tw.dial({ timeLimit: dialSeconds() }, tw.queue(s.callId)) : '');
   }
 
   // Status of the call to the owner. If it ended and the owner never took it, the caller goes to voicemail.
@@ -1578,6 +1637,14 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
 
   return {
     async handle(route, query, fields) {
+      // Requirement 43.5: a call past its length limit is ended at its next callback.
+      if (LIMITED_ROUTES.has(route)) {
+        const id = query.get('callId');
+        const live = isCallId(id) ? sessions.get(id) : undefined;
+        if (live !== undefined && callExpired(live)) {
+          return tw.response(route === 'hold-wait' ? tw.leave() : timeUpVerbs(live));
+        }
+      }
       switch (route) {
         case 'incoming':
           return tw.response(await incoming(fields));

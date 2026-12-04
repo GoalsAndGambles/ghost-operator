@@ -1,4 +1,4 @@
-﻿// The simple view of the owner desk (Requirements 37.3 to 37.7 and 38.1 to 38.5): a calm page for an older owner. A greeting,
+// The simple view of the owner desk (Requirements 37.3 to 37.7 and 38.1 to 38.5): a calm page for an older owner. A greeting,
 // a banner with the ghost and one plain status line, seven big tiles, and a bottom bar. Every tile opens a feature that
 // already exists. There is no link to the full view on these pages; the switch is on the Profile page. Pure HTML; every
 // dynamic value is escaped, and every number comes from the server (data.desk), never counted here.
@@ -8,6 +8,8 @@ import { badge, ghost, icon, type IconName } from '../shared/icons.js';
 import type { DashboardData, TrustedPageView } from './render-dashboard.js';
 import type { TextSize } from './view-pref.js';
 import { whenOwner } from './when.js';
+import { TEXT_COMMANDS_HELP, TEXT_COMMANDS_TITLE } from '../../owner/command-help.js';
+import { renderSafetyLimits, type SafetyRowView } from './render-safety.js';
 
 export type SimplePage = 'home' | 'calls' | 'family' | 'blocked' | 'otc' | 'check' | 'help' | 'profile';
 
@@ -63,7 +65,16 @@ function sizeControl(size: TextSize): string {
 }
 
 // What the Get help page says, from whatever the owner saved. Nothing is invented: with no trusted contact it says how to add one.
-export function renderHelp(t: TrustedPageView | undefined): string {
+// The Text commands section is always there (Requirement 41.13), in the words of src/owner/command-help.ts.
+function textCommandsSection(): string {
+  return '<section class="text-commands" aria-labelledby="text-commands-h"><h3 id="text-commands-h">' + escapeHtml(TEXT_COMMANDS_TITLE) + '</h3>' + TEXT_COMMANDS_HELP.map((l) => '<p>' + escapeHtml(l) + '</p>').join('') + '</section>';
+}
+
+export function renderHelp(t: TrustedPageView | undefined, safety?: readonly SafetyRowView[]): string {
+  return renderHelpTop(t) + renderSafetyLimits(safety) + textCommandsSection();
+}
+
+function renderHelpTop(t: TrustedPageView | undefined): string {
   if (t?.name === undefined) {
     return (
       '<h2>Get help</h2><p class="big-line">No family helper is saved yet.</p>' +
@@ -206,7 +217,7 @@ export function renderBlocked(data: DashboardData): string {
           .map(
             (e) =>
               '<li><div><strong>' + escapeHtml(e.number) + '</strong> <span class="tag">' + (data.block.includes(e.number) ? 'On your block list' : 'Stopped') + '</span><br>' +
-              '<span class="note">' + escapeHtml(whenOwner(e.decidedAt, off)) + ', ' + (e.decidedBy === 'owner' ? 'you blocked it' : 'blocked by the rules') + '. ' + escapeHtml(e.headline) + '</span></div></li>',
+              '<span class="note">' + escapeHtml(whenOwner(e.decidedAt, off)) + ', ' + (e.decidedBy === 'owner' ? 'you blocked it' : 'blocked by the rules') + (e.byText === undefined ? '' : ' (' + escapeHtml(e.byText.toLowerCase()) + ')') + '. ' + escapeHtml(e.headline) + '</span></div></li>',
           )
           .join('') +
         '</ul>';

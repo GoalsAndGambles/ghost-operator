@@ -33,6 +33,8 @@ export interface CreateCallParams {
   readonly url: string;
   readonly statusCallback: string;
   readonly timeoutSec: number;
+  // The longest the call may last, in seconds (Twilio TimeLimit). Absent means Twilio's own default.
+  readonly timeLimitSec?: number;
 }
 
 export interface TwilioRest {
@@ -102,6 +104,7 @@ export function createTwilioRest(params: { accountSid: string; authToken: string
         StatusCallbackMethod: 'POST',
         StatusCallbackEvent: 'completed',
         Timeout: String(p.timeoutSec),
+        ...(p.timeLimitSec === undefined ? {} : { TimeLimit: String(p.timeLimitSec) }),
       });
     },
     async endCall(callSid) {

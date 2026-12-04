@@ -85,6 +85,32 @@ services:
         sync: false
       - key: CAP_MODEL_CALLS_PER_DAY
         sync: false
+      - key: CAP_LINE_CALLS_PER_HOUR
+        sync: false
+      - key: CAP_LINE_CALLS_PER_DAY
+        sync: false
+      - key: CAP_NUMBER_CALLS_PER_HOUR
+        sync: false
+      - key: CAP_NUMBER_CALLS_PER_DAY
+        sync: false
+      - key: CAP_CALL_SECONDS
+        sync: false
+      - key: CAP_DECOY_SECONDS
+        sync: false
+      - key: CAP_CONNECTED_SECONDS
+        sync: false
+      - key: CAP_ALERT_EMAILS_PER_HOUR
+        sync: false
+      - key: CAP_ALERT_EMAILS_PER_DAY
+        sync: false
+      - key: CAP_ALERT_PUSH_PER_HOUR
+        sync: false
+      - key: CAP_ALERT_PUSH_PER_DAY
+        sync: false
+      - key: CAP_TEXTS_PER_NUMBER_PER_HOUR
+        sync: false
+      - key: CAP_PUBLIC_REQUESTS_PER_MINUTE
+        sync: false
       - key: VAPID_PUBLIC_KEY
         sync: false
       - key: VAPID_PRIVATE_KEY

@@ -9,6 +9,7 @@
 
 import { randomInt } from 'node:crypto';
 import type { OwnerState } from './state.js';
+import { makeCommandRef } from './command-refs.js';
 
 export const SHORT_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
 export const SHORT_CODE_LENGTH = 8;
@@ -24,6 +25,8 @@ export interface ShortLinkRecord {
 // What the alert builders need: make a code for a call, valid until expiresAt.
 export interface ShortLinker {
   shorten(callId: string, expiresAt: number): string;
+  // The text command reference of the call (Requirement 41.3). Absent on a linker that cannot make one, so no reference is shown.
+  reference?(callId: string, expiresAt: number): string;
 }
 
 export type RandomInt = (max: number) => number;
@@ -74,6 +77,11 @@ export function createShortLinker(store: { get(): OwnerState; set(state: OwnerSt
       const r = makeShortLink(store.get(), callId, expiresAt, now(), random);
       store.set(r.state);
       return r.code;
+    },
+    reference(callId, expiresAt) {
+      const r = makeCommandRef(store.get(), callId, expiresAt, now(), random);
+      store.set(r.state);
+      return r.ref;
     },
   };
 }

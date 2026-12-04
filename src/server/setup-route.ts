@@ -7,9 +7,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { buildSetupGuide } from '../owner/setup.js';
 import { sendJson } from './http-util.js';
 
-export function createSetupRoutes(ghostNumber: string | undefined) {
+export function createSetupRoutes(ghostNumber: string | undefined, allow: (req: IncomingMessage, res: ServerResponse) => boolean = () => true) {
   return async (req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> => {
     if (req.method === 'GET' && path === '/api/setup/guide') {
+      // The per-address limit of Requirement 43.12. `allow` answers 429 itself.
+      if (!allow(req, res)) return true;
       sendJson(res, 200, { ok: true, guide: buildSetupGuide(ghostNumber) });
       return true;
     }

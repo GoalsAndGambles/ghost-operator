@@ -13,6 +13,15 @@ import type { Agent } from 'node:https';
 import { sendNotification, WebPushError } from 'web-push';
 import { getSettings } from '../owner/settings.js';
 import { createAlerter, gateProviders, providersFromEnv, type Alert, type Alerter, type AlertProvider } from '../owner/alerts.js';
+import { capMailSender, capProviders } from '../owner/alert-budget.js';
+import { createSafetyMeters, type SafetyMeters } from './abuse-limits.js';
+
+// The real timer. It never keeps the process alive by itself.
+function unrefSchedule(ms: number, fn: () => void): () => void {
+  const t = setTimeout(fn, ms);
+  t.unref();
+  return () => clearTimeout(t);
+}
 import { renderAlertEmail, type EmailLayout } from '../owner/alert-email.js';
 import { envValue } from './http-util.js';
 import { listSubscriptions, removeSubscription } from '../owner/push.js';
@@ -150,15 +159,30 @@ export function alertChannelsFromEnv(env: Env): { readonly push: boolean; readon
 export function buildAlerterFromEnv(
   env: Env,
   store: OwnerStore,
-  test: { readonly agent?: Agent; readonly emailApiUrl?: string } = {},
+  test: { readonly agent?: Agent; readonly emailApiUrl?: string; readonly budget?: BudgetOptions } = {},
 ): Alerter | undefined {
   const providers = providersFromEnv(env, {
     push: createPushFactory({ store, agent: test.agent }),
     email: createEmailFactory({ apiUrl: test.emailApiUrl }),
   });
   if (providers.push === undefined && providers.email === undefined) return undefined;
-  // Each channel can be switched off by the owner on the desk (Requirement 37.15).
-  return createAlerter(gateProviders(providers, (channel) => (channel === 'push' ? getSettings(store.get()).pushAlerts : getSettings(store.get()).emailAlerts)));
+  // Each channel is limited by hour and by day (Requirement 43.7), then can be switched off by the owner on the desk (Requirement 37.15).
+  const b = test.budget ?? {};
+  const capped = capProviders(providers, {
+    meters: b.meters ?? createSafetyMeters(),
+    baseUrl: b.baseUrl ?? envValue(env, 'PUBLIC_BASE_URL')?.trim() ?? '',
+    now: b.now ?? Date.now,
+    schedule: b.schedule ?? unrefSchedule,
+  });
+  return createAlerter(gateProviders(capped, (channel) => (channel === 'push' ? getSettings(store.get()).pushAlerts : getSettings(store.get()).emailAlerts)));
+}
+
+// The shared counters and clock for the alert limits. The server passes its own, so the desk shows the same counts.
+export interface BudgetOptions {
+  readonly meters?: SafetyMeters;
+  readonly baseUrl?: string;
+  readonly now?: () => number;
+  readonly schedule?: (ms: number, fn: () => void) => () => void;
 }
 
 // --- Mail to one address (the trusted contact, task 22) ---
@@ -169,12 +193,12 @@ export interface MailSender {
   send(to: string, email: { readonly subject: string; readonly text: string }): Promise<void>;
 }
 
-export function createMailSender(env: Env, opts: EmailOptions = {}): MailSender | undefined {
+export function createMailSender(env: Env, opts: EmailOptions & { readonly budget?: BudgetOptions } = {}): MailSender | undefined {
   const apiKey = env['ALERT_EMAIL_API_KEY']?.trim();
   const from = env['ALERT_EMAIL_FROM']?.trim();
   if (apiKey === undefined || apiKey === '' || from === undefined || from === '') return undefined;
   const url = opts.apiUrl ?? RESEND_URL;
-  return {
+  const raw: MailSender = {
     async send(to, email) {
       let res: Response;
       try {
@@ -190,4 +214,9 @@ export function createMailSender(env: Env, opts: EmailOptions = {}): MailSender 
       if (res.status < 200 || res.status > 299) throw new Error('email: service answered ' + String(res.status));
     },
   };
+  // Every email goes through the same hourly and daily count as the owner alerts (Requirement 43.7).
+  if (opts.budget === undefined) return raw;
+  return capMailSender(raw, { meters: opts.budget.meters ?? createSafetyMeters(), now: opts.budget.now ?? Date.now });
 }
+
+// The spend alarm (Requirement 43.10) uses createMailSender(env) with no budget: it is limited to one email a day by its route.

@@ -78,5 +78,39 @@ Written by Claude Code from the code and a standards review (`docs/SECURITY-REVI
 | Spoofing | Twilio's city and state are read as where the caller is | The card says "City and state Twilio reports for this number" | The carrier record can be wrong or belong to a spoofed number |
 | Information disclosure | Owner text alert travels in plain text through the carrier | Off by default; needs OWNER_SMS_ALERTS, a sender number used for nothing else and carrier approval; never the code value or the caller's words; at most 1 a call and 30 a day | The only exception to "owner alerts never by SMS"; OWNER_SMS_FROM is checked only against the Ghost Operator and owner numbers |
 
+## Abuse and spend (Requirement 43, Dec 7, 2026)
+
+The line is public for contest judges, so the question is what one person, one robot or one burst can spend or break. Each cap has a default in code, an optional variable, a counter on the owner desk (Get help, Safety limits) and a test. The full list, with how to read the counters, is in docs/CAPS.md.
+
+| Cap | Default | Variable | What happens at the cap |
+|---|---|---|---|
+| Screened calls, whole line | 60 an hour, 300 a day | CAP_LINE_CALLS_PER_HOUR, CAP_LINE_CALLS_PER_DAY | The busy line: one Say and a hang up, no speech, lookup, hold, recording, stored call or alert. Allow list and a valid code typed on the keypad still connect |
+| Calls from one number | 10 an hour, 20 a day | CAP_NUMBER_CALLS_PER_HOUR, CAP_NUMBER_CALLS_PER_DAY | Hour: straight to voicemail. Day: the busy line |
+| Call length | 300 seconds with Ghost Operator (screening, hold, voicemail), decoy 180, connected conversation 14400 | CAP_CALL_SECONDS, CAP_DECOY_SECONDS, CAP_CONNECTED_SECONDS | Shorter voicemail, goodbye and hang up at the next callback; Dial timeLimit and Connect TimeLimit carry the connected cap |
+| Speech turns | 6 questions, one retry each | (not set by variable) | The interview ends and the call goes to the rules |
+| Alerts to the owner | 20 emails and 20 pushes an hour, 100 each a day | CAP_ALERT_EMAILS_PER_HOUR, CAP_ALERT_EMAILS_PER_DAY, CAP_ALERT_PUSH_PER_HOUR, CAP_ALERT_PUSH_PER_DAY | Held back, one summary an hour. Every email through the alert channel counts, including the trusted contact and text command results |
+| Lookups | 200 a day, cached 24 hours or longer | CAP_LOOKUPS_PER_DAY | Callers are screened without lookups |
+| Call minutes, model calls, guard minutes | 60, 100, 30 a day | CAP_MINUTES_PER_DAY, CAP_MODEL_CALLS_PER_DAY, CAP_GUARD_MINUTES_PER_DAY | Voicemail instead of hold, rules only, guard stops (kept) |
+| Texts from one sender | 20 an hour | CAP_TEXTS_PER_NUMBER_PER_HOUR | Empty answer, no lookup, no stored text, no alert |
+| Text commands from the owner | 10 an hour | (kept) | Nothing done, one notice an hour |
+| Pages, /health, setup route, 404 | 1200 a minute for each address | CAP_PUBLIC_REQUESTS_PER_MINUTE | 429 |
+| Other routes | 30 to 600 a minute for each address (kept) | (not set by variable) | 429 |
+| Spend alarm | 1 email a day | USAGE_ALERT_DOLLARS (script) | Twilio calls POST /twilio/usage-alert, signed; the owner is emailed once a day |
+
+| STRIDE | Threat | Control | Still not capped |
+|---|---|---|---|
+| Denial of service | A burst of calls fills the line and the bill | Line and number caps, busy line, call length, no lookup for a refused call | Twilio bills a call that reaches it before this server answers. A refused call still costs its first seconds. Only the spend alarm and the Twilio console can stop a flood of different numbers |
+| Denial of service | One number redials all day | 10 an hour then voicemail, 20 a day then busy | A flood of many different numbers uses the line cap (60 an hour) and nothing else |
+| Denial of service | Real callers shut out by the line cap | Allow list and keypad access codes still connect; the cap is a plain number the owner can raise | During a flood a real caller who knows no code hears the busy line, and is not offered voicemail |
+| Denial of service | A call kept open to spend minutes | 5 minute limit on the time we spend with a caller, 3 minute decoy, 45 second hold, 2 minute voicemail | The screening and hold legs end at the next callback (a prompt of about 10 seconds), not by a Twilio timer. A bridged call is not cut at 5 minutes: it has its own 4 hour cap (CAP_CONNECTED_SECONDS), so a real conversation runs as long as it needs and only a line forgotten open is cut |
+| Denial of service | Alert flood fills the owner's inbox or burns Resend | Hourly and daily caps, one summary an hour | Summary emails are extra: at most 24 emails and 24 pushes a day. Push that is held can still fall through to email, which has its own cap, so up to 40 alerts an hour can reach the owner. The trusted contact has its own 3 an hour and 10 a day |
+| Denial of service | Lookups bought by an attacker | 200 a day, cache, no lookup for a refused call | The 200 can be used up by an attacker, after which callers are screened without lookups |
+| Denial of service | Text flood | 20 an hour for each sender, lookups capped | Twilio bills each text it receives. Many senders each send 20 an hour. Stored texts are kept by RETENTION_DAYS only |
+| Denial of service | Unsigned requests flooding webhooks | Signature check, per-address limits (voice 600, texts 120, spend alarm 30 a minute) | Requests still use the server's CPU and Render bandwidth |
+| Repudiation | The spend alarm is forged | Same signature check as every webhook; the value shown is only a plain number | The once-a-day count is in memory, so a restart can allow one more email that day |
+| Information disclosure | The usage script leaks a secret | Reads only from the environment, prints the account id and token never, shows a status number on error | The owner's own terminal and shell history are theirs |
+
+Not capped anywhere in the code: Twilio recordings kept by Twilio, the size of the owner data file, Render plan limits and overage, Resend plan limits, and what Twilio bills per call or text (the counters show calls and texts, not dollars). The Twilio Usage Trigger is the only control on dollars, and it only warns.
+
 ## Out of scope today
 Carrier and Twilio internals, the owner's own phone, physical access, and Render platform security.
