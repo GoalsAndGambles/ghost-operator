@@ -669,3 +669,21 @@ Tasks 97 to 103 cover Requirement 39 (owner alerts, formatted and short, 2026-12
 - [x] 103. Close out
   - [x] 103.1 gate, e2e, eval unchanged, KIRO-LOG line
     - _Requirements: 39.14_
+
+- [x] 104. Live call test script: tests first
+  - [x] 104.1 tests/scripts/live-calls.test.ts: TwiML builder (escaping, digits only, no secrets), result classifier, redactor, argument parsing, preflight warnings
+    - _Requirements: 40.2, 40.3, 40.5, 40.7_
+  - [x] 104.2 Same file: runner against a local fetch stub (dry run calls nothing, cleanup on failure and on interrupt, Twilio refuses From, never prints a code)
+    - _Requirements: 40.6, 40.8, 40.10_
+
+- [x] 105. Live call test script: build
+  - [x] 105.1 scripts/live-calls.ts and the "live-calls" npm script
+    - _Requirements: 40.1 to 40.10_
+
+- [x] 106. Live call test script: docs
+  - [x] 106.1 docs/LIVE-CALLS.md
+    - _Requirements: 40.11_
+
+- [x] 107. Close out
+  - [x] 107.1 gate, e2e, eval unchanged, KIRO-LOG line
+    - _Requirements: 40.1 to 40.11_

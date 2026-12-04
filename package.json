@@ -26,7 +26,8 @@
     "e2e": "npm run build && playwright test",
     "audit": "node scripts/audit.mjs",
     "mascot-png": "tsx scripts/mascot-png.ts",
-    "alert-samples": "tsx scripts/alert-samples.ts"
+    "alert-samples": "tsx scripts/alert-samples.ts",
+    "live-calls": "tsx scripts/live-calls.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
