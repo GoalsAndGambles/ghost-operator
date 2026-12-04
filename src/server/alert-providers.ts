@@ -13,6 +13,8 @@ import type { Agent } from 'node:https';
 import { sendNotification, WebPushError } from 'web-push';
 import { getSettings } from '../owner/settings.js';
 import { createAlerter, gateProviders, providersFromEnv, type Alert, type Alerter, type AlertProvider } from '../owner/alerts.js';
+import { renderAlertEmail, type EmailLayout } from '../owner/alert-email.js';
+import { envValue } from './http-util.js';
 import { listSubscriptions, removeSubscription } from '../owner/push.js';
 import type { OwnerStore } from './store.js';
 
@@ -79,43 +81,32 @@ export interface EmailOptions {
   readonly apiUrl?: string;
 }
 
-// Plain text only. The caller number and the recommendation are the owner's own
-// call facts. An access code value never reaches this function: the detail type
-// has no field for one.
-export function buildEmailText(alert: Alert): string {
-  if (alert.kind === 'phrase') {
-    return [
-      'Ghost Operator: ' + alert.body,
-      '',
-      ...(alert.detail === undefined ? [] : ['Caller ID number: ' + alert.detail.caller, '']),
-      'Open the review card:',
-      alert.url,
-    ].join('\n');
+// The email layout settings from the environment. The two support lines are the only footer values that can be set, and a blank
+// value counts as not set (Requirement 39.13).
+export function supportFromEnv(env: Env): { readonly supportEmail?: string; readonly supportPhone?: string } {
+  const email = envValue(env, 'ALERT_SUPPORT_EMAIL')?.trim();
+  const phone = envValue(env, 'ALERT_SUPPORT_PHONE')?.trim();
+  return { ...(email === undefined ? {} : { supportEmail: email }), ...(phone === undefined ? {} : { supportPhone: phone }) };
+}
+
+// The public address for the logo and the footer: PUBLIC_BASE_URL, or the address the alert link already points at.
+function baseUrlFor(env: Env, alert: Alert): string {
+  const set = envValue(env, 'PUBLIC_BASE_URL')?.trim();
+  if (set !== undefined) return set.replace(/\/+$/, '');
+  try {
+    return new URL(alert.url).origin;
+  } catch {
+    return '';
   }
-  if (alert.kind === 'codes') {
-    return ['Ghost Operator: ' + alert.body, '', 'Open the owner page:', alert.url].join('\n');
-  }
-  if (alert.kind === 'guard') {
-    return [
-      'Ghost Operator: the live call guard saw a scam sign on a call you accepted.',
-      '',
-      'Open the review card to see what was said, and to end the call or say you know the caller:',
-      alert.url,
-      '',
-      'The guard never hangs up for you.',
-    ].join('\n');
-  }
-  const lines = ['Ghost Operator: a caller is on hold.', ''];
-  if (alert.detail !== undefined) {
-    lines.push('Who is calling: ' + alert.detail.caller);
-    lines.push('Recommendation: ' + alert.detail.recommendation);
-    lines.push('');
-  }
-  lines.push('Open the review card within 15 minutes and decide:');
-  lines.push(alert.url);
-  lines.push('');
-  lines.push('If you do nothing, the caller goes to voicemail after 45 seconds.');
-  return lines.join('\n');
+}
+
+export function emailLayoutFromEnv(env: Env, alert: Alert): EmailLayout {
+  return { baseUrl: baseUrlFor(env, alert), ...supportFromEnv(env) };
+}
+
+// The plain text part alone (docs/ALERT-COPY.md). No access code value reaches it: the alert facts have no field for one.
+export function buildEmailText(alert: Alert, layout?: EmailLayout): string {
+  return renderAlertEmail(alert, layout ?? { baseUrl: baseUrlFor({}, alert) }).text;
 }
 
 export function createEmailFactory(opts: EmailOptions = {}): (env: Env) => AlertProvider {
@@ -129,11 +120,13 @@ export function createEmailFactory(opts: EmailOptions = {}): (env: Env) => Alert
       async send(alert: Alert): Promise<void> {
         if (from === undefined || from === '') throw new Error('email: ALERT_EMAIL_FROM is not set');
         let res: Response;
+        // The same alert, laid out as html and as plain text (Requirement 39.1). Subject, html and text all come from one model.
+        const email = renderAlertEmail(alert, emailLayoutFromEnv(env, alert));
         try {
           res = await fetch(url, {
             method: 'POST',
             headers: { authorization: 'Bearer ' + apiKey, 'content-type': 'application/json' },
-            body: JSON.stringify({ from, to: [to], subject: alert.title, text: buildEmailText(alert) }),
+            body: JSON.stringify({ from, to: [to], subject: email.subject, html: email.html, text: email.text }),
             signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
           });
         } catch {

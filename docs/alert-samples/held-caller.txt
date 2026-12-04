@@ -1,0 +1,42 @@
+Subject: A caller is on hold for you: (404) 555-0142
+Preheader: Let them ring through, send them to voicemail, or block them. Voicemail in 45 seconds if you do nothing.
+
+GHOST OPERATOR
+
+WHAT HAPPENED
+Someone called you. We answered and put them on hold.
+[Likely a scam]
+
+WHAT WE FOUND
+Phone number: (404) 555-0142
+What they said: "I am calling about your car warranty"
+Place the phone company lists for this number: ATLANTA, GA
+Name the phone company shows: J DOE (this can be wrong)
+Caller ID check: Did not pass
+FTC complaints about this number: 4 (people filed these; the FTC has not confirmed them)
+Access code: No code
+Our screener thinks: Likely a scam. Risk: High.
+
+WHERE THE NUMBER IS LISTED
+The phone company lists this number in ATLANTA, GA. The caller may be somewhere else.
+See it on a map:
+https://www.google.com/maps/search/?api=1&query=ATLANTA,GA
+
+WHAT YOU CAN DO
+Let it ring through
+Send to voicemail
+Block this number
+
+Choose now:
+https://ghost-operator.example.com/r/Kq7mT2xB
+
+If you do nothing, the caller goes to voicemail in 45 seconds.
+This link works for 15 minutes.
+
+HOW TO KNOW THIS IS REALLY US
+Ghost Operator never asks for a password, a code, money or gift cards. If you are not sure, skip the link and open your owner desk from your own bookmark or app.
+
+Questions? Email help@example.com or call (555) 010-0199.
+You got this email because email alerts are on for your Ghost Operator line.
+To stop email alerts, open your owner desk and turn off Email alerts in Safety settings.
+Ghost Operator by Goals and Gambles LLC

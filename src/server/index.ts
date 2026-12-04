@@ -10,7 +10,7 @@ import { randomBytes } from "node:crypto";
 import { handleOwnerRoute, type OwnerDeps } from "./owner-routes.js";
 import { createRateLimiter } from "./rate-limit.js";
 import { createOwnerStore, type OwnerStore } from "./store.js";
-import { clientKey, sendJson, setClientKey, trustProxyFromEnv } from "./http-util.js";
+import { clientKey, envValue, sendJson, setClientKey, trustProxyFromEnv } from "./http-util.js";
 import { createRetentionJob } from "./retention-job.js";
 import { retentionDaysFromEnv } from "../owner/retention.js";
 import { securityHeaders } from "./security-headers.js";
@@ -40,6 +40,8 @@ import type { StallBank } from "../decoy/stall.js";
 import type { NetworkSource } from "../lookup/network.js";
 import { alertChannelsFromEnv, buildAlerterFromEnv, createMailSender, type MailSender } from "./alert-providers.js";
 import { createTrustedRoutes, createTrustedService } from "./trusted-routes.js";
+import { createShortLinker } from "../owner/short-links.js";
+import { createShortLinkRoute, SHORT_LINK_LIMIT_PER_MINUTE } from "./short-link-routes.js";
 import { createMemoryVoiceStore, createFileVoiceStore, type VoiceStore } from "./voice-store.js";
 import { createClipRoute, createMimicClipUrl, CLIP_PREFIX } from "./clip-url.js";
 import { createExchange, createExchangeStore, parseInstallKeys, seedSimulated, type Exchange, type ExchangeStore } from "./exchange.js";
@@ -207,6 +209,9 @@ export function createRequestHandler(options: AppOptions = {}) {
   const clipLimiter = createRateLimiter(600, 60_000);
   const trusted = createTrustedService({ store: ownerStore, mail: options.mailSender, linkSecret, publicBaseUrl: options.publicBaseUrl, now });
   const trustedRoutes = createTrustedRoutes(trusted, createRateLimiter(30, 60_000), now);
+  // Short links for the owner alerts (Requirement 39). The codes are saved in the owner file with the calls they open.
+  const shortLinks = createShortLinker(ownerStore, now);
+  const shortLinkRoute = createShortLinkRoute({ store: ownerStore, linkSecret, now, limiter: createRateLimiter(SHORT_LINK_LIMIT_PER_MINUTE, 60_000), publicBaseUrl: options.publicBaseUrl });
   const callFlow = createCallFlow({
     config: telephony,
     store: ownerStore,
@@ -225,6 +230,7 @@ export function createRequestHandler(options: AppOptions = {}) {
     ownerName: options.ownerName,
     rest: options.rest,
     alerter: options.alerter,
+    shortLinks,
     guardEnv: options.liveGuardEnv,
     callerText: options.callerText,
     onGuardHit: (call, hit) => void trusted.notifyGuard(call, hit).catch(() => undefined),
@@ -236,7 +242,7 @@ export function createRequestHandler(options: AppOptions = {}) {
           !getSettings(ownerStore.get()).ownerSmsAlerts
             ? undefined
             : void notifyOwnerBySms(
-              { config: options.ownerSms as OwnerSmsConfig, sender: options.ownerSmsSender, store: ownerStore, linkSecret, baseUrl: options.publicBaseUrl ?? "", now },
+              { config: options.ownerSms as OwnerSmsConfig, sender: options.ownerSmsSender, store: ownerStore, linkSecret, baseUrl: options.publicBaseUrl ?? "", now, shortLinks },
               call,
             ).catch(() => undefined),
   });
@@ -342,6 +348,7 @@ export function createRequestHandler(options: AppOptions = {}) {
       if (path === "/check.html" || path === "/share" || path === "/api/link/check") {
         if (await linkRoutes(req, res, path)) return;
       }
+      if (shortLinkRoute(req, res, path)) return;
       if (path.startsWith("/api/")) {
         if (await handleOwnerRoute(deps, req, res, path)) return;
         for (const route of extra) {
@@ -394,10 +401,7 @@ export function startServer(port = 0, options: AppOptions = {}): Promise<Started
 }
 
 // A variable left blank in a hosting dashboard counts as not set.
-export function envValue(env: Readonly<Record<string, string | undefined>>, name: string): string | undefined {
-  const v = env[name];
-  return v === undefined || v.trim() === "" ? undefined : v;
-}
+export { envValue };
 
 // OWNER_NAME, trimmed. A blank or missing value means no owner name.
 // A whole number above zero, or undefined.

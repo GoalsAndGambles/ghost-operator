@@ -7,25 +7,32 @@
 // The in-memory recorder is the provider used in tests and in the simulator. It
 // is a real provider that stores what it was asked to send; it is not a mock of
 // this module.
+//
+// The words of every alert are the approved copy in docs/ALERT-COPY.md (Requirement 39). Push uses section 3 here; the email is
+// laid out from the same Alert by alert-email.ts.
 
-import { buildReviewUrl, signReviewToken } from './links.js';
+import { buildReviewUrl, REVIEW_LINK_TTL_MS, signReviewToken } from './links.js';
+import { formatUsNumber, riskWord, verdictWordsFor, type AlertFacts } from './alert-facts.js';
+import { shortUrl, type ShortLinker } from './short-links.js';
 
 export type AlertChannel = 'push' | 'email';
-
-// Facts for the email only. Push shows on a lock screen, so it never uses them.
-// No access code value, transcript or caller words go in here.
-export interface AlertDetail {
-  readonly caller: string;
-  readonly recommendation: string;
-}
 
 export interface Alert {
   // 'guard' is the live call guard warning (Requirement 22). Absent means a caller on hold.
   readonly kind?: 'guard' | 'phrase' | 'codes';
+  // The push title and body (docs/ALERT-COPY.md section 3).
   readonly title: string;
   readonly body: string;
+  // Where a tap goes: the short link, or the owner desk for the codes paused alert.
   readonly url: string;
-  readonly detail?: AlertDetail;
+  // Facts for the email and for the push number. No access code value, transcript or caller name said (alert-facts.ts).
+  readonly facts?: AlertFacts;
+  // Codes paused: how long, in words ("4 hours").
+  readonly pauseLength?: string;
+  // Family phrase: 'failed' the caller missed it; 'error' it could not be checked.
+  readonly phraseWhy?: 'failed' | 'error';
+  // Family phrase: this call used up the code's 5 failed tries for the day.
+  readonly codeMayHaveLeaked?: boolean;
 }
 
 export interface AlertProvider {
@@ -98,42 +105,82 @@ export function createAlerter(providers: AlertProviders): Alerter {
   };
 }
 
-// The title, body and link carry no number, name or transcript: push travels
-// through the browser vendor's service. Only the optional detail (caller number
-// and recommendation) is for the email. The rest is on the card behind the link.
+export const PUSH_TITLE_MAX = 40;
+export const PUSH_BODY_MAX = 120;
+
+// The link a tap opens. With a short link maker it is base/r/<code>, valid for the 15 minutes of the signed link; without one it is
+// the long signed link. The signed token is always made first, so a link secret that is too short fails here, as before.
+function reviewLink(params: { callId: string; baseUrl: string; secret: string; now: number; shortLinks?: ShortLinker }): string {
+  const token = signReviewToken(params.callId, params.secret, params.now);
+  if (params.shortLinks === undefined) return buildReviewUrl(params.baseUrl, token);
+  return shortUrl(params.baseUrl, params.shortLinks.shorten(params.callId, params.now + REVIEW_LINK_TTL_MS));
+}
+
+// Join sentences, leaving out any that are empty, and cut the last ones until the body fits. A body is never cut mid-sentence.
+function fit(parts: readonly string[], max: number): string {
+  const kept = parts.filter((p) => p !== '');
+  while (kept.length > 1 && kept.join(' ').length > max) kept.pop();
+  const text = kept.join(' ');
+  return text.length > max ? text.slice(0, max).trimEnd() : text;
+}
+
+const numberOf = (facts: AlertFacts | undefined): string | undefined => (facts?.number === undefined || facts.number === '' ? undefined : formatUsNumber(facts.number));
+
+// A caller is on hold. Push: title and body from section 3. The email and the full facts are behind the link.
+export const HOLD_ALERT_TITLE = 'Caller on hold: decide now';
+
 export function buildAlert(params: {
   callId: string;
   baseUrl: string;
   secret: string;
   now: number;
-  detail?: AlertDetail;
+  facts?: AlertFacts;
+  shortLinks?: ShortLinker;
 }): Alert {
-  const token = signReviewToken(params.callId, params.secret, params.now);
+  const number = numberOf(params.facts);
+  const risk = params.facts?.risk;
+  const body = fit(
+    [number === undefined ? '' : number + '.', risk === undefined ? '' : verdictWordsFor(risk) + ', ' + riskWord(risk) + ' risk.', 'Tap to choose.', 'Voicemail in 45 seconds if you do nothing.'],
+    PUSH_BODY_MAX,
+  );
   return {
-    title: 'A caller is on hold',
-    body: 'An unknown caller is waiting. Open the review card within 15 minutes to decide.',
-    url: buildReviewUrl(params.baseUrl, token),
-    ...(params.detail === undefined ? {} : { detail: params.detail }),
+    title: HOLD_ALERT_TITLE,
+    body,
+    url: reviewLink(params),
+    ...(params.facts === undefined ? {} : { facts: params.facts }),
   };
 }
 
-// The live call guard warning. Like the hold alert it carries no number, name or words from the
-// caller: push travels through the browser vendor. The words and the two buttons are on the page behind the link.
-export const GUARD_ALERT_TITLE = 'Possible scam on your call';
+// The live call guard warning. The words the caller said are on the page behind the link, never here.
+export const GUARD_ALERT_TITLE = 'Scam warning on your call';
 
-export function buildGuardAlert(params: { callId: string; baseUrl: string; secret: string; now: number }): Alert {
-  const token = signReviewToken(params.callId, params.secret, params.now);
+export function buildGuardAlert(params: {
+  callId: string;
+  baseUrl: string;
+  secret: string;
+  now: number;
+  facts?: AlertFacts;
+  shortLinks?: ShortLinker;
+}): Alert {
+  const number = numberOf(params.facts);
+  const body = fit(
+    ['Our guard heard a scam trick on your call' + (number === undefined ? '.' : ' with ' + number + '.'), "It won't hang up for you.", 'Hang up if unsure.'],
+    PUSH_BODY_MAX,
+  );
   return {
     kind: 'guard',
     title: GUARD_ALERT_TITLE,
-    body: 'Something said on your call looks like a scam tactic. Open the review card to see what it was and what to do.',
-    url: buildReviewUrl(params.baseUrl, token),
+    body,
+    url: reviewLink(params),
+    ...(params.facts === undefined ? {} : { facts: params.facts }),
   };
 }
 
-// A call that gave a valid access code and failed the family phrase (Requirement 27). Like the other alerts it carries
-// no number, name, words, answer or code: push travels through the browser vendor. The plain reason is the body.
-export const PHRASE_ALERT_TITLE = 'Possible scam: family phrase not known';
+// A call that gave a valid access code and failed the family phrase (Requirement 27). No answer and no code are in the alert.
+export const PHRASE_ALERT_TITLE = 'Right code, wrong family phrase';
+
+// Used only when the phrase could not be checked (docs/ALERT-COPY.md, family phrase section).
+export const PHRASE_ERROR_TITLE = 'Family phrase not checked';
 
 export function buildPhraseAlert(params: {
   callId: string;
@@ -144,28 +191,28 @@ export function buildPhraseAlert(params: {
   why: 'failed' | 'error';
   // True when this call used up the code's 5 failed tries for the day, so the code may have leaked.
   codeMayHaveLeaked: boolean;
-  detail?: AlertDetail;
+  facts?: AlertFacts;
+  shortLinks?: ShortLinker;
 }): Alert {
-  const token = signReviewToken(params.callId, params.secret, params.now);
-  const reason =
+  const number = numberOf(params.facts);
+  const body =
     params.why === 'failed'
-      ? 'A caller gave a valid access code and asked for money, but did not know the family phrase. The call went to voicemail. The code is not revoked.'
-      : 'A caller gave a valid access code, but Ghost Operator could not check the family phrase, so the call went to voicemail.';
-  const leak = params.codeMayHaveLeaked
-    ? ' This code has now had 5 failed family phrase tries today, so it may have leaked. Open the review card and tap Revoke this code.'
-    : ' Open the review card to see what to do.';
+      ? fit([(number === undefined ? 'A caller' : number) + ' used your access code but missed the family phrase.', 'Someone may know your code.', 'Tap to check.'], PUSH_BODY_MAX)
+      : (number === undefined ? 'A caller' : number) + ' used your access code, but the family phrase check did not run. Tap to see the call.';
   return {
     kind: 'phrase',
-    title: PHRASE_ALERT_TITLE,
-    body: reason + leak,
-    url: buildReviewUrl(params.baseUrl, token),
-    ...(params.detail === undefined ? {} : { detail: params.detail }),
+    title: params.why === 'failed' ? PHRASE_ALERT_TITLE : PHRASE_ERROR_TITLE,
+    body,
+    url: reviewLink(params),
+    phraseWhy: params.why,
+    codeMayHaveLeaked: params.codeMayHaveLeaked,
+    ...(params.facts === undefined ? {} : { facts: params.facts }),
   };
 }
 
-// Access codes were paused because of many wrong tries (Requirement 35.3). One alert for each pause. Like the others it carries no number, name,
-// words or code: push travels through the browser vendor. The link goes to the owner page, where the owner key is asked for.
-export const CODES_PAUSED_TITLE = 'Access codes are paused';
+// Access codes were paused because of many wrong tries (Requirement 35.3). One alert for each pause. It carries no number, name,
+// words or code. The link goes to the owner desk, which is already short, where the owner key is asked for.
+export const CODES_PAUSED_TITLE = 'Code entry paused';
 
 // How long the pause is, in words (Requirement 36.6): 1 hour, 4 hours or 24 hours.
 export function pauseWords(pauseMs: number | undefined): string {
@@ -174,11 +221,13 @@ export function pauseWords(pauseMs: number | undefined): string {
 }
 
 export function buildCodesPausedAlert(params: { baseUrl: string; pauseMs?: number }): Alert {
+  const pauseLength = pauseWords(params.pauseMs);
   return {
     kind: 'codes',
     title: CODES_PAUSED_TITLE,
-    body: 'Access codes are paused for ' + pauseWords(params.pauseMs) + ' because of many wrong tries. Callers are still screened. Code holders are screened like everyone else until it ends.',
+    body: 'Too many wrong codes were tried. Code entry is paused for ' + pauseLength + '. Tap to open your desk.',
     url: params.baseUrl.replace(/\/+$/, '') + '/owner.html',
+    pauseLength,
   };
 }
 

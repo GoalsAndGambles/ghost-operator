@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+﻿import { afterEach, describe, expect, it } from 'vitest';
 import { verifyReviewToken } from '../../src/owner/links.js';
 import { WAITING_MAX_AGE_MS } from '../../src/server/owner-dashboard.js';
 import { BASE, LINK_SECRET, Phone, find, runInterview, startHarness, type Harness } from '../helpers/voice-sim.js';
@@ -35,8 +35,12 @@ describe('a signed call that waits on hold', () => {
     const phone = await toHold();
     expect(h.alerts.sent).toHaveLength(1);
     const alert = h.alerts.sent[0];
-    expect(alert?.url.startsWith(BASE + '/owner.html#review=')).toBe(true);
-    const token = alert?.url.split('#review=')[1] ?? '';
+    // The alert carries the short link; following it gives the signed review link for this call (Requirement 39.10).
+    expect(alert?.url).toMatch(new RegExp('^' + BASE.replace(/\./g, '\\.') + '/r/[A-Za-z2-9]{8}$'));
+    expect(alert?.facts).toMatchObject({ number: CALLER });
+    const hop = await fetch('http://127.0.0.1:' + String(h.server.port) + '/r/' + (alert?.url.split('/r/')[1] ?? ''), { redirect: 'manual' });
+    expect(hop.status).toBe(302);
+    const token = (hop.headers.get('location') ?? '').split('/owner.html#review=')[1] ?? '';
     expect(verifyReviewToken(token, LINK_SECRET, h.clock.now)).toMatchObject({ ok: true, callId: phone.callId });
     const card = await fetch('http://127.0.0.1:' + String(h.server.port) + '/api/review/card', { headers: { authorization: 'Bearer ' + token } });
     expect(card.status).toBe(200);

@@ -90,7 +90,7 @@ Each feature started as a requirement in the Kiro spec (`.kiro/specs/ghost-opera
 
 ## Challenges
 - Kiro's free plan ran out partway through task 14, so the build paused until we upgraded to Kiro Pro.
-- Phone networks: forwarded calls may not carry caller ID verification; we test this on a real AT&T line first (`docs/PHONE-TEST.md`).
+- Phone networks: on a real AT&T line, a forwarded call reached Ghost Operator, was screened, put on hold and the owner got the email alert (tested 2026-12-03). Twilio passed the city and state the carrier lists, but no caller ID verification rating, so on forwarded calls the card says "Caller ID check: Not checked" and never claims a pass.
 - Being fair: relay calls for deaf callers, text-to-speech users and people who stutter can look "bot-like", so the bot check never blocks on its own and those callers are part of the test set.
 
 ## What we learned

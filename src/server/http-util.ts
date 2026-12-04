@@ -7,6 +7,12 @@ import { securityHeaders } from './security-headers.js';
 
 export const MAX_BODY_BYTES = 16 * 1024;
 
+// A variable left blank in a hosting dashboard counts as not set.
+export function envValue(env: Readonly<Record<string, string | undefined>>, name: string): string | undefined {
+  const v = env[name];
+  return v === undefined || v.trim() === '' ? undefined : v;
+}
+
 export function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, {
     ...securityHeaders(),

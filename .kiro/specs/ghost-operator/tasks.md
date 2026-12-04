@@ -636,3 +636,36 @@ ender-dashboard.ts, dashboard.ts, desk.css
 - [x] 95. Close out
   - [x] 95.1 axe-core from outside the repository, gate, e2e, eval unchanged, KIRO-LOG line
     - _Requirements: 38.20_
+
+
+Tasks 97 to 103 cover Requirement 39 (owner alerts, formatted and short, 2026-12-03). Tests first, each seen failing.
+
+- [x] 97. Spec (this section)
+  - [x] 97.1 Requirement 39, design section, tasks 97 to 103
+    - _Requirements: 39.1 to 39.14_
+
+- [x] 98. Tests first
+  - [x] 98.1 Email html and text for each kind, escaping, missing values, support lines, contrast
+    - _Requirements: 39.1 to 39.6, 39.13_
+  - [x] 98.2 Short link create, redirect, expiry, unknown page, rate limit; push lengths; text length
+    - _Requirements: 39.7 to 39.12_
+
+- [x] 99. Pure modules
+  - [x] 99.1 src/owner/alert-facts.ts, alert-email.ts, short-links.ts; alerts.ts builders
+    - _Requirements: 39.1 to 39.6, 39.7, 39.10, 39.11_
+
+- [x] 100. Server and flow
+  - [x] 100.1 short-link-routes.ts, index.ts wiring, flow.ts passes facts and the short linker, email factory sends html and text, support settings, .env.example
+    - _Requirements: 39.7 to 39.10, 39.13_
+
+- [x] 101. Owner text template
+  - [x] 101.1 owner-sms.ts uses the section 4 template and the short link
+    - _Requirements: 39.12_
+
+- [x] 102. Samples
+  - [x] 102.1 One html and one text sample for each kind in docs/alert-samples/ (made up data)
+    - _Requirements: 39.1_
+
+- [x] 103. Close out
+  - [x] 103.1 gate, e2e, eval unchanged, KIRO-LOG line
+    - _Requirements: 39.14_

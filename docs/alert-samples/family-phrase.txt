@@ -1,0 +1,34 @@
+Subject: A caller had your code but not the family phrase
+Preheader: Someone may know your access code. Please check.
+
+GHOST OPERATOR
+
+WHAT HAPPENED
+A caller gave a correct access code but missed the family phrase.
+[Please check]
+
+WHAT WE FOUND
+Phone number: (404) 555-0142
+What they said: "I am calling about your car warranty"
+Place the phone company lists for this number: ATLANTA, GA
+Name the phone company shows: J DOE (this can be wrong)
+
+WHERE THE NUMBER IS LISTED
+The phone company lists this number in ATLANTA, GA. The caller may be somewhere else.
+See it on a map:
+https://www.google.com/maps/search/?api=1&query=ATLANTA,GA
+
+WHAT YOU CAN DO
+Someone may know your access code. You may want to change it in your owner desk.
+This code has now had 5 failed family phrase tries today, so it may have leaked. Open the review card and tap Revoke this code.
+
+See this call:
+https://ghost-operator.example.com/r/Kq7mT2xB
+
+HOW TO KNOW THIS IS REALLY US
+Ghost Operator never asks for a password, a code, money or gift cards. If you are not sure, skip the link and open your owner desk from your own bookmark or app.
+
+Questions? Email help@example.com or call (555) 010-0199.
+You got this email because email alerts are on for your Ghost Operator line.
+To stop email alerts, open your owner desk and turn off Email alerts in Safety settings.
+Ghost Operator by Goals and Gambles LLC

@@ -1,9 +1,11 @@
-// The family phrase on the phone flow (Requirement 27, task 41). Real server, real engine, signed Twilio webhooks
+﻿// The family phrase on the phone flow (Requirement 27, task 41). Real server, real engine, signed Twilio webhooks
 // through the voice harness. No phone, no Twilio, no real speech recognition: SpeechResult is what Twilio would send.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 import { setFamilyPhrase, recordFamilyFailures, failuresFor } from '../../src/owner/family-phrase.js';
 import { buildReviewCard } from '../../src/owner/card.js';
+import type { Alert } from '../../src/owner/alerts.js';
+import { buildEmailText } from '../../src/server/alert-providers.js';
 import { FAMILY_PHRASE_PROMPT_SUFFIX, FAMILY_PHRASE_REASON } from '../../src/engine/index.js';
 import { Phone, find, post, spoken, startHarness, verbs, type Harness, type HarnessOptions } from '../helpers/voice-sim.js';
 
@@ -170,8 +172,8 @@ describe('pressure words: the family question', () => {
     expect(hh.alerts.sent).toHaveLength(1);
     const alert = hh.alerts.sent[0];
     expect(alert?.kind).toBe('phrase');
-    expect(alert?.body).toContain('did not know the family phrase');
-    expect(alert?.url).toContain('#review=');
+    expect(alert?.body).toContain('missed the family phrase');
+    expect(alert?.url).toMatch(/\/r\/[A-Za-z2-9]{8}$/);
     // The card offers Revoke this code.
     expect(buildReviewCard(call as NonNullable<typeof call>, hh.clock.now).revokeCode).toEqual({ id: codeId(hh), name: 'Family' });
   });
@@ -276,8 +278,9 @@ describe('a locked code (5 failed tries today) does not lock real family out', (
     const { phone } = await toQuestion(hh);
     expect(isVoicemail(await phone.step('phrase', { SpeechResult: 'zqmax' }))).toBe(true);
     expect(hh.alerts.sent).toHaveLength(1);
-    expect(hh.alerts.sent[0]?.body).toContain('may have leaked');
-    expect(hh.alerts.sent[0]?.body).toContain('Revoke');
+    expect(hh.alerts.sent[0]?.codeMayHaveLeaked).toBe(true);
+    expect(buildEmailText(hh.alerts.sent[0] as Alert)).toContain('may have leaked');
+    expect(buildEmailText(hh.alerts.sent[0] as Alert)).toContain('Revoke');
     // Later locked calls do not alert again.
     const second = await toPurpose(hh);
     expect(isVoicemail(await second.phone.step('purpose', { SpeechResult: MONEY }))).toBe(true);

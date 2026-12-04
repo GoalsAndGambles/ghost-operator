@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { buildEmailText, createEmailFactory } from '../../src/server/alert-providers.js';
 import { buildAlert, createAlerter, type Alert } from '../../src/owner/alerts.js';
 import { Phone, find, slotOfQuestion, startHarness, type Harness } from '../helpers/voice-sim.js';
+import { withoutLinks } from '../helpers/strip-links.js';
 
 // A local HTTP server stands in for the Resend API. Nothing leaves this machine.
 interface Hit {
@@ -49,11 +50,11 @@ const ALERT: Alert = {
   title: 'A caller is on hold',
   body: 'An unknown caller is waiting. Open the review card within 15 minutes to decide.',
   url: 'https://ghost.example.test/owner.html#review=abc.def',
-  detail: { caller: '+14045550142', recommendation: 'voicemail, risk medium' },
+  facts: { number: '+14045550142', risk: 'medium', callerId: 'not_checked', accessCode: 'none' },
 };
 
 describe('email provider (local test server, no real network)', () => {
-  it('posts to the email API with the key, sender, recipient and a plain text body', async () => {
+  it('posts to the email API with the key, sender, recipient, a subject, an html part and a text part', async () => {
     const { hits, url } = await emailService();
     const provider = createEmailFactory({ apiUrl: url })(ENV);
     expect(provider.channel).toBe('email');
@@ -64,11 +65,12 @@ describe('email provider (local test server, no real network)', () => {
     expect(hit?.headers['authorization']).toBe('Bearer test-email-key-not-real');
     expect(hit?.json['from']).toBe(ENV.ALERT_EMAIL_FROM);
     expect(hit?.json['to']).toEqual(['owner@example.test']);
-    expect(hit?.json['subject']).toBe('A caller is on hold');
-    expect(hit?.json).not.toHaveProperty('html');
+    expect(hit?.json['subject']).toBe('A caller is on hold for you: (404) 555-0142');
+    expect(String(hit?.json['html'])).toContain('<!doctype html>');
     const text = String(hit?.json['text']);
-    expect(text).toContain('Who is calling: +14045550142');
-    expect(text).toContain('Recommendation: voicemail, risk medium');
+    expect(text).toContain('Phone number: (404) 555-0142');
+    expect(text).toContain('Our screener thinks: Not sure. Risk: Medium.');
+    expect(text).not.toMatch(/Recommendation|voicemail, risk/);
     expect(text).toContain(ALERT.url);
   });
 
@@ -89,9 +91,9 @@ describe('email provider (local test server, no real network)', () => {
     expect(createEmailFactory()(ENV).channel).toBe('email');
   });
 
-  it('writes a body with no detail lines when the alert has none (a text alert)', () => {
+  it('writes a body with no detail lines when the alert has none', () => {
     const text = buildEmailText({ title: 't', body: 'b', url: 'https://x.example.test/owner.html' });
-    expect(text).not.toContain('Who is calling');
+    expect(text).not.toContain('Phone number');
     expect(text).toContain('https://x.example.test/owner.html');
   });
 
@@ -120,15 +122,17 @@ describe('email provider (local test server, no real network)', () => {
     await new Promise((r) => setTimeout(r, 100));
     expect(hits).toHaveLength(1);
     const body = JSON.stringify(hits[0]?.json);
-    expect(body).not.toContain('quartz7788');
-    expect(body).not.toContain('zebra2026');
-    expect(body).toContain('+14045550142');
-    expect(body).toMatch(/review=/);
+    expect(withoutLinks(body)).not.toContain('quartz7788');
+    expect(withoutLinks(body)).not.toContain('zebra2026');
+    expect(body).toContain('(404) 555-0142');
+    expect(body).toMatch(/\/r\/[A-Za-z2-9]{8}/);
   });
 
-  it('buildAlert keeps the detail out of the title, body and link', () => {
-    const a = buildAlert({ callId: 'c1', baseUrl: 'https://ghost.example.test', secret: 'test-secret-not-a-real-one-0001', now: 1, detail: { caller: '+14045550142', recommendation: 'block, risk high' } });
-    expect(JSON.stringify({ t: a.title, b: a.body, u: a.url })).not.toContain('+14045550142');
-    expect(a.detail?.caller).toBe('+14045550142');
+  it('buildAlert keeps the facts out of the title, body and link, except the number the approved push wording names', () => {
+    const a = buildAlert({ callId: 'c1', baseUrl: 'https://ghost.example.test', secret: 'test-secret-not-a-real-one-0001', now: 1, facts: { number: '+14045550142', name: 'JANE DOE', reason: 'the dentist', risk: 'high' } });
+    const push = JSON.stringify({ t: a.title, b: a.body, u: a.url });
+    expect(withoutLinks(push)).not.toContain('+14045550142');
+    expect(withoutLinks(push)).not.toMatch(/JANE|dentist/);
+    expect(a.facts?.number).toBe('+14045550142');
   });
 });

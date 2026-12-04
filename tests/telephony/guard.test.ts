@@ -1,4 +1,4 @@
-// Live call guard on the telephony side (Requirement 22.2 to 22.4, 22.7, 22.9). No real call: signed
+﻿// Live call guard on the telephony side (Requirement 22.2 to 22.4, 22.7, 22.9). No real call: signed
 // requests to a real server, the way Twilio sends them.
 import fc from 'fast-check';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -157,10 +157,10 @@ describe('the transcription callback (Requirement 22.3, 22.4)', () => {
     expect(g?.hits).toHaveLength(1);
     expect(g?.hits[0]?.category).toBe('gift cards');
     // The owner is alerted with no words from the caller in the alert.
-    await vi.waitFor(() => expect(hh.alerts.sent.some((a) => a.title === 'Possible scam on your call')).toBe(true));
-    const alert = hh.alerts.sent.find((a) => a.title === 'Possible scam on your call');
+    await vi.waitFor(() => expect(hh.alerts.sent.some((a) => a.title === 'Scam warning on your call')).toBe(true));
+    const alert = hh.alerts.sent.find((a) => a.title === 'Scam warning on your call');
     expect(alert?.body).not.toMatch(/gift|cards/i);
-    expect(alert?.url).toContain('#review=');
+    expect(alert?.url).toMatch(/\/r\/[A-Za-z2-9]{8}$/);
     // Nothing was ended, blocked or redirected by the guard.
     expect(hh.restCalls.length).toBe(before);
     expect(hh.store.get().calls[phone.callId]?.decided?.action).toBe('connect');
@@ -172,7 +172,7 @@ describe('the transcription callback (Requirement 22.3, 22.4)', () => {
     await post(hh.server.port, callbackUrl(accept), content('Hi, it is Dan from the branch, how are you today'));
     expect(guardOf(hh, phone.callId)?.hits).toHaveLength(0);
     expect(guardOf(hh, phone.callId)?.lines).toHaveLength(1);
-    expect(hh.alerts.sent.filter((a) => a.title === 'Possible scam on your call')).toHaveLength(0);
+    expect(hh.alerts.sent.filter((a) => a.title === 'Scam warning on your call')).toHaveLength(0);
   });
 
   it('a transcription error marks the guard not running and the call carries on', async () => {

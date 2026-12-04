@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { HoldKeypress } from '../../src/telephony/config.js';
 import { HOLD_INTRO, HOLD_MENU, HOLD_OPTIONS } from '../../src/telephony/flow.js';
 import { OWNER, Phone, find, runInterview, spoken, startHarness, verbs, type Harness, type HarnessOptions } from '../helpers/voice-sim.js';
+import { withoutLinks } from '../helpers/strip-links.js';
 
 let h: Harness | undefined;
 afterEach(async () => {
@@ -189,15 +190,16 @@ describe('5.3 the owner is alerted with a link only', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(h.alerts.sent).toHaveLength(1);
     const alert = h.alerts.sent[0];
-    expect(alert?.url).toMatch(/\/owner\.html#review=/);
-    // Push shows this on a lock screen: title, body and link carry no number, name or words.
+    expect(alert?.url).toMatch(/\/r\/[A-Za-z2-9]{8}$/);
+    // Push shows this on a lock screen: no caller words, name or call id. The number is in the body (approved wording, 39.11).
     const pushText = JSON.stringify({ title: alert?.title, body: alert?.body, url: alert?.url });
-    expect(pushText).not.toContain(CALLER);
-    expect(pushText).not.toContain('dentist');
-    expect(pushText).not.toContain(phone.callId);
-    // The detail is only the caller number and the recommendation, never the caller's words.
-    expect(Object.keys(alert?.detail ?? {}).sort()).toEqual(['caller', 'recommendation']);
-    expect(JSON.stringify(alert?.detail)).not.toContain('dentist');
+    expect(withoutLinks(pushText)).not.toContain(CALLER);
+    expect(withoutLinks(pushText)).not.toContain('dentist');
+    expect(withoutLinks(pushText)).not.toContain(phone.callId);
+    // The facts hold the number and what the stored call says, and never an access code value.
+    expect(alert?.facts?.number).toBe(CALLER);
+    expect(alert?.facts?.accessCode).toBe('none');
+    expect(Object.keys(alert?.facts ?? {})).not.toContain('recommendation');
   });
 
   it('an alert that fails does not stop the hold', async () => {

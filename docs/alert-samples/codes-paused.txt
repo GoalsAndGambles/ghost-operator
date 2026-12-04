@@ -1,0 +1,25 @@
+Subject: Code entry is paused on your line
+Preheader: Too many wrong codes were tried. Entry is paused for 4 hours.
+
+GHOST OPERATOR
+
+WHAT HAPPENED
+Too many wrong access codes were tried, so we paused code entry.
+[Paused]
+
+WHAT WE FOUND
+Paused for: 4 hours
+
+WHAT YOU CAN DO
+This can mean someone is guessing your code. If you did not expect this, change your code in your owner desk.
+
+Open my owner desk:
+https://ghost-operator.example.com/owner.html
+
+HOW TO KNOW THIS IS REALLY US
+Ghost Operator never asks for a password, a code, money or gift cards. If you are not sure, skip the link and open your owner desk from your own bookmark or app.
+
+Questions? Email help@example.com or call (555) 010-0199.
+You got this email because email alerts are on for your Ghost Operator line.
+To stop email alerts, open your owner desk and turn off Email alerts in Safety settings.
+Ghost Operator by Goals and Gambles LLC

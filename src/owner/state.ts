@@ -17,6 +17,7 @@ import type { OwnerSettings } from './settings.js';
 import type { TrustedContact } from './trusted.js';
 import type { StoredFamilyPhrase } from './family-phrase.js';
 import type { ApprovedSite, LinkCheckRecord } from './approved-sites.js';
+import type { ShortLinkRecord } from './short-links.js';
 
 export interface CallbackEntry {
   readonly id: string;
@@ -59,6 +60,8 @@ export interface OwnerState {
   readonly ownerSms?: OwnerSmsCount;
   // The caller text check (Requirement 36.9, 36.11): texts sent today and the numbers that passed. Absent means none.
   readonly callerCheck?: CallerCheckState;
+  // Short review links (Requirement 39.9): a code, the call it opens and when it stops. Absent means none.
+  readonly shortLinks?: readonly ShortLinkRecord[];
 }
 
 export interface CallerCheckState {

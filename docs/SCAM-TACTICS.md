@@ -22,7 +22,7 @@ Research by a Claude Code subagent from primary sources (FCC, FTC, state AGs, in
 - "A" does not mean safe: 89.4% of calls from the ten most prolific robocall providers were A-signed (TransUnion, cited in [FCC 26-32](https://docs.fcc.gov/public/attachments/FCC-26-32A1.txt)). Precedent for false A-signing: Lingo Telecom ([FCC 24-60, 2024](https://docs.fcc.gov/public/attachments/FCC-24-60A1.pdf)).
 - Non-IP network hops strip or skip verification; no final rule closing that gap was found. ([Federal Register, Jun 16, 2025](https://www.federalregister.gov/documents/2025/06/16/2025-10998/call-authentication-trust-anchor))
 - Only about 42% of phone companies have fully implemented the required technology (PIRG, via [ConsumerAffairs, 2026](https://www.consumeraffairs.com/news/robocall-scams-are-costing-consumers-more-in-2026-report-finds-102026.html)).
-- Twilio passes `StirVerstat` only when identity headers are present ([Twilio](https://www.twilio.com/docs/voice/trusted-calling-with-shakenstir)). Whether it survives AT&T forwarding is unverified (our task 0).
+- Twilio passes `StirVerstat` only when identity headers are present ([Twilio](https://www.twilio.com/docs/voice/trusted-calling-with-shakenstir)). On AT&T forwarded calls it was blank in our real phone test (2026-12-03), so forwarded calls show "Not checked".
 
 ## 4. Signals Ghost Operator can use (ranked)
 | # | Signal | How we get it | Strength |

@@ -1,0 +1,13 @@
+Two follow-ups to the formatted alerts work (Requirement 39), not yet committed.
+
+F1. Flaky test, found by a real deploy. On Render the gate failed in tests/owner/caller-summary.test.ts "keeps FromCity, FromState, ForwardedFrom and the name ... out of every alert": expected the alert text not to contain 'TX', but the random signed review token in the link contained "...82FTX95...". Your version still checks absence of short strings ('TX', 'Dana', 'FORNEY', number fragments) in text that includes a random link (the short link alphabet can produce TX too). Fix every such negative substring check in the tests (search all tests for not.toContain or similar on alert, push, email or SMS text that includes a link or token): remove URLs before checking, or check whole words, so a random token can never match. Prove it: a test that builds an alert whose link contains the forbidden string (fixed code or token) and shows the check still passes, which it would not have before. Do not weaken what the checks protect.
+
+F2. Wording for a family phrase check that could not run (you kept the old sentence and flagged that the subject and title say "wrong family phrase", which is wrong for that case). Use:
+- Email subject: A caller had your code, but we could not check the family phrase
+- Preheader: The family phrase check did not run on this call. Please look.
+- Status line: "A caller gave a correct access code, but the family phrase check did not run." Tag "Please check" (amber).
+- Push title: Family phrase not checked
+- Push body: {NUMBER} used your access code, but the family phrase check did not run. Tap to see the call.
+Add these to docs/ALERT-COPY.md under the family phrase section, with a test.
+
+Run npm run gate (exit code, count) and npm run e2e (count); evals/results.json must not change. No em dashes, edit with file tools, add a clause to today's Requirement 39 line in docs/KIRO-LOG.md. Stop and summarize.

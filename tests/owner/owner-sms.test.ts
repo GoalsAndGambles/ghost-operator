@@ -16,6 +16,7 @@ import {
 } from '../../src/owner/owner-sms.js';
 import { createOwnerStore } from '../../src/server/store.js';
 import { NOW, makeCall } from '../helpers/owner-fixtures.js';
+import { withoutLinks } from '../helpers/strip-links.js';
 
 const SECRET = 'link-secret-for-tests-0123456789';
 const BASE = 'https://ghost.example.test';
@@ -33,7 +34,8 @@ const ON: OwnerSmsConfig = ownerSmsConfigFromEnv(ENV);
 const link = { secret: SECRET, baseUrl: BASE };
 
 function call(id = 'c0000000000000001', over: Partial<CallRecord> = {}): CallRecord {
-  const base = makeCall({ id, ...over }, { stir: 'not_available', accessCode: { valid: true, name: 'Mom' } });
+  // A call that was already decided: the long summary text applies. A held call has its own short text (Requirement 39.12), tested below.
+  const base = makeCall({ id, status: 'decided', decided: { action: 'voicemail', at: NOW, source: 'rules' }, ...over }, { stir: 'not_available', accessCode: { valid: true, name: 'Mom' } });
   return { ...base, telephony: { to: GHOST, callSid: 'CA1', forwardedFrom: OWNER, fromCity: 'FORNEY', fromState: 'TX', codeResult: 'valid' } };
 }
 
@@ -121,7 +123,7 @@ describe('what is sent, and to whom (Requirement 35.18)', () => {
     expect(d.body).toContain('FORNEY');
     expect(d.body.toLowerCase()).toContain('not checked');
     expect(d.body).not.toMatch(/[\u2013\u2014]/);
-    expect(d.body.toLowerCase()).not.toContain('calling from');
+    expect(withoutLinks(d.body).toLowerCase()).not.toContain('calling from');
   });
 
   it('never includes the access code value, whatever the call holds (property)', () => {
@@ -147,6 +149,48 @@ describe('what is sent, and to whom (Requirement 35.18)', () => {
     const verified = verifyLinkToken(url.searchParams.get('t') ?? '', SECRET, NOW);
     expect(verified.ok && verified.url).toBe(BASE + '/owner.html');
     expect(d.body).not.toContain('#review=');
+  });
+});
+
+describe('the held caller text (Requirement 39.12, docs/ALERT-COPY.md section 4)', () => {
+  const held = (risk: 'low' | 'medium' | 'high', from = '+14045550142'): CallRecord => {
+    const c = makeCall({ id: 'c0000000000000009', status: 'on_hold' }, { from, stir: 'A' });
+    return { ...c, recommendation: { ...c.recommendation, risk } };
+  };
+  const linker = { shorten: (): string => 'Abcd2345' };
+
+  it('is the approved wording with the number, the verdict and the short link', () => {
+    const d = decideOwnerSms(ON, held('medium'), emptyOwnerState, NOW, { ...link, shortLinks: linker });
+    if (!d.send) throw new Error('should send');
+    expect(d.body).toBe('Ghost Operator: (404) 555-0142 is on hold. Not sure, Medium risk. Decide: https://ghost.example.test/r/Abcd2345 Voicemail in 45s.');
+  });
+
+  it('is at most 160 characters with the longest verdict words, a long number and a 40 character base address', () => {
+    const longBase = 'https://ghost-operator.example.test/ab';
+    expect(longBase.length).toBeLessThanOrEqual(40);
+    for (const number of ['+14045550142', '+4915123456789012', '+1 (404) 555-0142 ext 12345']) {
+      for (const risk of ['low', 'medium', 'high'] as const) {
+        const d = decideOwnerSms(ON, held(risk, number), emptyOwnerState, NOW, { secret: SECRET, baseUrl: longBase, shortLinks: linker });
+        if (!d.send) throw new Error('should send');
+        expect(d.body.length, d.body).toBeLessThanOrEqual(160);
+        expect(d.body).toContain(longBase + '/r/Abcd2345');
+        expect(d.body).not.toMatch(/[\u2013\u2014]|calling from/i);
+      }
+    }
+  });
+
+  it('drops only the voicemail tail, never the link, when the text would be too long', () => {
+    const d = decideOwnerSms(ON, held('high', '+1 (404) 555-0142 ext ' + '1'.repeat(18)), emptyOwnerState, NOW, { secret: SECRET, baseUrl: 'https://ghost-operator.example.test/ab', shortLinks: linker });
+    if (!d.send) throw new Error('should send');
+    expect(d.body.length).toBeLessThanOrEqual(160);
+    expect(d.body.endsWith('r/Abcd2345')).toBe(true);
+  });
+
+  it('carries no code and no caller words', () => {
+    const c = makeCall({ id: 'c0000000000000008', status: 'on_hold' }, { from: '+14045550142', accessCode: { valid: true, name: 'Mom' }, stated: { text: 'my code is maple1947', pressure: [] } });
+    const d = decideOwnerSms(ON, c, emptyOwnerState, NOW, { ...link, shortLinks: linker });
+    if (!d.send) throw new Error('should send');
+    expect(withoutLinks(d.body)).not.toMatch(/maple1947|Mom|code/i);
   });
 });
 

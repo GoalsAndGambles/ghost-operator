@@ -10,6 +10,7 @@ import { renderReviewCard } from '../../src/web/owner/render.js';
 import type { CallInfo, CallRecord } from '../../src/owner/calls.js';
 import { LINK_SECRET, Phone, find, runInterview, startHarness, type Harness } from '../helpers/voice-sim.js';
 import { NOW, makeCall } from '../helpers/owner-fixtures.js';
+import { withoutLinks } from '../helpers/strip-links.js';
 
 const FORNEY: CallInfo = {
   to: '+14045550199',
@@ -146,7 +147,7 @@ describe('parseInbound keeps what Twilio sent (Requirement 35.14)', () => {
 describe('alerts stay as they were (Requirement 35.16)', () => {
   it('push title, body and link carry no number, city, state or name', () => {
     const alert = buildAlert({ callId: 'c0123456789abcdef', baseUrl: 'https://ghost.example.test', secret: LINK_SECRET, now: NOW });
-    const text = alert.title + ' ' + alert.body + ' ' + alert.url;
+    const text = withoutLinks(alert.title + ' ' + alert.body + ' ' + alert.url);
     for (const bad of ['+1404', 'FORNEY', 'TX', 'Dana']) expect(text).not.toContain(bad);
     expect(buildCodesPausedAlert({ baseUrl: 'https://ghost.example.test' }).body).not.toMatch(/\d{4}/);
   });
@@ -181,14 +182,16 @@ describe('through the live flow', () => {
     expect(rows['forwarded']).toBe('+14045550111');
     expect(String(rows['caller_id']).toLowerCase()).toContain('not checked');
     expect(rows['said']).toBe('"Dana from the pharmacy"');
-    // One alert for the hold. Its title, body and link carry nothing about the caller.
+    // One alert for the hold. Push shows the number (Requirement 39.11) but not the place or any name.
     expect(h.alerts.sent).toHaveLength(1);
     const alert = h.alerts.sent[0];
     const pushText = (alert?.title ?? '') + ' ' + (alert?.body ?? '') + ' ' + (alert?.url ?? '');
-    for (const bad of ['+14045550142', 'FORNEY', 'TX', 'Dana', 'pharmacy']) expect(pushText).not.toContain(bad);
-    // The email text has no new fields either.
+    expect(pushText).toContain('(404) 555-0142');
+    for (const bad of ['FORNEY', 'TX', 'Dana', 'pharmacy']) expect(withoutLinks(pushText)).not.toContain(bad);
+    // The email says the place the phone company lists (Requirement 39.4), but never the name the caller said.
     const email = alert === undefined ? '' : buildEmailText(alert);
-    for (const bad of ['FORNEY', 'Dana', 'pharmacy']) expect(email).not.toContain(bad);
+    expect(email).toContain('FORNEY, TX');
+    for (const bad of ['Dana', 'pharmacy']) expect(withoutLinks(email)).not.toContain(bad);
   });
 
   it('records a valid code result with the code name on an immediate connect', async () => {

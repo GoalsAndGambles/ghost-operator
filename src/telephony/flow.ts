@@ -22,6 +22,8 @@ import { createRateLimiter, type RateLimiter } from '../server/rate-limit.js';
 import type { LookupSet } from '../lookup/index.js';
 import type { NetworkSource } from '../lookup/network.js';
 import { buildAlert, buildCodesPausedAlert, buildGuardAlert, buildPhraseAlert, type Alerter } from '../owner/alerts.js';
+import { alertFactsFromCall, type AlertFacts } from '../owner/alert-facts.js';
+import type { ShortLinker } from '../owner/short-links.js';
 import { addGuardLine, finishGuard, markNotRunning, removeSpokenCode, startGuard } from '../owner/guard.js';
 import { failuresFor, recordFamilyFailures } from '../owner/family-phrase.js';
 import { getSettings, guardAvailability } from '../owner/settings.js';
@@ -119,6 +121,8 @@ export interface FlowDeps {
   readonly ownerName?: string;
   readonly rest?: TwilioRest;
   readonly alerter?: Alerter;
+  // Makes the short link codes for owner alerts (Requirement 39.10). Absent means alerts carry the long signed link.
+  readonly shortLinks?: ShortLinker;
   // How many calls one number may make per hour before it goes straight to voicemail.
   readonly callLimiter?: RateLimiter;
   readonly sessions?: SessionStore;
@@ -609,11 +613,17 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     };
   }
 
+  // What an alert says about this call: from the stored record when there is one, else only the number.
+  function alertFactsOf(callId: string, from: string, extra: Partial<AlertFacts> = {}): AlertFacts {
+    const call = deps.store.get().calls[callId];
+    return { ...(call === undefined ? { number: from } : alertFactsFromCall(call)), ...extra };
+  }
+
   function alertPhrase(s: CallSession, why: 'failed' | 'error', codeMayHaveLeaked: boolean): void {
     if (deps.alerter === undefined || base === '') return;
     try {
-      const detail = { caller: s.from, recommendation: 'voicemail, risk high' };
-      void deps.alerter.alert(buildPhraseAlert({ callId: s.callId, baseUrl: base, secret: deps.linkSecret, now: deps.now(), why, codeMayHaveLeaked, detail })).catch(() => undefined);
+      const facts = alertFactsOf(s.callId, s.from);
+      void deps.alerter.alert(buildPhraseAlert({ callId: s.callId, baseUrl: base, secret: deps.linkSecret, now: deps.now(), why, codeMayHaveLeaked, facts, shortLinks: deps.shortLinks })).catch(() => undefined);
     } catch {
       // A link secret that is too short cannot sign a link. The call is still in voicemail and in the log.
     }
@@ -936,16 +946,9 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
   function alertOwner(s: CallSession): void {
     if (deps.alerter === undefined || base === '') return;
     try {
-      // The detail is for the email only: the caller ID number and the code rules' recommendation.
-      // No transcript, no caller words and no access code value (alerts.ts).
-      const detail =
-        s.signals === undefined || s.decision === undefined
-          ? undefined
-          : {
-              caller: s.signals.from + (s.signals.callerName === undefined ? '' : ' (caller name lookup: ' + s.signals.callerName + ')'),
-              recommendation: s.decision.action + ', risk ' + s.decision.risk,
-            };
-      const alert = buildAlert({ callId: s.callId, baseUrl: base, secret: deps.linkSecret, now: deps.now(), detail });
+      // The facts are for the email and the push number: the stored call record, with no transcript and no access code value.
+      const facts = alertFactsOf(s.callId, s.from);
+      const alert = buildAlert({ callId: s.callId, baseUrl: base, secret: deps.linkSecret, now: deps.now(), facts, shortLinks: deps.shortLinks });
       void deps.alerter.alert(alert).catch(() => undefined);
     } catch {
       // A link secret that is too short cannot sign a link. The call still holds.
@@ -1372,10 +1375,12 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     });
   }
 
-  function alertGuard(callId: string): void {
+  function alertGuard(callId: string, tactic: string): void {
     if (deps.alerter === undefined || base === '') return;
     try {
-      void deps.alerter.alert(buildGuardAlert({ callId, baseUrl: base, secret: deps.linkSecret, now: deps.now() })).catch(() => undefined);
+      const from = deps.store.get().calls[callId]?.signals.from ?? '';
+      const facts = alertFactsOf(callId, from, { tactic });
+      void deps.alerter.alert(buildGuardAlert({ callId, baseUrl: base, secret: deps.linkSecret, now: deps.now(), facts, shortLinks: deps.shortLinks })).catch(() => undefined);
     } catch {
       // A link secret that is too short cannot sign a link. The warning is still on the owner page.
     }
@@ -1424,7 +1429,7 @@ export function createCallFlow(deps: FlowDeps): CallFlow {
     const added = addGuardLine(call.guard, transcript.slice(0, 600), now, call.signals.accessCode?.valid === true || call.signals.listMatch === 'allow');
     setGuard(callId, (c) => ({ ...c, guard: added.record }));
     if (added.hit !== undefined) {
-      alertGuard(callId);
+      alertGuard(callId, added.hit.why);
       const saved = deps.store.get().calls[callId];
       if (saved !== undefined) {
         try {

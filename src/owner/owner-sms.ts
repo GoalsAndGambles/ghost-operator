@@ -11,6 +11,9 @@
 
 import type { CallRecord } from './calls.js';
 import { LINK_TTL_MS, signLinkToken } from './link-check.js';
+import { buildReviewUrl, REVIEW_LINK_TTL_MS, signReviewToken } from './links.js';
+import { formatUsNumber, riskWord, verdictWordsFor } from './alert-facts.js';
+import { shortUrl, type ShortLinker } from './short-links.js';
 import { normalizeNumber } from './lists.js';
 import { buildCallerSummary } from './caller-summary.js';
 import { utcDay, type DispatchStatus } from './sms-reply.js';
@@ -96,7 +99,29 @@ function callerIdShort(stir: CallRecord['signals']['stir']): string {
 
 // A short text: the number, the city and state Twilio reported (when it did), the caller ID rating, the verdict, the
 // code result, and one guarded link. The name the caller said is left out on purpose: it is the caller's own words.
-export function buildOwnerSmsBody(call: CallRecord, link: { readonly secret: string; readonly baseUrl: string }, now: number): string {
+// A call that is on hold has its own approved text (Requirement 39.12, docs/ALERT-COPY.md section 4).
+export const OWNER_TEXT_MAX = 160;
+
+export interface OwnerSmsLink {
+  readonly secret: string;
+  readonly baseUrl: string;
+  readonly shortLinks?: ShortLinker;
+}
+
+// "Ghost Operator: {NUMBER} is on hold. {VERDICT}, {RISK} risk. Decide: {SHORT_URL} Voicemail in 45s." At most 160 characters:
+// when a long number or address would pass that, the "Voicemail in 45s." tail goes and the link is kept whole.
+export function buildHeldOwnerText(call: CallRecord, link: OwnerSmsLink, now: number): string {
+  const base = link.baseUrl.replace(/\/+$/, '');
+  const token = signReviewToken(call.id, link.secret, now);
+  const url = link.shortLinks === undefined ? buildReviewUrl(base, token) : shortUrl(base, link.shortLinks.shorten(call.id, now + REVIEW_LINK_TTL_MS));
+  const risk = call.recommendation.risk;
+  const head = 'Ghost Operator: ' + formatUsNumber(call.signals.from) + ' is on hold. ' + verdictWordsFor(risk) + ', ' + riskWord(risk) + ' risk. Decide: ' + url;
+  const full = head + ' Voicemail in 45s.';
+  return (full.length <= OWNER_TEXT_MAX ? full : head).replace(/[\u2014\u2013]/g, ' ');
+}
+
+export function buildOwnerSmsBody(call: CallRecord, link: OwnerSmsLink, now: number): string {
+  if (call.status === 'on_hold' && link.baseUrl.trim() !== '') return buildHeldOwnerText(call, link, now);
   const rows = Object.fromEntries(buildCallerSummary(call).rows.map((r) => [r.key, r.value]));
   const place = rows['city_state'] === undefined || rows['city_state'] === 'unknown' ? '' : ' (' + rows['city_state'] + ')';
   const parts = ['Ghost Operator: call screened. ' + call.signals.from + place + '.', callerIdShort(call.signals.stir) + '.', String(rows['verdict']) + '.'];
@@ -115,7 +140,7 @@ export function decideOwnerSms(
   call: CallRecord,
   state: OwnerState,
   now: number,
-  link: { readonly secret: string; readonly baseUrl: string },
+  link: OwnerSmsLink,
 ): OwnerSmsDecision {
   if (call.simulated) return { send: false, reason: 'simulated' };
   if (!config.enabled) return { send: false, reason: 'disabled' };
@@ -174,6 +199,7 @@ export interface OwnerSmsDeps {
   readonly store: CountStore;
   readonly linkSecret: string;
   readonly baseUrl: string;
+  readonly shortLinks?: ShortLinker;
   readonly now: () => number;
 }
 
@@ -181,7 +207,7 @@ export interface OwnerSmsDeps {
 // calls at once cannot both pass the daily limit.
 export async function notifyOwnerBySms(deps: OwnerSmsDeps, call: CallRecord): Promise<DispatchStatus> {
   const now = deps.now();
-  const decision = decideOwnerSms(deps.config, call, deps.store.get(), now, { secret: deps.linkSecret, baseUrl: deps.baseUrl });
+  const decision = decideOwnerSms(deps.config, call, deps.store.get(), now, { secret: deps.linkSecret, baseUrl: deps.baseUrl, ...(deps.shortLinks === undefined ? {} : { shortLinks: deps.shortLinks }) });
   if (!decision.send || deps.sender === undefined) return dispatchOwnerSms(deps.sender, decision);
   deps.store.set({ ...deps.store.get(), ownerSms: decision.next });
   const status = await dispatchOwnerSms(deps.sender, decision);
