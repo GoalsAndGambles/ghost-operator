@@ -1,7 +1,7 @@
 // Small HTTP helpers shared by the route modules.
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
 import { securityHeaders } from './security-headers.js';
 
@@ -106,16 +106,9 @@ export function clientKey(req: IncomingMessage): string {
 
 export function keyMatches(given: string | undefined, expected: string | undefined): boolean {
   if (given === undefined || expected === undefined || expected.length === 0) return false;
-  const a = Buffer.from(given, 'utf8');
-  const b = Buffer.from(expected, 'utf8');
-  // Compare fixed-size digests of equal length so the length does not leak.
-  const pad = (buf: Buffer): Buffer => {
-    const out = Buffer.alloc(256);
-    buf.copy(out, 0, 0, Math.min(buf.length, 256));
-    return out;
-  };
-  const same = timingSafeEqual(pad(a), pad(b));
-  return same && a.length === b.length;
+  // Hash both sides so the buffers always have the same length and every byte counts, whatever the input length.
+  const digest = (value: string): Buffer => createHash('sha256').update(value, 'utf8').digest();
+  return timingSafeEqual(digest(given), digest(expected));
 }
 
 export type FormResult =

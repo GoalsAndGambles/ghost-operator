@@ -7,7 +7,7 @@
 
 - Every standout feature, why it matters and exactly how to try it: [`docs/JUDGES.md`](docs/JUDGES.md).
 - No phone handy? Open the live owner desk with demo data: https://ghost-operator-rk7r.onrender.com/owner.html?demo=1 (fictional calls, nothing saved), or play scam calls in the simulator: https://ghost-operator-rk7r.onrender.com/simulator.html
-- See how Kiro built it: `.kiro/specs/ghost-operator` (45 requirements in EARS, the task list), `.kiro/hooks`, `.kiro/steering`, `.kiro/agents`, the two bugfix specs, and `docs/KIRO-LOG.md`.
+- See how Kiro built it: `.kiro/specs/ghost-operator` (46 requirements in EARS, the task list), `.kiro/hooks`, `.kiro/steering`, `.kiro/agents`, the two bugfix specs, and `docs/KIRO-LOG.md`.
 - Limits so the line stays usable: 60 screened calls an hour line wide, 10 an hour and 20 a day per number, 3 wrong access codes lock a number for a day. See `docs/CAPS.md`.
 
 ## Try it in 2 minutes

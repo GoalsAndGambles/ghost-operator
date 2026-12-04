@@ -774,3 +774,16 @@ Honest limits: the page heights are measured in one installed Chrome at 390 x 84
 16. TRY A MADE-UP CALL: a full width secondary button with an icon that opens the two demo buttons, never a bare heading.
 17. PRIVACY SUMMARY: the privacy page SHALL open with a "The short version" card of 4 or 5 plain bullets taken from the page's own text (no new claims), and the full text SHALL follow in collapsible sections, closed by default. The page SHALL be at most 1.6 viewport heights at 390 x 844 with the sections closed.
 18. TESTS: unit tests for the number formatter (US, international, short or odd input unchanged), and end to end checks at 390 x 844 for: the verdict word is the first heading level text in the simulator result and sits in the viewport with its why line after "Hard scam" and after "Real-sounding caller"; no displayed phone number in main matches /\+1\d{10}/; no recent calls row text ends in an ellipsis or "..."; the demo banner is one element no taller than 72 px; privacy is at most 1.6 viewport heights. evals/results.json SHALL not change.
+
+## Requirement 46: Audit hardening
+
+**User story:** As an owner, I want small safety gaps from the 2026-12-04 claims audit closed, so that what the pages and emails promise is what the code does.
+
+Acceptance criteria
+1. WHEN the phone display pass runs, THE pass SHALL NOT change text inside an editable region: a node whose element or any ancestor is contenteditable (isContentEditable or the contenteditable attribute, other than "false") SHALL be skipped, as INPUT and TEXTAREA already are, while a +1 number outside it is still formatted.
+2. WHEN the owner copies a report or evidence text, or the simulator, desk or call screen sends a number in a request body or URL, THE page SHALL read the raw +1XXXXXXXXXX value from data, an input value or the API response, and SHALL NOT read it from the textContent of a formatted element, so the display pass can never change what is copied or sent.
+3. WHEN a trusted contact alert is built or sent for a caller number, THE subject and text SHALL NOT contain the full number or its 10 digit national form, and SHALL contain only the masked form from maskNumber.
+4. WHEN keyMatches compares a given value with the expected key, THE comparison SHALL be constant time over equal length buffers, SHALL return false for an undefined or empty value or an empty expected key, and SHALL NOT throw when the lengths differ.
+5. THE change SHALL add no feature, wording, layout, engine rule or eval label change, and SHALL leave evals/results.json unchanged.
+
+Design: the display pass gains one small helper, inEditable(node), used in the same place as the SKIP check. Numbers in requests and copies already come from input values and from pre elements the display pass skips; a test runs the real pass first and then the real copy handlers and request body readers to pin that. The trusted alert already masks with maskNumber; a route level test pins that the full number never appears in what the mail sender receives. keyMatches padded both sides to 256 bytes, so two keys longer than 256 bytes that differed only after byte 256 matched; it now hashes both sides with SHA-256 before timingSafeEqual, and a table test pins the five cases plus that long key case. The test environment for the two DOM tests is jsdom, added as a dev dependency only.

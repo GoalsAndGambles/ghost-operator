@@ -1,4 +1,4 @@
-﻿# Implementation plan: Ghost Operator (first draft)
+# Implementation plan: Ghost Operator (first draft)
 
 Draft written outside Kiro on Nov 22, 2026. After approving requirements and design in Kiro, use Sync Files so Kiro rewrites this list. Kiro executes every task.
 
@@ -792,3 +792,15 @@ Tasks 97 to 103 cover Requirement 39 (owner alerts, formatted and short, 2026-12
 - [x] 131. Close out
   - [x] 131.1 Gate, e2e, eval unchanged, pitch-facts if asked, KIRO-LOG line
     - _Requirements: 45.18_
+- [x] 132. Audit hardening: spec and tests first
+  - [x] 132.1 Requirement 46 and these tasks; tests/web/phone-display.test.ts, tests/web/raw-number-reads.test.ts, tests/server/trusted-alert-mask.test.ts and tests/server/key-matches.test.ts written first
+    - _Requirements: 46.1, 46.2, 46.3, 46.4_
+- [x] 133. Editable regions are never rewritten by the display pass
+  - [x] 133.1 inEditable skip in src/web/shared/phone-display.ts
+    - _Requirements: 46.1_
+- [x] 134. Raw numbers in copies and requests, trusted alert mask, keyMatches
+  - [x] 134.1 Checked and pinned by tests; fix only where a test fails
+    - _Requirements: 46.2, 46.3, 46.4, 46.5_
+- [x] 135. Close out
+  - [x] 135.1 Gate, eval unchanged, pitch-facts if asked (e2e and the KIRO-LOG line are done by Claude Code)
+    - _Requirements: 46.5_

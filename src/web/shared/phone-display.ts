@@ -6,11 +6,18 @@ import { formatPhone } from './phone.js';
 const RAW = /\+1\d{10}(?!\d)/g;
 const SKIP = new Set(['INPUT', 'TEXTAREA', 'SELECT', 'OPTION', 'SCRIPT', 'STYLE', 'CODE', 'PRE']);
 
+// An editable region is the owner's own text: never rewrite it (Requirement 46.1). jsdom has no isContentEditable, so the attribute is read too.
+function inEditable(el: Element): boolean {
+  if ((el as HTMLElement).isContentEditable === true) return true;
+  const host = el.closest('[contenteditable]');
+  return host !== null && host.getAttribute('contenteditable')?.toLowerCase() !== 'false';
+}
+
 function wrap(node: Text): void {
   const value = node.nodeValue ?? '';
   if (!value.includes('+1')) return;
   const parent = node.parentElement;
-  if (parent === null || SKIP.has(parent.tagName) || parent.classList.contains('phone-num')) return;
+  if (parent === null || SKIP.has(parent.tagName) || parent.classList.contains('phone-num') || inEditable(parent)) return;
   RAW.lastIndex = 0;
   if (!RAW.test(value)) return;
   RAW.lastIndex = 0;
