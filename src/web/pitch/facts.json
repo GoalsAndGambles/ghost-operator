@@ -129,7 +129,6 @@
   },
   "notDone": {
     "notOnRealPhone": [
-      "Telephony and live decoy",
       "Mimic the owner's voice (task 13)",
       "Plain call summary",
       "Live call guard",
@@ -144,7 +143,7 @@
     "notBuilt": [
       "Task 0 (the real-phone spike) has not been run."
     ],
-    "noRealCall": "No real call has been made.",
+    "noRealCall": null,
     "next": "Scam Watch: an agent that reads FTC and FCC scam alerts and proposes rules the owner approves; not built yet."
   },
   "desk": {
